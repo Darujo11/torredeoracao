@@ -1,21 +1,22 @@
-## Corrigir erro de build em `src/pages/Index.tsx`
+## Simplificar cadastro: só WhatsApp + senha
 
-O arquivo ainda importa `generateSlots`, removido na migração para Supabase.
+O Supabase Auth exige e-mail, então geramos um pseudo-e-mail a partir do telefone (`<digitos>@torre.local`). O usuário só vê os campos **WhatsApp** e **Senha**. O número original é salvo em `profiles.phone` via trigger `handle_new_user` (já lê `raw_user_meta_data.phone`).
 
-### Mudanças em `src/pages/Index.tsx`
+### Mudanças em `src/pages/Login.tsx`
 
-- Substituir import `generateSlots` por `fetchSlotsWithReservations` + tipo `PrayerSlot`.
-- Substituir `useMemo` por `useState` + `useEffect` (função agora é async).
-- Tratar erro silenciosamente (lista vazia) caso o Supabase ainda não tenha o schema rodado.
+- Remover campos: nome, e-mail, checkbox de termo.
+- Remover botão "Continuar com Google" (não combina com fluxo só-telefone).
+- Manter dois modos: Entrar / Cadastrar — ambos pedem apenas WhatsApp + senha.
+- Validações:
+  - WhatsApp: ao menos 10 dígitos (descartando máscara).
+  - Senha: mínimo 6 caracteres.
+- Em `signUp`, passar `options.data = { phone: digits, full_name: digits }` para alimentar o trigger.
+- Após `signUp` bem-sucedido, tentar `signInWithPassword` automaticamente; se logar, redireciona para `/dashboard`. Caso contrário (confirmação de e-mail ativa no Supabase), volta ao modo login.
 
-```tsx
-import { fetchSlotsWithReservations, verseOfDay, type PrayerSlot } from "@/lib/prayer-data";
-import { useEffect, useState } from "react";
+### Pré-requisito no Supabase (você precisa fazer 1x)
 
-const [slots, setSlots] = useState<PrayerSlot[]>([]);
-useEffect(() => {
-  fetchSlotsWithReservations().then(setSlots).catch(() => setSlots([]));
-}, []);
-```
+Em **Authentication → Providers → Email** desligar **"Confirm email"**. Como o "e-mail" é fictício, nenhuma confirmação chegaria — sem isso o signup é criado mas o login falha com "Email not confirmed".
 
-Resto do componente permanece inalterado.
+### Observação
+
+Esse modelo funciona bem para uma comunidade fechada. Se mais tarde quiser SMS de verdade (OTP via WhatsApp/SMS), trocamos por `signInWithOtp({ phone })` e configuramos um provedor SMS no Supabase.
