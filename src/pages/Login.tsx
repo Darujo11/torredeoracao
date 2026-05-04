@@ -13,7 +13,7 @@ import { toast } from "sonner";
 // trigger handle_new_user (lê raw_user_meta_data.phone).
 const phoneToEmail = (phone: string) => {
   const digits = phone.replace(/\D/g, "");
-  return `${digits}@torre.local`;
+  return `${digits}@torredeoracao.app`;
 };
 
 const Login = () => {
