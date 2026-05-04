@@ -1,22 +1,34 @@
-## Simplificar cadastro: só WhatsApp + senha
+## Por que o cadastro está falhando
 
-O Supabase Auth exige e-mail, então geramos um pseudo-e-mail a partir do telefone (`<digitos>@torre.local`). O usuário só vê os campos **WhatsApp** e **Senha**. O número original é salvo em `profiles.phone` via trigger `handle_new_user` (já lê `raw_user_meta_data.phone`).
+Dois problemas aparecem nos logs de rede:
 
-### Mudanças em `src/pages/Login.tsx`
+1. `email_provider_disabled` → o provedor **Email** está desligado no Supabase Auth, então qualquer `signUp` retorna erro.
+2. `email_address_invalid` → o Supabase rejeita o domínio `@torre.local` (TLDs `.local` não são aceitos pelo validador).
 
-- Remover campos: nome, e-mail, checkbox de termo.
-- Remover botão "Continuar com Google" (não combina com fluxo só-telefone).
-- Manter dois modos: Entrar / Cadastrar — ambos pedem apenas WhatsApp + senha.
-- Validações:
-  - WhatsApp: ao menos 10 dígitos (descartando máscara).
-  - Senha: mínimo 6 caracteres.
-- Em `signUp`, passar `options.data = { phone: digits, full_name: digits }` para alimentar o trigger.
-- Após `signUp` bem-sucedido, tentar `signInWithPassword` automaticamente; se logar, redireciona para `/dashboard`. Caso contrário (confirmação de e-mail ativa no Supabase), volta ao modo login.
+## Correções
 
-### Pré-requisito no Supabase (você precisa fazer 1x)
+### 1. Habilitar Email Provider (no Supabase, automático via tool)
+Em modo de build vou usar `configure_auth` para:
+- Habilitar `email_enabled = true`
+- Garantir `email_confirm = false` (sem confirmação por e-mail, já que o "e-mail" é fictício)
 
-Em **Authentication → Providers → Email** desligar **"Confirm email"**. Como o "e-mail" é fictício, nenhuma confirmação chegaria — sem isso o signup é criado mas o login falha com "Email not confirmed".
+### 2. Trocar o domínio do pseudo-e-mail em `src/pages/Login.tsx`
+- `@torre.local` → `@torredeoracao.app` (TLD válido, aceito pelo validador do Supabase)
+- Atualizar a função `phoneToEmail()`:
 
-### Observação
+```ts
+const phoneToEmail = (phone: string) => {
+  const digits = phone.replace(/\D/g, "");
+  return `${digits}@torredeoracao.app`;
+};
+```
 
-Esse modelo funciona bem para uma comunidade fechada. Se mais tarde quiser SMS de verdade (OTP via WhatsApp/SMS), trocamos por `signInWithOtp({ phone })` e configuramos um provedor SMS no Supabase.
+### 3. Migração de usuários já criados (se houver)
+Como nenhum cadastro foi concluído com sucesso (todos os signups deram 400), não há usuários para migrar. Quem testou antes pode simplesmente cadastrar de novo.
+
+## Resultado esperado
+Após essas mudanças, o fluxo será:
+1. Usuário digita WhatsApp + senha
+2. App faz `signUp` com `<digitos>@torredeoracao.app`
+3. Trigger `handle_new_user` cria `profile` com `phone` e role `intercessor`
+4. App faz `signInWithPassword` automaticamente e redireciona para `/dashboard`
