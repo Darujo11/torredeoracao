@@ -1,0 +1,142 @@
+import { Header } from "@/components/Header";
+import { PrayerClock } from "@/components/PrayerClock";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { generateSlots, formatSlotTime, type PrayerSlot } from "@/lib/prayer-data";
+import { useMemo, useState } from "react";
+import { toast } from "sonner";
+import { Users } from "lucide-react";
+
+const Torre = () => {
+  const [slots, setSlots] = useState(() => generateSlots());
+  const [selected, setSelected] = useState<PrayerSlot | null>(null);
+
+  const stats = useMemo(() => {
+    const covered = slots.filter((s) => s.intercessors.length > 0).length;
+    return { covered, empty: 96 - covered, pct: Math.round((covered / 96) * 100) };
+  }, [slots]);
+
+  const reserve = () => {
+    if (!selected) return;
+    setSlots((prev) =>
+      prev.map((s) =>
+        s.index === selected.index
+          ? { ...s, intercessors: [...s.intercessors, { id: "me", name: "Você" }] }
+          : s
+      )
+    );
+    toast.success("Que bênção! Você foi separado(a) para vigiar.", {
+      description: `${formatSlotTime(selected.startMinutes)} — "Vigiai e orai" (Mateus 26:41)`,
+    });
+    setSelected(null);
+  };
+
+  return (
+    <div className="min-h-screen">
+      <Header />
+      <div className="container py-12">
+        <div className="text-center max-w-2xl mx-auto mb-12">
+          <p className="text-xs uppercase tracking-[0.25em] text-secondary mb-3">Vigília 24 horas</p>
+          <h1 className="font-serif text-4xl md:text-5xl mb-4">A Torre de Oração</h1>
+          <p className="text-muted-foreground">
+            Toque em qualquer turno para conhecer o intercessor responsável ou reservar um horário vago.
+          </p>
+        </div>
+
+        <div className="grid lg:grid-cols-[1fr_320px] gap-12 items-start">
+          <PrayerClock slots={slots} onSelect={setSelected} />
+
+          <aside className="space-y-4">
+            <div className="glass rounded-xl p-6">
+              <h3 className="font-serif text-2xl mb-4">Estado da Torre</h3>
+              <Row label="Turnos cobertos" value={stats.covered} />
+              <Row label="Turnos vagos" value={stats.empty} />
+              <Row label="Cobertura" value={`${stats.pct}%`} />
+              <div className="mt-4 h-2 bg-muted rounded-full overflow-hidden">
+                <div className="h-full bg-gradient-gold transition-all" style={{ width: `${stats.pct}%` }} />
+              </div>
+            </div>
+            <div className="glass rounded-xl p-6">
+              <p className="text-xs uppercase tracking-wider text-muted-foreground mb-3">Legenda</p>
+              <Legend color="bg-success" label="Coberto" />
+              <Legend color="bg-secondary" label="Em andamento" />
+              <Legend color="bg-destructive/60" label="Vago" />
+            </div>
+          </aside>
+        </div>
+
+        {/* Lista de turnos vagos */}
+        <div className="mt-16">
+          <h2 className="font-serif text-3xl mb-6">Turnos que aguardam um intercessor</h2>
+          <div className="grid sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+            {slots.filter((s) => s.intercessors.length === 0).slice(0, 12).map((s) => (
+              <button
+                key={s.index}
+                onClick={() => setSelected(s)}
+                className="glass rounded-lg p-4 text-left hover:border-secondary/50 hover:shadow-glow transition-all"
+              >
+                <p className="font-serif text-xl text-gold">{formatSlotTime(s.startMinutes)}</p>
+                <p className="text-xs text-muted-foreground mt-1">Reserve este horário</p>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <Dialog open={!!selected} onOpenChange={() => setSelected(null)}>
+        <DialogContent className="glass border-secondary/30">
+          {selected && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="font-serif text-3xl">
+                  {formatSlotTime(selected.startMinutes)}
+                </DialogTitle>
+                <DialogDescription>Turno de 15 minutos de intercessão</DialogDescription>
+              </DialogHeader>
+              {selected.intercessors.length > 0 ? (
+                <div>
+                  <p className="text-xs uppercase tracking-wider text-muted-foreground mb-3">Intercessores</p>
+                  {selected.intercessors.map((i) => (
+                    <div key={i.id} className="flex items-center gap-3 py-2">
+                      <div className="h-9 w-9 rounded-full bg-gradient-gold flex items-center justify-center text-secondary-foreground font-medium">
+                        {i.name[0]}
+                      </div>
+                      <span>{i.name}</span>
+                    </div>
+                  ))}
+                  <Button onClick={reserve} variant="outline" className="w-full mt-4 glass border-secondary/30">
+                    <Users className="mr-2 h-4 w-4" /> Orar junto neste turno
+                  </Button>
+                </div>
+              ) : (
+                <div className="text-center py-2">
+                  <p className="verse text-muted-foreground mb-4">
+                    "A seara é grande, mas os trabalhadores são poucos." — Lucas 10:2
+                  </p>
+                  <Button onClick={reserve} className="w-full bg-gradient-gold text-secondary-foreground shadow-glow">
+                    Reservar este turno
+                  </Button>
+                </div>
+              )}
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+};
+
+const Row = ({ label, value }: { label: string; value: any }) => (
+  <div className="flex justify-between items-baseline py-2 border-b border-border/40 last:border-0">
+    <span className="text-sm text-muted-foreground">{label}</span>
+    <span className="font-serif text-2xl text-gold">{value}</span>
+  </div>
+);
+const Legend = ({ color, label }: { color: string; label: string }) => (
+  <div className="flex items-center gap-2 py-1">
+    <span className={`h-3 w-3 rounded-sm ${color}`} />
+    <span className="text-sm">{label}</span>
+  </div>
+);
+
+export default Torre;

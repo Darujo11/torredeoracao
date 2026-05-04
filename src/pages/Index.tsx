@@ -1,16 +1,144 @@
-// Update this page (the content is just a fallback if you fail to update the page)
+import { Header } from "@/components/Header";
+import { PrayerClock } from "@/components/PrayerClock";
+import { Button } from "@/components/ui/button";
+import { generateSlots, verseOfDay } from "@/lib/prayer-data";
+import { motion } from "framer-motion";
+import { ArrowRight, Flame, Heart, Shield, Sparkles } from "lucide-react";
+import { Link } from "react-router-dom";
+import { useMemo } from "react";
+import heroImg from "@/assets/torre-hero.jpg";
 
-// IMPORTANT: Fully REPLACE this with your own code
-const PlaceholderIndex = () => {
-  // PLACEHOLDER: Replace this entire return statement with the user's app.
-  // The inline background color is intentionally not part of the design system.
+const Index = () => {
+  const slots = useMemo(() => generateSlots(), []);
+  const verse = verseOfDay();
+  const covered = slots.filter((s) => s.intercessors.length > 0).length;
+  const pct = Math.round((covered / 96) * 100);
+
   return (
-    <div className="flex min-h-screen items-center justify-center" style={{ backgroundColor: '#fcfbf8' }}>
-      <img data-lovable-blank-page-placeholder="REMOVE_THIS" src="/placeholder.svg" alt="Your app will live here!" />
+    <div className="min-h-screen">
+      <Header />
+
+      {/* HERO */}
+      <section className="relative overflow-hidden">
+        <div className="absolute inset-0 -z-10">
+          <img src={heroImg} alt="Aurora sobre as muralhas" className="w-full h-full object-cover opacity-40" width={1536} height={1024} />
+          <div className="absolute inset-0 bg-gradient-to-b from-background/60 via-background/40 to-background" />
+        </div>
+        <div className="container py-20 md:py-28 text-center max-w-4xl">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.8 }}
+          >
+            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full glass mb-8">
+              <Flame className="h-4 w-4 text-secondary animate-flicker" />
+              <span className="text-xs uppercase tracking-[0.25em] text-muted-foreground">
+                Vigília Contínua
+              </span>
+            </div>
+            <h1 className="font-serif text-5xl md:text-7xl font-semibold leading-[1.05] mb-6">
+              Uma corrente de oração{" "}
+              <span className="text-gold italic">sem cessar</span>
+            </h1>
+            <p className="verse text-xl md:text-2xl text-muted-foreground max-w-2xl mx-auto mb-3">
+              "{verse.text}"
+            </p>
+            <p className="text-sm text-secondary mb-10">— {verse.ref}</p>
+
+            <div className="flex flex-col sm:flex-row gap-4 justify-center">
+              <Button asChild size="lg" className="bg-gradient-gold text-secondary-foreground shadow-glow hover:opacity-90 h-12 px-8">
+                <Link to="/login">
+                  Junte-se à Torre <ArrowRight className="ml-2 h-4 w-4" />
+                </Link>
+              </Button>
+              <Button asChild size="lg" variant="outline" className="h-12 px-8 glass border-secondary/30">
+                <Link to="/torre">Ver a Torre 24h</Link>
+              </Button>
+            </div>
+          </motion.div>
+        </div>
+      </section>
+
+      {/* CLOCK + STATS */}
+      <section className="container py-20">
+        <div className="grid lg:grid-cols-2 gap-16 items-center">
+          <PrayerClock slots={slots} />
+          <div>
+            <p className="text-xs uppercase tracking-[0.25em] text-secondary mb-3">A Torre Agora</p>
+            <h2 className="font-serif text-4xl md:text-5xl mb-6">
+              {pct}% das muralhas cobertas
+            </h2>
+            <p className="text-muted-foreground text-lg mb-8 leading-relaxed">
+              {covered} de 96 turnos preenchidos hoje. Cada quinze minutos é uma sentinela,
+              cada sentinela é uma voz que se ergue diante do Pai.
+            </p>
+            <div className="grid grid-cols-3 gap-4 mb-8">
+              <Stat label="Cobertos" value={covered} color="text-success" />
+              <Stat label="Vagos" value={96 - covered} color="text-destructive" />
+              <Stat label="Total" value={96} color="text-gold" />
+            </div>
+            <Button asChild variant="outline" className="glass border-secondary/30">
+              <Link to="/torre">
+                Reservar um horário <ArrowRight className="ml-2 h-4 w-4" />
+              </Link>
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      {/* FEATURES */}
+      <section className="container py-20">
+        <div className="text-center max-w-2xl mx-auto mb-16">
+          <h2 className="font-serif text-4xl md:text-5xl mb-4">Sentinelas dos muros</h2>
+          <p className="text-muted-foreground text-lg">
+            Uma plataforma para a igreja que decidiu não se calar — nem de dia, nem de noite.
+          </p>
+        </div>
+        <div className="grid md:grid-cols-3 gap-6">
+          <Feature icon={Shield} title="Reserve seu turno" text="Escolha entre 96 turnos de 15 minutos. Diários, fins de semana ou recorrência personalizada." />
+          <Feature icon={Heart} title="Mural de pedidos" text="Compartilhe e interceda pelos pedidos da comunidade — público ou anônimo." />
+          <Feature icon={Sparkles} title="Vida de oração" text="Acompanhe sua sequência, conquistas espirituais e histórico de fidelidade." />
+        </div>
+      </section>
+
+      {/* CTA */}
+      <section className="container py-24 text-center">
+        <div className="glass max-w-3xl mx-auto p-12 rounded-2xl">
+          <Flame className="h-10 w-10 text-secondary mx-auto mb-6 animate-flicker" />
+          <h2 className="font-serif text-4xl md:text-5xl mb-4">A Torre aguarda você</h2>
+          <p className="verse text-lg text-muted-foreground mb-8">
+            "Vigiai e orai, para que não entreis em tentação." — Mateus 26:41
+          </p>
+          <Button asChild size="lg" className="bg-gradient-gold text-secondary-foreground shadow-glow h-12 px-8">
+            <Link to="/login">Quero ser intercessor</Link>
+          </Button>
+        </div>
+      </section>
+
+      <footer className="border-t border-border/40 py-8 mt-12">
+        <div className="container text-center text-sm text-muted-foreground">
+          <p className="verse">"Se o Senhor não edificar a casa, em vão trabalham os que a edificam." — Salmos 127:1</p>
+        </div>
+      </footer>
     </div>
   );
 };
 
-const Index = PlaceholderIndex;
+const Stat = ({ label, value, color }: { label: string; value: number; color: string }) => (
+  <div className="glass rounded-lg p-4 text-center">
+    <div className={`font-serif text-3xl ${color}`}>{value}</div>
+    <div className="text-xs uppercase tracking-wider text-muted-foreground mt-1">{label}</div>
+  </div>
+);
+
+const Feature = ({ icon: Icon, title, text }: { icon: any; title: string; text: string }) => (
+  <div className="glass rounded-xl p-8 hover:shadow-glow transition-all">
+    <div className="h-12 w-12 rounded-lg bg-gradient-gold flex items-center justify-center mb-5">
+      <Icon className="h-6 w-6 text-secondary-foreground" />
+    </div>
+    <h3 className="font-serif text-2xl mb-2">{title}</h3>
+    <p className="text-muted-foreground leading-relaxed">{text}</p>
+  </div>
+);
 
 export default Index;
