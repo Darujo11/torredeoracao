@@ -1,4 +1,6 @@
-// Mock data — substituir por chamadas Supabase quando o banco for conectado
+// Camada de dados: integração com Supabase + utilitários locais.
+import { supabase } from "@/integrations/supabase/client";
+
 export type SlotStatus = "covered" | "empty" | "active";
 
 export interface Intercessor {
@@ -7,8 +9,9 @@ export interface Intercessor {
 }
 
 export interface PrayerSlot {
-  index: number; // 0..95
-  startMinutes: number; // minutos desde 00:00
+  id: string;             // uuid no banco
+  index: number;          // 0..95
+  startMinutes: number;   // minutos desde 00:00
   intercessors: Intercessor[];
 }
 
@@ -24,27 +27,7 @@ export interface PrayerRequest {
   createdAt: string;
 }
 
-const NAMES = [
-  "Mariana S.", "Pedro O.", "Ana Clara", "João R.", "Beatriz L.", "Lucas M.",
-  "Rute A.", "Davi P.", "Ester C.", "Tiago N.", "Priscila V.", "Samuel B.",
-  "Joana F.", "Mateus G.", "Isabela T.", "Caleb H.",
-];
-
-export function generateSlots(): PrayerSlot[] {
-  const slots: PrayerSlot[] = [];
-  for (let i = 0; i < 96; i++) {
-    const filled = Math.random() > 0.28;
-    const intercessors: Intercessor[] = filled
-      ? Array.from({ length: Math.random() > 0.85 ? 2 : 1 }, (_, k) => ({
-          id: `${i}-${k}`,
-          name: NAMES[(i * 3 + k) % NAMES.length],
-        }))
-      : [];
-    slots.push({ index: i, startMinutes: i * 15, intercessors });
-  }
-  return slots;
-}
-
+// ---------- Utilitários locais ----------
 export const formatSlotTime = (startMinutes: number) => {
   const h = Math.floor(startMinutes / 60);
   const m = startMinutes % 60;
@@ -54,6 +37,7 @@ export const formatSlotTime = (startMinutes: number) => {
   return `${pad(h)}:${pad(m)} – ${pad(eh)}:${pad(em)}`;
 };
 
+// Calcula o slot atual com base no relógio local do navegador (timezone do usuário)
 export const currentSlotIndex = () => {
   const now = new Date();
   return Math.floor((now.getHours() * 60 + now.getMinutes()) / 15);
@@ -69,13 +53,111 @@ export const VERSES = [
   { text: "As misericórdias do Senhor se renovam a cada manhã.", ref: "Lamentações 3:23" },
   { text: "O Senhor é meu pastor, nada me faltará.", ref: "Salmos 23:1" },
 ];
-
 export const verseOfDay = () => VERSES[new Date().getDate() % VERSES.length];
 
-export const PRAYER_REQUESTS: PrayerRequest[] = [
-  { id: "1", author: "Pastor Daniel", isAnonymous: false, title: "Avivamento na nossa cidade", description: "Que Deus desperte os corações para a oração contínua e o evangelho.", category: "Espiritual", supporters: 47, isPinned: true, createdAt: "2h" },
-  { id: "2", author: "Anônimo", isAnonymous: true, title: "Cura para minha mãe", description: "Ela está internada. Peço oração pela cura completa e fortalecimento da fé da família.", category: "Saúde", supporters: 89, createdAt: "5h" },
-  { id: "3", author: "Mariana S.", isAnonymous: false, title: "Restauração no casamento", description: "Por sabedoria e reconciliação no meu lar.", category: "Família", supporters: 32, createdAt: "1d" },
-  { id: "4", author: "Lucas M.", isAnonymous: false, title: "Gratidão pela nova oportunidade", description: "O Senhor abriu portas no trabalho. Toda glória a Ele!", category: "Gratidão", supporters: 24, createdAt: "1d" },
-  { id: "5", author: "Anônimo", isAnonymous: true, title: "Provisão financeira", description: "Atravessando um momento difícil. Peço cobertura em oração.", category: "Trabalho", supporters: 18, createdAt: "2d" },
-];
+// ---------- Supabase: slots + reservas ----------
+export async function fetchSlotsWithReservations(): Promise<PrayerSlot[]> {
+  const [{ data: slots, error: e1 }, { data: reservs, error: e2 }] = await Promise.all([
+    supabase.from("prayer_slots").select("id, slot_index, start_minutes").order("slot_index"),
+    supabase.from("slot_reservations").select("id, slot_id, user_id, profiles(full_name)"),
+  ]);
+  if (e1) throw e1;
+  if (e2) console.warn(e2);
+
+  const byId = new Map<string, Intercessor[]>();
+  (reservs ?? []).forEach((r: any) => {
+    const arr = byId.get(r.slot_id) ?? [];
+    arr.push({ id: r.id, name: r.profiles?.full_name ?? "Intercessor" });
+    byId.set(r.slot_id, arr);
+  });
+
+  return (slots ?? []).map((s: any) => ({
+    id: s.id,
+    index: s.slot_index,
+    startMinutes: s.start_minutes,
+    intercessors: byId.get(s.id) ?? [],
+  }));
+}
+
+export async function reserveSlot(slotId: string, userId: string) {
+  const { error } = await supabase.from("slot_reservations").insert({
+    slot_id: slotId, user_id: userId, recurring: true,
+  } as any);
+  if (error) throw error;
+}
+
+// ---------- Supabase: pedidos ----------
+export async function fetchPrayerRequests(): Promise<PrayerRequest[]> {
+  const { data, error } = await supabase
+    .from("prayer_requests")
+    .select("id, title, description, category, is_anonymous, is_pinned, created_at, author_id, profiles(full_name), request_supporters(count)")
+    .order("is_pinned", { ascending: false })
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  return (data ?? []).map((r: any) => ({
+    id: r.id,
+    title: r.title,
+    description: r.description,
+    category: r.category,
+    isAnonymous: r.is_anonymous,
+    isPinned: r.is_pinned,
+    author: r.is_anonymous ? "Anônimo" : (r.profiles?.full_name ?? "Intercessor"),
+    supporters: r.request_supporters?.[0]?.count ?? 0,
+    createdAt: timeAgo(r.created_at),
+  }));
+}
+
+export async function createPrayerRequest(input: {
+  userId: string | null;
+  title: string;
+  description: string;
+  category: PrayerRequest["category"];
+  isAnonymous: boolean;
+}) {
+  const { error } = await supabase.from("prayer_requests").insert({
+    author_id: input.isAnonymous ? null : input.userId,
+    is_anonymous: input.isAnonymous,
+    title: input.title,
+    description: input.description,
+    category: input.category,
+  } as any);
+  if (error) throw error;
+}
+
+export async function supportRequest(requestId: string, userId: string) {
+  const { error } = await supabase.from("request_supporters").insert({
+    request_id: requestId, user_id: userId,
+  } as any);
+  if (error && !`${error.message}`.includes("duplicate")) throw error;
+}
+
+// ---------- Streak (cálculo local com base nos logs) ----------
+// Retorna o número de dias consecutivos com pelo menos 1 oração registrada,
+// considerando o fuso horário local do navegador.
+export async function fetchUserStreak(userId: string): Promise<number> {
+  const { data, error } = await supabase
+    .from("prayer_logs")
+    .select("prayed_at")
+    .eq("user_id", userId)
+    .order("prayed_at", { ascending: false })
+    .limit(365);
+  if (error) throw error;
+  if (!data || data.length === 0) return 0;
+
+  const days = new Set(data.map((r: any) => new Date(r.prayed_at).toDateString()));
+  let streak = 0;
+  const cursor = new Date();
+  while (days.has(cursor.toDateString())) {
+    streak++;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return streak;
+}
+
+function timeAgo(iso: string) {
+  const diff = (Date.now() - new Date(iso).getTime()) / 1000;
+  if (diff < 60) return "agora";
+  if (diff < 3600) return `${Math.floor(diff / 60)}min`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)}h`;
+  return `${Math.floor(diff / 86400)}d`;
+}

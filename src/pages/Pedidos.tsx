@@ -1,15 +1,55 @@
 import { Header } from "@/components/Header";
 import { Button } from "@/components/ui/button";
-import { PRAYER_REQUESTS } from "@/lib/prayer-data";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { createPrayerRequest, fetchPrayerRequests, supportRequest, type PrayerRequest } from "@/lib/prayer-data";
 import { Heart, Pin } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/hooks/useAuth";
+import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
 
 const CATS = ["Todos", "Saúde", "Família", "Trabalho", "Espiritual", "Gratidão", "Outro"] as const;
 
 const Pedidos = () => {
+  const { user } = useAuth();
+  const navigate = useNavigate();
   const [filter, setFilter] = useState<(typeof CATS)[number]>("Todos");
-  const list = filter === "Todos" ? PRAYER_REQUESTS : PRAYER_REQUESTS.filter((r) => r.category === filter);
+  const [requests, setRequests] = useState<PrayerRequest[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState({ title: "", description: "", category: "Outro" as PrayerRequest["category"], isAnonymous: false });
+
+  const load = async () => {
+    try { setRequests(await fetchPrayerRequests()); }
+    catch (e: any) { toast.error(e.message ?? "Erro ao carregar pedidos"); }
+    finally { setLoading(false); }
+  };
+  useEffect(() => { load(); }, []);
+
+  const list = filter === "Todos" ? requests : requests.filter((r) => r.category === filter);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) { navigate("/login"); return; }
+    try {
+      await createPrayerRequest({ userId: user.id, ...draft });
+      toast.success("Pedido publicado. A igreja está com você em oração.");
+      setOpen(false); setDraft({ title: "", description: "", category: "Outro", isAnonymous: false });
+      load();
+    } catch (e: any) { toast.error(e.message); }
+  };
+
+  const support = async (id: string) => {
+    if (!user) { navigate("/login"); return; }
+    try { await supportRequest(id, user.id); toast.success("Estamos orando juntos."); load(); }
+    catch (e: any) { toast.error(e.message); }
+  };
 
   return (
     <div className="min-h-screen">
@@ -41,11 +81,47 @@ const Pedidos = () => {
         </div>
 
         <div className="flex justify-end mb-4">
-          <Button className="bg-gradient-gold text-secondary-foreground shadow-glow">
-            + Novo pedido
-          </Button>
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+              <Button className="bg-gradient-gold text-secondary-foreground shadow-glow">+ Novo pedido</Button>
+            </DialogTrigger>
+            <DialogContent className="glass border-secondary/30">
+              <DialogHeader><DialogTitle className="font-serif text-2xl">Compartilhe um pedido</DialogTitle></DialogHeader>
+              <form onSubmit={submit} className="space-y-4">
+                <div className="space-y-1.5">
+                  <Label>Título</Label>
+                  <Input value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} required />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Descrição</Label>
+                  <Textarea value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} required />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Categoria</Label>
+                  <Select value={draft.category} onValueChange={(v: any) => setDraft({ ...draft, category: v })}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {(["Saúde","Família","Trabalho","Espiritual","Gratidão","Outro"] as const).map((c) => (
+                        <SelectItem key={c} value={c}>{c}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <label className="flex items-center gap-2 text-sm">
+                  <Checkbox checked={draft.isAnonymous} onCheckedChange={(v) => setDraft({ ...draft, isAnonymous: !!v })} />
+                  Publicar como anônimo
+                </label>
+                <Button type="submit" className="w-full bg-gradient-gold text-secondary-foreground shadow-glow">Publicar</Button>
+              </form>
+            </DialogContent>
+          </Dialog>
         </div>
 
+        {loading ? (
+          <p className="text-center text-muted-foreground">Carregando…</p>
+        ) : list.length === 0 ? (
+          <p className="text-center text-muted-foreground">Nenhum pedido nesta categoria ainda.</p>
+        ) : (
         <div className="space-y-4">
           {list.map((r) => (
             <article key={r.id} className="glass rounded-xl p-6">
@@ -57,16 +133,17 @@ const Pedidos = () => {
                     <span className="text-xs text-muted-foreground">• há {r.createdAt}</span>
                   </div>
                   <h3 className="font-serif text-2xl">{r.title}</h3>
-                  <p className="text-xs text-muted-foreground mt-1">por {r.isAnonymous ? "Anônimo" : r.author}</p>
+                  <p className="text-xs text-muted-foreground mt-1">por {r.author}</p>
                 </div>
               </div>
               <p className="text-muted-foreground leading-relaxed mb-4">{r.description}</p>
-              <Button variant="outline" size="sm" className="glass border-secondary/30">
+              <Button onClick={() => support(r.id)} variant="outline" size="sm" className="glass border-secondary/30">
                 <Heart className="mr-2 h-4 w-4 text-secondary" /> Estou orando ({r.supporters})
               </Button>
             </article>
           ))}
         </div>
+        )}
       </div>
     </div>
   );
