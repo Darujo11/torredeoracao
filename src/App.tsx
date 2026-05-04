@@ -11,6 +11,7 @@ import Torre from "./pages/Torre.tsx";
 import Dashboard from "./pages/Dashboard.tsx";
 import Pedidos from "./pages/Pedidos.tsx";
 import Login from "./pages/Login.tsx";
+import Perfil from "./pages/Perfil.tsx";
 
 const queryClient = new QueryClient();
 
@@ -27,6 +28,7 @@ const App = () => (
             <Route path="/torre" element={<Torre />} />
             <Route path="/pedidos" element={<Pedidos />} />
             <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+            <Route path="/perfil" element={<ProtectedRoute><Perfil /></ProtectedRoute>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </AuthProvider>

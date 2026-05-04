@@ -1,29 +1,34 @@
-# Tornar "Marcar como Orado" funcional
+# Perfil do usuário + Header com avatar quando logado
 
 ## Problema
-O botão no Dashboard não tem `onClick` — é puramente decorativo. Os números (sequência, total, pedidos apoiados, próximo turno) também são fakes.
+- O Header mostra "Entrar" mesmo após login
+- Não há tela de perfil para editar nome, e-mail, foto ou senha
 
 ## O que será feito
 
-1. **Botão "Marcar como Orado"** (`src/pages/Dashboard.tsx`)
-   - Ao clicar, registra uma oração em `prayer_logs` com `user_id` e `prayed_at = now()`
-   - Toast de sucesso / erro
-   - Desabilita durante o envio
-   - Se o usuário não estiver logado, redireciona para `/login`
+### 1. Header (`src/components/Header.tsx`)
+- Quando o usuário está logado: substitui o botão "Entrar" por um avatar com menu (dropdown)
+- Avatar carrega `avatar_url` e `full_name` da tabela `profiles`
+- Menu tem: "Meu perfil" (vai para `/perfil`) e "Sair" (`signOut` + redireciona pra `/`)
+- Quando não está logado: mantém o botão "Entrar" atual
 
-2. **Estatísticas reais**
-   - "Sequência atual": usar `fetchUserStreak(user.id)` (já existe)
-   - "Total de orações": `count` em `prayer_logs` do usuário
-   - "Pedidos apoiados": `count` em `request_supporters` do usuário
-   - Recarregar após cada clique no botão
+### 2. Nova página `/perfil` (`src/pages/Perfil.tsx`) — protegida
+Quatro blocos:
+- **Foto**: avatar grande + botão de câmera para enviar nova foto (usa Supabase Storage no bucket `avatars`, pasta `{user.id}/`); atualiza `profiles.avatar_url`
+- **Dados**: editar nome completo (`profiles.full_name`); WhatsApp aparece somente leitura
+- **E-mail**: trocar e-mail via `supabase.auth.updateUser({ email })` — exige confirmação na nova caixa
+- **Senha**: nova senha + confirmação via `supabase.auth.updateUser({ password })`
 
-3. **Próximo turno real**
-   - Buscar `slot_reservations` do usuário, juntar com `prayer_slots` e calcular o próximo a partir de agora
-   - Se não houver turno, mostrar "Nenhum turno reservado" com link para `/torre`
+Todas as ações têm validação básica e toasts de sucesso/erro.
 
-4. **RLS**
-   - Garantir policy de INSERT em `prayer_logs` permitindo `auth.uid() = user_id`
-   - Criar via migration se faltar
+### 3. Rota
+- Adiciona `/perfil` em `src/App.tsx` dentro de `ProtectedRoute`
+
+## Pré-requisitos no backend
+- **Bucket `avatars`** no Supabase Storage (público) com policy permitindo o usuário fazer upload em pasta `{auth.uid()}/`
+- **Policy de UPDATE em `profiles`** permitindo `auth.uid() = id`
+
+Se o bucket não existir, o upload falhará com mensagem clara — você precisará criá-lo manualmente no painel do Supabase (ou habilitar o Lovable Cloud para eu criar via migration).
 
 ## Resultado
-Ao tocar em "Marcar como Orado", a oração é gravada, a sequência e o total se atualizam na hora.
+Após login, o header mostra o avatar; clicando no avatar, o usuário vai pra `/perfil` e pode editar nome, foto, e-mail e senha em um único lugar.
