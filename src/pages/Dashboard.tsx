@@ -1,7 +1,7 @@
 import { Header } from "@/components/Header";
 import { Button } from "@/components/ui/button";
 import { verseOfDay, formatSlotTime, fetchUserStreak } from "@/lib/prayer-data";
-import { Calendar, Clock, Flame, Heart, Trophy } from "lucide-react";
+import { Calendar, Check, Clock, Flame, Heart, Trophy } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useEffect, useState, useCallback } from "react";
 import { useAuth } from "@/hooks/useAuth";
@@ -25,11 +25,14 @@ const Dashboard = () => {
   const [mySlots, setMySlots] = useState<{ id: string; startMinutes: number }[]>([]);
   const [next, setNext] = useState<NextSlot | null>(null);
   const [marking, setMarking] = useState(false);
+  const [prayedToday, setPrayedToday] = useState(false);
 
   const loadAll = useCallback(async () => {
     if (!user) return;
     try {
-      const [streakVal, totalRes, supRes, slotsRes] = await Promise.all([
+      const startOfDay = new Date();
+      startOfDay.setHours(0, 0, 0, 0);
+      const [streakVal, totalRes, supRes, slotsRes, todayRes] = await Promise.all([
         fetchUserStreak(user.id),
         supabase.from("prayer_logs").select("id", { count: "exact", head: true }).eq("user_id", user.id),
         supabase.from("request_supporters").select("id", { count: "exact", head: true }).eq("user_id", user.id),
@@ -37,10 +40,16 @@ const Dashboard = () => {
           .from("slot_reservations")
           .select("id, prayer_slots(id, start_minutes)")
           .eq("user_id", user.id),
+        supabase
+          .from("prayer_logs")
+          .select("id", { count: "exact", head: true })
+          .eq("user_id", user.id)
+          .gte("prayed_at", startOfDay.toISOString()),
       ]);
       setStreak(streakVal);
       setTotalPrayers(totalRes.count ?? 0);
       setSupportedCount(supRes.count ?? 0);
+      setPrayedToday((todayRes.count ?? 0) > 0);
 
       const slots = (slotsRes.data ?? [])
         .map((r: any) => ({
@@ -129,11 +138,23 @@ const Dashboard = () => {
             </div>
             <Button
               onClick={markAsPrayed}
-              disabled={marking || !user}
-              className="bg-gradient-gold text-secondary-foreground shadow-glow h-12 px-6"
+              disabled={marking || !user || prayedToday}
+              className={
+                prayedToday
+                  ? "h-12 px-6 bg-secondary/15 text-secondary border border-secondary/40 hover:bg-secondary/15 cursor-default"
+                  : "h-12 px-6 bg-gradient-gold text-secondary-foreground shadow-glow"
+              }
             >
-              <Flame className="mr-2 h-4 w-4" />
-              {marking ? "Registrando…" : "Marcar como Orado"}
+              {prayedToday ? (
+                <>
+                  <Check className="mr-2 h-4 w-4" /> Orado hoje
+                </>
+              ) : (
+                <>
+                  <Flame className="mr-2 h-4 w-4" />
+                  {marking ? "Registrando…" : "Marcar como Orado"}
+                </>
+              )}
             </Button>
           </div>
         </div>
