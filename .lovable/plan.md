@@ -1,34 +1,29 @@
-## Por que o cadastro está falhando
+# Tornar "Marcar como Orado" funcional
 
-Dois problemas aparecem nos logs de rede:
+## Problema
+O botão no Dashboard não tem `onClick` — é puramente decorativo. Os números (sequência, total, pedidos apoiados, próximo turno) também são fakes.
 
-1. `email_provider_disabled` → o provedor **Email** está desligado no Supabase Auth, então qualquer `signUp` retorna erro.
-2. `email_address_invalid` → o Supabase rejeita o domínio `@torre.local` (TLDs `.local` não são aceitos pelo validador).
+## O que será feito
 
-## Correções
+1. **Botão "Marcar como Orado"** (`src/pages/Dashboard.tsx`)
+   - Ao clicar, registra uma oração em `prayer_logs` com `user_id` e `prayed_at = now()`
+   - Toast de sucesso / erro
+   - Desabilita durante o envio
+   - Se o usuário não estiver logado, redireciona para `/login`
 
-### 1. Habilitar Email Provider (no Supabase, automático via tool)
-Em modo de build vou usar `configure_auth` para:
-- Habilitar `email_enabled = true`
-- Garantir `email_confirm = false` (sem confirmação por e-mail, já que o "e-mail" é fictício)
+2. **Estatísticas reais**
+   - "Sequência atual": usar `fetchUserStreak(user.id)` (já existe)
+   - "Total de orações": `count` em `prayer_logs` do usuário
+   - "Pedidos apoiados": `count` em `request_supporters` do usuário
+   - Recarregar após cada clique no botão
 
-### 2. Trocar o domínio do pseudo-e-mail em `src/pages/Login.tsx`
-- `@torre.local` → `@torredeoracao.app` (TLD válido, aceito pelo validador do Supabase)
-- Atualizar a função `phoneToEmail()`:
+3. **Próximo turno real**
+   - Buscar `slot_reservations` do usuário, juntar com `prayer_slots` e calcular o próximo a partir de agora
+   - Se não houver turno, mostrar "Nenhum turno reservado" com link para `/torre`
 
-```ts
-const phoneToEmail = (phone: string) => {
-  const digits = phone.replace(/\D/g, "");
-  return `${digits}@torredeoracao.app`;
-};
-```
+4. **RLS**
+   - Garantir policy de INSERT em `prayer_logs` permitindo `auth.uid() = user_id`
+   - Criar via migration se faltar
 
-### 3. Migração de usuários já criados (se houver)
-Como nenhum cadastro foi concluído com sucesso (todos os signups deram 400), não há usuários para migrar. Quem testou antes pode simplesmente cadastrar de novo.
-
-## Resultado esperado
-Após essas mudanças, o fluxo será:
-1. Usuário digita WhatsApp + senha
-2. App faz `signUp` com `<digitos>@torredeoracao.app`
-3. Trigger `handle_new_user` cria `profile` com `phone` e role `intercessor`
-4. App faz `signInWithPassword` automaticamente e redireciona para `/dashboard`
+## Resultado
+Ao tocar em "Marcar como Orado", a oração é gravada, a sequência e o total se atualizam na hora.
