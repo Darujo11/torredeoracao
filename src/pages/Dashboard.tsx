@@ -1,12 +1,102 @@
 import { Header } from "@/components/Header";
 import { Button } from "@/components/ui/button";
-import { verseOfDay, formatSlotTime } from "@/lib/prayer-data";
+import { verseOfDay, formatSlotTime, fetchUserStreak } from "@/lib/prayer-data";
 import { Calendar, Clock, Flame, Heart, Trophy } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useState, useCallback } from "react";
+import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+
+interface NextSlot {
+  id: string;
+  startMinutes: number;
+  inMinutes: number;
+}
 
 const Dashboard = () => {
   const verse = verseOfDay();
-  const next = { time: "03:00 – 03:15", inMinutes: 47 };
+  const { user, loading: authLoading } = useAuth();
+  const navigate = useNavigate();
+
+  const [streak, setStreak] = useState<number>(0);
+  const [totalPrayers, setTotalPrayers] = useState<number>(0);
+  const [supportedCount, setSupportedCount] = useState<number>(0);
+  const [mySlots, setMySlots] = useState<{ id: string; startMinutes: number }[]>([]);
+  const [next, setNext] = useState<NextSlot | null>(null);
+  const [marking, setMarking] = useState(false);
+
+  const loadAll = useCallback(async () => {
+    if (!user) return;
+    try {
+      const [streakVal, totalRes, supRes, slotsRes] = await Promise.all([
+        fetchUserStreak(user.id),
+        supabase.from("prayer_logs").select("id", { count: "exact", head: true }).eq("user_id", user.id),
+        supabase.from("request_supporters").select("id", { count: "exact", head: true }).eq("user_id", user.id),
+        supabase
+          .from("slot_reservations")
+          .select("id, prayer_slots(id, start_minutes)")
+          .eq("user_id", user.id),
+      ]);
+      setStreak(streakVal);
+      setTotalPrayers(totalRes.count ?? 0);
+      setSupportedCount(supRes.count ?? 0);
+
+      const slots = (slotsRes.data ?? [])
+        .map((r: any) => ({
+          id: r.prayer_slots?.id,
+          startMinutes: r.prayer_slots?.start_minutes,
+        }))
+        .filter((s) => s.id != null && s.startMinutes != null)
+        .sort((a, b) => a.startMinutes - b.startMinutes);
+      setMySlots(slots);
+
+      // calcula próximo turno (a partir de agora, no fuso local)
+      if (slots.length > 0) {
+        const now = new Date();
+        const nowMin = now.getHours() * 60 + now.getMinutes();
+        const upcoming = slots.find((s) => s.startMinutes > nowMin) ?? slots[0];
+        const diff = upcoming.startMinutes > nowMin
+          ? upcoming.startMinutes - nowMin
+          : 24 * 60 - nowMin + upcoming.startMinutes;
+        setNext({ id: upcoming.id, startMinutes: upcoming.startMinutes, inMinutes: diff });
+      } else {
+        setNext(null);
+      }
+    } catch (err: any) {
+      console.error("Erro ao carregar painel:", err);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    if (!authLoading && !user) {
+      navigate("/login");
+      return;
+    }
+    if (user) loadAll();
+  }, [user, authLoading, navigate, loadAll]);
+
+  const markAsPrayed = async () => {
+    if (!user) {
+      navigate("/login");
+      return;
+    }
+    setMarking(true);
+    try {
+      const { error } = await supabase.from("prayer_logs").insert({
+        user_id: user.id,
+        slot_id: next?.id ?? null,
+        prayed_at: new Date().toISOString(),
+      } as any);
+      if (error) throw error;
+      toast.success("Oração registrada — Deus ouviu sua vigília 🔥");
+      await loadAll();
+    } catch (err: any) {
+      toast.error(err.message ?? "Não foi possível registrar a oração");
+    } finally {
+      setMarking(false);
+    }
+  };
 
   return (
     <div className="min-h-screen">
@@ -23,20 +113,36 @@ const Dashboard = () => {
           <div className="relative grid md:grid-cols-[1fr_auto] gap-6 items-center">
             <div>
               <p className="text-xs uppercase tracking-wider text-muted-foreground mb-2">Seu próximo turno</p>
-              <h2 className="font-serif text-5xl text-gold mb-2">{next.time}</h2>
-              <p className="text-muted-foreground">em aproximadamente {next.inMinutes} minutos</p>
+              {next ? (
+                <>
+                  <h2 className="font-serif text-5xl text-gold mb-2">{formatSlotTime(next.startMinutes)}</h2>
+                  <p className="text-muted-foreground">em aproximadamente {next.inMinutes} minutos</p>
+                </>
+              ) : (
+                <>
+                  <h2 className="font-serif text-3xl text-gold mb-2">Nenhum turno reservado</h2>
+                  <p className="text-muted-foreground">
+                    <Link to="/torre" className="underline hover:text-secondary">Reserve seu turno na Torre</Link>
+                  </p>
+                </>
+              )}
             </div>
-            <Button className="bg-gradient-gold text-secondary-foreground shadow-glow h-12 px-6">
-              <Flame className="mr-2 h-4 w-4" /> Marcar como Orado
+            <Button
+              onClick={markAsPrayed}
+              disabled={marking || !user}
+              className="bg-gradient-gold text-secondary-foreground shadow-glow h-12 px-6"
+            >
+              <Flame className="mr-2 h-4 w-4" />
+              {marking ? "Registrando…" : "Marcar como Orado"}
             </Button>
           </div>
         </div>
 
         {/* Stats */}
         <div className="grid sm:grid-cols-3 gap-4 mb-8">
-          <StatCard icon={Flame} label="Sequência atual" value="14 dias" />
-          <StatCard icon={Trophy} label="Total de orações" value="127" />
-          <StatCard icon={Heart} label="Pedidos apoiados" value="38" />
+          <StatCard icon={Flame} label="Sequência atual" value={`${streak} ${streak === 1 ? "dia" : "dias"}`} />
+          <StatCard icon={Trophy} label="Total de orações" value={String(totalPrayers)} />
+          <StatCard icon={Heart} label="Pedidos apoiados" value={String(supportedCount)} />
         </div>
 
         <div className="grid lg:grid-cols-2 gap-6">
@@ -51,9 +157,9 @@ const Dashboard = () => {
           <div className="glass rounded-xl p-8">
             <p className="text-xs uppercase tracking-wider text-secondary mb-4">Conquistas</p>
             <div className="space-y-3">
-              <Badge title="Sentinela da Madrugada" desc="Turnos entre 00h e 05h" earned />
-              <Badge title="Atalaia Fiel" desc="30 dias consecutivos" />
-              <Badge title="Coração Disponível" desc="Cobriu turno vago de outro membro" earned />
+              <Badge title="Sentinela da Madrugada" desc="Turnos entre 00h e 05h" earned={mySlots.some((s) => s.startMinutes < 5 * 60)} />
+              <Badge title="Atalaia Fiel" desc="30 dias consecutivos" earned={streak >= 30} />
+              <Badge title="Coração Disponível" desc="Apoiou pedidos de outros" earned={supportedCount > 0} />
             </div>
           </div>
         </div>
@@ -66,16 +172,20 @@ const Dashboard = () => {
               <Link to="/torre">Adicionar turno</Link>
             </Button>
           </div>
-          <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-3">
-            {[180, 360, 720, 1080].map((m, i) => (
-              <div key={i} className="rounded-lg border border-border/60 p-4">
-                <p className="font-serif text-xl text-gold flex items-center gap-2">
-                  <Clock className="h-4 w-4" /> {formatSlotTime(m)}
-                </p>
-                <p className="text-xs text-muted-foreground mt-1">Recorrência: diária</p>
-              </div>
-            ))}
-          </div>
+          {mySlots.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Você ainda não reservou nenhum turno.</p>
+          ) : (
+            <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-3">
+              {mySlots.map((s) => (
+                <div key={s.id} className="rounded-lg border border-border/60 p-4">
+                  <p className="font-serif text-xl text-gold flex items-center gap-2">
+                    <Clock className="h-4 w-4" /> {formatSlotTime(s.startMinutes)}
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-1">Recorrência: diária</p>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>
