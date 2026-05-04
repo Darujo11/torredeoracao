@@ -1,0 +1,105 @@
+import { Header } from "@/components/Header";
+import { Button } from "@/components/ui/button";
+import { verseOfDay, formatSlotTime } from "@/lib/prayer-data";
+import { Calendar, Clock, Flame, Heart, Trophy } from "lucide-react";
+import { Link } from "react-router-dom";
+
+const Dashboard = () => {
+  const verse = verseOfDay();
+  const next = { time: "03:00 – 03:15", inMinutes: 47 };
+
+  return (
+    <div className="min-h-screen">
+      <Header />
+      <div className="container py-12 max-w-6xl">
+        <div className="mb-10">
+          <p className="text-xs uppercase tracking-[0.25em] text-secondary mb-2">Shalom, irmão(ã)</p>
+          <h1 className="font-serif text-4xl md:text-5xl">Seu painel de vigília</h1>
+        </div>
+
+        {/* Próximo turno */}
+        <div className="glass rounded-2xl p-8 mb-8 relative overflow-hidden">
+          <div className="absolute inset-0 bg-gradient-radial-glow opacity-50 pointer-events-none" />
+          <div className="relative grid md:grid-cols-[1fr_auto] gap-6 items-center">
+            <div>
+              <p className="text-xs uppercase tracking-wider text-muted-foreground mb-2">Seu próximo turno</p>
+              <h2 className="font-serif text-5xl text-gold mb-2">{next.time}</h2>
+              <p className="text-muted-foreground">em aproximadamente {next.inMinutes} minutos</p>
+            </div>
+            <Button className="bg-gradient-gold text-secondary-foreground shadow-glow h-12 px-6">
+              <Flame className="mr-2 h-4 w-4" /> Marcar como Orado
+            </Button>
+          </div>
+        </div>
+
+        {/* Stats */}
+        <div className="grid sm:grid-cols-3 gap-4 mb-8">
+          <StatCard icon={Flame} label="Sequência atual" value="14 dias" />
+          <StatCard icon={Trophy} label="Total de orações" value="127" />
+          <StatCard icon={Heart} label="Pedidos apoiados" value="38" />
+        </div>
+
+        <div className="grid lg:grid-cols-2 gap-6">
+          {/* Versículo */}
+          <div className="glass rounded-xl p-8">
+            <p className="text-xs uppercase tracking-wider text-secondary mb-4">Versículo do dia</p>
+            <p className="verse text-2xl mb-3 leading-relaxed">"{verse.text}"</p>
+            <p className="text-sm text-gold">— {verse.ref}</p>
+          </div>
+
+          {/* Conquistas */}
+          <div className="glass rounded-xl p-8">
+            <p className="text-xs uppercase tracking-wider text-secondary mb-4">Conquistas</p>
+            <div className="space-y-3">
+              <Badge title="Sentinela da Madrugada" desc="Turnos entre 00h e 05h" earned />
+              <Badge title="Atalaia Fiel" desc="30 dias consecutivos" />
+              <Badge title="Coração Disponível" desc="Cobriu turno vago de outro membro" earned />
+            </div>
+          </div>
+        </div>
+
+        {/* Meus turnos */}
+        <div className="glass rounded-xl p-8 mt-6">
+          <div className="flex justify-between items-center mb-6">
+            <p className="text-xs uppercase tracking-wider text-secondary">Meus turnos</p>
+            <Button asChild variant="ghost" size="sm">
+              <Link to="/torre">Adicionar turno</Link>
+            </Button>
+          </div>
+          <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-3">
+            {[180, 360, 720, 1080].map((m, i) => (
+              <div key={i} className="rounded-lg border border-border/60 p-4">
+                <p className="font-serif text-xl text-gold flex items-center gap-2">
+                  <Clock className="h-4 w-4" /> {formatSlotTime(m)}
+                </p>
+                <p className="text-xs text-muted-foreground mt-1">Recorrência: diária</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const StatCard = ({ icon: Icon, label, value }: any) => (
+  <div className="glass rounded-xl p-6">
+    <Icon className="h-5 w-5 text-secondary mb-3" />
+    <p className="font-serif text-3xl">{value}</p>
+    <p className="text-xs uppercase tracking-wider text-muted-foreground mt-1">{label}</p>
+  </div>
+);
+
+const Badge = ({ title, desc, earned }: { title: string; desc: string; earned?: boolean }) => (
+  <div className={`flex items-center gap-3 p-3 rounded-lg ${earned ? "bg-secondary/10 border border-secondary/30" : "opacity-50"}`}>
+    <div className={`h-10 w-10 rounded-full flex items-center justify-center ${earned ? "bg-gradient-gold" : "bg-muted"}`}>
+      <Trophy className={`h-5 w-5 ${earned ? "text-secondary-foreground" : "text-muted-foreground"}`} />
+    </div>
+    <div className="flex-1">
+      <p className="font-medium">{title}</p>
+      <p className="text-xs text-muted-foreground">{desc}</p>
+    </div>
+  </div>
+);
+
+export default Dashboard;
