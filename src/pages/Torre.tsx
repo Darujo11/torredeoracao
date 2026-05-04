@@ -2,33 +2,47 @@ import { Header } from "@/components/Header";
 import { PrayerClock } from "@/components/PrayerClock";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { generateSlots, formatSlotTime, type PrayerSlot } from "@/lib/prayer-data";
-import { useMemo, useState } from "react";
+import { fetchSlotsWithReservations, formatSlotTime, reserveSlot, type PrayerSlot } from "@/lib/prayer-data";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Users } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
+import { useNavigate } from "react-router-dom";
 
 const Torre = () => {
-  const [slots, setSlots] = useState(() => generateSlots());
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const [slots, setSlots] = useState<PrayerSlot[]>([]);
   const [selected, setSelected] = useState<PrayerSlot | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const load = async () => {
+    try { setSlots(await fetchSlotsWithReservations()); }
+    catch (e: any) { toast.error(e.message ?? "Erro ao carregar a Torre"); }
+    finally { setLoading(false); }
+  };
+
+  useEffect(() => { load(); }, []);
 
   const stats = useMemo(() => {
     const covered = slots.filter((s) => s.intercessors.length > 0).length;
-    return { covered, empty: 96 - covered, pct: Math.round((covered / 96) * 100) };
+    const total = slots.length || 96;
+    return { covered, empty: total - covered, pct: Math.round((covered / total) * 100) };
   }, [slots]);
 
-  const reserve = () => {
+  const reserve = async () => {
     if (!selected) return;
-    setSlots((prev) =>
-      prev.map((s) =>
-        s.index === selected.index
-          ? { ...s, intercessors: [...s.intercessors, { id: "me", name: "Você" }] }
-          : s
-      )
-    );
-    toast.success("Que bênção! Você foi separado(a) para vigiar.", {
-      description: `${formatSlotTime(selected.startMinutes)} — "Vigiai e orai" (Mateus 26:41)`,
-    });
-    setSelected(null);
+    if (!user) { toast.info("Faça login para reservar um turno."); navigate("/login"); return; }
+    try {
+      await reserveSlot(selected.id, user.id);
+      toast.success("Que bênção! Você foi separado(a) para vigiar.", {
+        description: `${formatSlotTime(selected.startMinutes)} — "Vigiai e orai" (Mateus 26:41)`,
+      });
+      setSelected(null);
+      load();
+    } catch (e: any) {
+      toast.error(e.message ?? "Não foi possível reservar.");
+    }
   };
 
   return (
@@ -43,6 +57,10 @@ const Torre = () => {
           </p>
         </div>
 
+        {loading ? (
+          <p className="text-center text-muted-foreground">Carregando a Torre…</p>
+        ) : (
+        <>
         <div className="grid lg:grid-cols-[1fr_320px] gap-12 items-start">
           <PrayerClock slots={slots} onSelect={setSelected} />
 
@@ -65,7 +83,6 @@ const Torre = () => {
           </aside>
         </div>
 
-        {/* Lista de turnos vagos */}
         <div className="mt-16">
           <h2 className="font-serif text-3xl mb-6">Turnos que aguardam um intercessor</h2>
           <div className="grid sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
@@ -81,6 +98,8 @@ const Torre = () => {
             ))}
           </div>
         </div>
+        </>
+        )}
       </div>
 
       <Dialog open={!!selected} onOpenChange={() => setSelected(null)}>
