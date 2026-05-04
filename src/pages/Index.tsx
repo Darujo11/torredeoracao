@@ -1,15 +1,18 @@
 import { Header } from "@/components/Header";
 import { PrayerClock } from "@/components/PrayerClock";
 import { Button } from "@/components/ui/button";
-import { generateSlots, verseOfDay } from "@/lib/prayer-data";
+import { fetchSlotsWithReservations, verseOfDay, type PrayerSlot } from "@/lib/prayer-data";
 import { motion } from "framer-motion";
 import { ArrowRight, Flame, Heart, Shield, Sparkles } from "lucide-react";
 import { Link } from "react-router-dom";
-import { useMemo } from "react";
+import { useEffect, useState } from "react";
 import heroImg from "@/assets/torre-hero.jpg";
 
 const Index = () => {
-  const slots = useMemo(() => generateSlots(), []);
+  const [slots, setSlots] = useState<PrayerSlot[]>([]);
+  useEffect(() => {
+    fetchSlotsWithReservations().then(setSlots).catch(() => setSlots([]));
+  }, []);
   const verse = verseOfDay();
   const covered = slots.filter((s) => s.intercessors.length > 0).length;
   const pct = Math.round((covered / 96) * 100);
