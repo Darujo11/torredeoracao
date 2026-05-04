@@ -1,6 +1,18 @@
-import { Flame } from "lucide-react";
-import { Link, useLocation } from "react-router-dom";
+import { Flame, LogOut, User as UserIcon } from "lucide-react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/hooks/useAuth";
+import { useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 const links = [
   { to: "/", label: "Início" },
@@ -11,6 +23,30 @@ const links = [
 
 export const Header = () => {
   const { pathname } = useLocation();
+  const { user, signOut } = useAuth();
+  const navigate = useNavigate();
+  const [profile, setProfile] = useState<{ full_name: string | null; avatar_url: string | null } | null>(null);
+
+  useEffect(() => {
+    if (!user) {
+      setProfile(null);
+      return;
+    }
+    supabase
+      .from("profiles")
+      .select("full_name, avatar_url")
+      .eq("id", user.id)
+      .maybeSingle()
+      .then(({ data }) => setProfile(data as any));
+  }, [user]);
+
+  const initials = (profile?.full_name ?? user?.email ?? "U")
+    .split(/\s+/)
+    .map((s) => s[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+
   return (
     <header className="sticky top-0 z-50 glass">
       <div className="container flex h-16 items-center justify-between">
@@ -36,12 +72,42 @@ export const Header = () => {
             </Link>
           ))}
         </nav>
-        <Link
-          to="/login"
-          className="text-sm font-medium px-4 py-2 rounded-md bg-gradient-gold text-secondary-foreground shadow-glow hover:opacity-90 transition-opacity"
-        >
-          Entrar
-        </Link>
+        {user ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger className="outline-none">
+              <Avatar className="h-9 w-9 border border-border/60">
+                <AvatarImage src={profile?.avatar_url ?? undefined} alt={profile?.full_name ?? "Perfil"} />
+                <AvatarFallback className="bg-gradient-gold text-secondary-foreground text-xs">
+                  {initials}
+                </AvatarFallback>
+              </Avatar>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuLabel className="truncate">
+                {profile?.full_name || "Intercessor"}
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => navigate("/perfil")}>
+                <UserIcon className="mr-2 h-4 w-4" /> Meu perfil
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={async () => {
+                  await signOut();
+                  navigate("/");
+                }}
+              >
+                <LogOut className="mr-2 h-4 w-4" /> Sair
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : (
+          <Link
+            to="/login"
+            className="text-sm font-medium px-4 py-2 rounded-md bg-gradient-gold text-secondary-foreground shadow-glow hover:opacity-90 transition-opacity"
+          >
+            Entrar
+          </Link>
+        )}
       </div>
     </header>
   );

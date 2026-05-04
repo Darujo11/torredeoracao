@@ -1,0 +1,286 @@
+import { Header } from "@/components/Header";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
+import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { toast } from "sonner";
+import { Camera } from "lucide-react";
+
+interface ProfileRow {
+  full_name: string | null;
+  avatar_url: string | null;
+  phone: string | null;
+}
+
+const Perfil = () => {
+  const { user, loading: authLoading } = useAuth();
+  const navigate = useNavigate();
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const [profile, setProfile] = useState<ProfileRow>({ full_name: "", avatar_url: "", phone: "" });
+  const [email, setEmail] = useState("");
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [savingEmail, setSavingEmail] = useState(false);
+  const [uploading, setUploading] = useState(false);
+
+  const [pwd, setPwd] = useState({ next: "", confirm: "" });
+  const [savingPwd, setSavingPwd] = useState(false);
+
+  useEffect(() => {
+    if (!authLoading && !user) {
+      navigate("/login");
+      return;
+    }
+    if (!user) return;
+    setEmail(user.email ?? "");
+    supabase
+      .from("profiles")
+      .select("full_name, avatar_url, phone")
+      .eq("id", user.id)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (data) setProfile(data as any);
+      });
+  }, [user, authLoading, navigate]);
+
+  const initials = (profile.full_name ?? user?.email ?? "U")
+    .split(/\s+/)
+    .map((s) => s[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+
+  const saveProfile = async () => {
+    if (!user) return;
+    setSavingProfile(true);
+    try {
+      const { error } = await supabase
+        .from("profiles")
+        .update({ full_name: profile.full_name?.trim() || null })
+        .eq("id", user.id);
+      if (error) throw error;
+      toast.success("Perfil atualizado");
+    } catch (err: any) {
+      toast.error(err.message ?? "Erro ao salvar perfil");
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const saveEmail = async () => {
+    if (!user) return;
+    const trimmed = email.trim().toLowerCase();
+    if (!trimmed || !/.+@.+\..+/.test(trimmed)) {
+      toast.error("E-mail inválido");
+      return;
+    }
+    if (trimmed === user.email) {
+      toast.info("Esse já é o seu e-mail atual");
+      return;
+    }
+    setSavingEmail(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ email: trimmed });
+      if (error) throw error;
+      toast.success("Confirme o novo e-mail na sua caixa de entrada para ativar");
+    } catch (err: any) {
+      toast.error(err.message ?? "Erro ao atualizar e-mail");
+    } finally {
+      setSavingEmail(false);
+    }
+  };
+
+  const changePassword = async () => {
+    if (pwd.next.length < 6) {
+      toast.error("A senha precisa ter pelo menos 6 caracteres");
+      return;
+    }
+    if (pwd.next !== pwd.confirm) {
+      toast.error("As senhas não conferem");
+      return;
+    }
+    setSavingPwd(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ password: pwd.next });
+      if (error) throw error;
+      setPwd({ next: "", confirm: "" });
+      toast.success("Senha alterada com sucesso");
+    } catch (err: any) {
+      toast.error(err.message ?? "Erro ao trocar senha");
+    } finally {
+      setSavingPwd(false);
+    }
+  };
+
+  const onPickAvatar = () => fileRef.current?.click();
+
+  const onUploadAvatar = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !user) return;
+    if (file.size > 4 * 1024 * 1024) {
+      toast.error("Imagem deve ter no máximo 4MB");
+      return;
+    }
+    setUploading(true);
+    try {
+      const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
+      const path = `${user.id}/avatar-${Date.now()}.${ext}`;
+      const { error: upErr } = await supabase.storage
+        .from("avatars")
+        .upload(path, file, { upsert: true, contentType: file.type });
+      if (upErr) throw upErr;
+      const { data: pub } = supabase.storage.from("avatars").getPublicUrl(path);
+      const url = pub.publicUrl;
+      const { error: dbErr } = await supabase
+        .from("profiles")
+        .update({ avatar_url: url })
+        .eq("id", user.id);
+      if (dbErr) throw dbErr;
+      setProfile((p) => ({ ...p, avatar_url: url }));
+      toast.success("Foto atualizada");
+    } catch (err: any) {
+      toast.error(err.message ?? "Não foi possível enviar a foto. Verifique se o bucket 'avatars' existe.");
+    } finally {
+      setUploading(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
+  };
+
+  return (
+    <div className="min-h-screen">
+      <Header />
+      <div className="container py-12 max-w-3xl">
+        <div className="mb-10">
+          <p className="text-xs uppercase tracking-[0.25em] text-secondary mb-2">Sua identidade</p>
+          <h1 className="font-serif text-4xl md:text-5xl">Meu perfil</h1>
+        </div>
+
+        <div className="glass rounded-2xl p-8 mb-6">
+          <div className="flex items-center gap-6">
+            <div className="relative">
+              <Avatar className="h-24 w-24 border border-border/60">
+                <AvatarImage src={profile.avatar_url ?? undefined} />
+                <AvatarFallback className="bg-gradient-gold text-secondary-foreground text-xl">
+                  {initials}
+                </AvatarFallback>
+              </Avatar>
+              <button
+                type="button"
+                onClick={onPickAvatar}
+                disabled={uploading}
+                className="absolute -bottom-1 -right-1 h-9 w-9 rounded-full bg-gradient-gold text-secondary-foreground shadow-glow flex items-center justify-center hover:opacity-90"
+                aria-label="Trocar foto"
+              >
+                <Camera className="h-4 w-4" />
+              </button>
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/*"
+                hidden
+                onChange={onUploadAvatar}
+              />
+            </div>
+            <div>
+              <p className="font-serif text-2xl">{profile.full_name || "Intercessor"}</p>
+              <p className="text-sm text-muted-foreground">{user?.email}</p>
+              {uploading && <p className="text-xs text-secondary mt-1">Enviando foto…</p>}
+            </div>
+          </div>
+        </div>
+
+        <div className="glass rounded-2xl p-8 mb-6 space-y-4">
+          <p className="text-xs uppercase tracking-wider text-secondary">Dados</p>
+          <div className="space-y-1.5">
+            <Label htmlFor="full_name">Nome completo</Label>
+            <Input
+              id="full_name"
+              value={profile.full_name ?? ""}
+              onChange={(e) => setProfile({ ...profile, full_name: e.target.value })}
+              placeholder="Seu nome"
+              maxLength={120}
+              className="glass border-border/60"
+            />
+          </div>
+          {profile.phone && (
+            <div className="space-y-1.5">
+              <Label>WhatsApp</Label>
+              <Input value={profile.phone} disabled className="glass border-border/60 opacity-70" />
+            </div>
+          )}
+          <Button
+            onClick={saveProfile}
+            disabled={savingProfile}
+            className="bg-gradient-gold text-secondary-foreground shadow-glow"
+          >
+            {savingProfile ? "Salvando…" : "Salvar perfil"}
+          </Button>
+        </div>
+
+        <div className="glass rounded-2xl p-8 mb-6 space-y-4">
+          <p className="text-xs uppercase tracking-wider text-secondary">E-mail</p>
+          <div className="space-y-1.5">
+            <Label htmlFor="email">E-mail</Label>
+            <Input
+              id="email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              maxLength={255}
+              className="glass border-border/60"
+            />
+            <p className="text-xs text-muted-foreground">
+              Trocar o e-mail exige confirmação na nova caixa de entrada.
+            </p>
+          </div>
+          <Button
+            onClick={saveEmail}
+            disabled={savingEmail}
+            variant="outline"
+          >
+            {savingEmail ? "Enviando…" : "Atualizar e-mail"}
+          </Button>
+        </div>
+
+        <div className="glass rounded-2xl p-8 space-y-4">
+          <p className="text-xs uppercase tracking-wider text-secondary">Trocar senha</p>
+          <div className="space-y-1.5">
+            <Label htmlFor="next">Nova senha</Label>
+            <Input
+              id="next"
+              type="password"
+              value={pwd.next}
+              onChange={(e) => setPwd({ ...pwd, next: e.target.value })}
+              minLength={6}
+              className="glass border-border/60"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="confirm">Confirmar nova senha</Label>
+            <Input
+              id="confirm"
+              type="password"
+              value={pwd.confirm}
+              onChange={(e) => setPwd({ ...pwd, confirm: e.target.value })}
+              minLength={6}
+              className="glass border-border/60"
+            />
+          </div>
+          <Button
+            onClick={changePassword}
+            disabled={savingPwd}
+            className="bg-gradient-gold text-secondary-foreground shadow-glow"
+          >
+            {savingPwd ? "Salvando…" : "Trocar senha"}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default Perfil;
