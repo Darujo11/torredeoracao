@@ -241,6 +241,43 @@ const Dashboard = () => {
           )}
         </div>
       </div>
+
+      <Dialog open={!!selected} onOpenChange={() => setSelected(null)}>
+        <DialogContent className="glass border-secondary/30">
+          {selected && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="font-serif text-3xl">
+                  {formatSlotTime(selected.startMinutes)}
+                </DialogTitle>
+                <DialogDescription>Turno de 15 minutos de intercessão</DialogDescription>
+              </DialogHeader>
+              {selected.intercessors.length > 0 ? (
+                <div>
+                  <p className="text-xs uppercase tracking-wider text-muted-foreground mb-3">Intercessores</p>
+                  {selected.intercessors.map((i) => (
+                    <div key={i.id} className="flex items-center gap-3 py-2">
+                      <div className="h-9 w-9 rounded-full bg-gradient-gold flex items-center justify-center text-secondary-foreground font-medium">
+                        {i.name[0]}
+                      </div>
+                      <span>{i.name}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-2">
+                  <p className="verse text-muted-foreground mb-4">
+                    "A seara é grande, mas os trabalhadores são poucos." — Lucas 10:2
+                  </p>
+                  <Button asChild className="w-full bg-gradient-gold text-secondary-foreground shadow-glow">
+                    <Link to="/torre">Reservar na Torre</Link>
+                  </Button>
+                </div>
+              )}
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
