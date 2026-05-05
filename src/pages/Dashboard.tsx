@@ -1,6 +1,8 @@
 import { Header } from "@/components/Header";
 import { Button } from "@/components/ui/button";
-import { verseOfDay, formatSlotTime, fetchUserStreak } from "@/lib/prayer-data";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { PrayerClock } from "@/components/PrayerClock";
+import { verseOfDay, formatSlotTime, fetchUserStreak, fetchSlotsWithReservations, type PrayerSlot } from "@/lib/prayer-data";
 import { Calendar, Check, Clock, Flame, Heart, Trophy } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useEffect, useState, useCallback } from "react";
