@@ -26,9 +26,15 @@ const Pedidos = () => {
   const [draft, setDraft] = useState({ title: "", description: "", category: "Outro" as PrayerRequest["category"], isAnonymous: false });
 
   const load = async () => {
-    try { setRequests(await fetchPrayerRequests()); }
-    catch (e: any) { toast.error(e.message ?? "Erro ao carregar pedidos"); }
-    finally { setLoading(false); }
+    setLoading(true);
+    try {
+      setRequests(await fetchPrayerRequests());
+    } catch (e: any) {
+      console.error("fetchPrayerRequests:", e);
+      toast.error(e?.message ?? "Erro ao carregar pedidos");
+    } finally {
+      setLoading(false);
+    }
   };
   useEffect(() => { load(); }, []);
 
@@ -37,18 +43,32 @@ const Pedidos = () => {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) { navigate("/login"); return; }
+    if (!draft.title.trim() || !draft.description.trim()) {
+      toast.error("Preencha título e descrição.");
+      return;
+    }
     try {
       await createPrayerRequest({ userId: user.id, ...draft });
       toast.success("Pedido publicado. A igreja está com você em oração.");
-      setOpen(false); setDraft({ title: "", description: "", category: "Outro", isAnonymous: false });
+      setOpen(false);
+      setDraft({ title: "", description: "", category: "Outro", isAnonymous: false });
       load();
-    } catch (e: any) { toast.error(e.message); }
+    } catch (e: any) {
+      console.error("createPrayerRequest:", e);
+      toast.error(e?.message ?? "Não foi possível publicar o pedido");
+    }
   };
 
   const support = async (id: string) => {
     if (!user) { navigate("/login"); return; }
-    try { await supportRequest(id, user.id); toast.success("Estamos orando juntos."); load(); }
-    catch (e: any) { toast.error(e.message); }
+    try {
+      await supportRequest(id, user.id);
+      toast.success("Estamos orando juntos.");
+      load();
+    } catch (e: any) {
+      console.error("supportRequest:", e);
+      toast.error(e?.message ?? "Não foi possível registrar seu apoio");
+    }
   };
 
   return (

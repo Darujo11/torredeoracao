@@ -88,21 +88,46 @@ export async function reserveSlot(slotId: string, userId: string) {
 
 // ---------- Supabase: pedidos ----------
 export async function fetchPrayerRequests(): Promise<PrayerRequest[]> {
-  const { data, error } = await supabase
+  const { data: rows, error } = await supabase
     .from("prayer_requests")
-    .select("id, title, description, category, is_anonymous, is_pinned, created_at, author_id, profiles(full_name), request_supporters(count)")
+    .select("id, title, description, category, is_anonymous, is_pinned, created_at, author_id")
     .order("is_pinned", { ascending: false })
     .order("created_at", { ascending: false });
   if (error) throw error;
-  return (data ?? []).map((r: any) => ({
+  const list = rows ?? [];
+  if (list.length === 0) return [];
+
+  const authorIds = Array.from(
+    new Set(list.filter((r: any) => !r.is_anonymous && r.author_id).map((r: any) => r.author_id))
+  );
+  const nameById = new Map<string, string>();
+  if (authorIds.length > 0) {
+    const { data: profiles } = await supabase
+      .from("profiles")
+      .select("id, full_name")
+      .in("id", authorIds);
+    (profiles ?? []).forEach((p: any) => nameById.set(p.id, p.full_name ?? "Intercessor"));
+  }
+
+  const ids = list.map((r: any) => r.id);
+  const supportersByRequest = new Map<string, number>();
+  const { data: supporters } = await supabase
+    .from("request_supporters")
+    .select("request_id")
+    .in("request_id", ids);
+  (supporters ?? []).forEach((s: any) => {
+    supportersByRequest.set(s.request_id, (supportersByRequest.get(s.request_id) ?? 0) + 1);
+  });
+
+  return list.map((r: any) => ({
     id: r.id,
     title: r.title,
     description: r.description,
     category: r.category,
     isAnonymous: r.is_anonymous,
     isPinned: r.is_pinned,
-    author: r.is_anonymous ? "Anônimo" : (r.profiles?.full_name ?? "Intercessor"),
-    supporters: r.request_supporters?.[0]?.count ?? 0,
+    author: r.is_anonymous ? "Anônimo" : (nameById.get(r.author_id) ?? "Intercessor"),
+    supporters: supportersByRequest.get(r.id) ?? 0,
     createdAt: timeAgo(r.created_at),
   }));
 }
@@ -117,8 +142,8 @@ export async function createPrayerRequest(input: {
   const { error } = await supabase.from("prayer_requests").insert({
     author_id: input.isAnonymous ? null : input.userId,
     is_anonymous: input.isAnonymous,
-    title: input.title,
-    description: input.description,
+    title: input.title.trim(),
+    description: input.description.trim(),
     category: input.category,
   } as any);
   if (error) throw error;
@@ -128,7 +153,7 @@ export async function supportRequest(requestId: string, userId: string) {
   const { error } = await supabase.from("request_supporters").insert({
     request_id: requestId, user_id: userId,
   } as any);
-  if (error && !`${error.message}`.includes("duplicate")) throw error;
+  if (error && !`${error.message}`.toLowerCase().includes("duplicate")) throw error;
 }
 
 // ---------- Streak (cálculo local com base nos logs) ----------
