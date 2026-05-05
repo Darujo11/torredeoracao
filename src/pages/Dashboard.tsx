@@ -1,6 +1,8 @@
 import { Header } from "@/components/Header";
 import { Button } from "@/components/ui/button";
-import { verseOfDay, formatSlotTime, fetchUserStreak } from "@/lib/prayer-data";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { PrayerClock } from "@/components/PrayerClock";
+import { verseOfDay, formatSlotTime, fetchUserStreak, fetchSlotsWithReservations, type PrayerSlot } from "@/lib/prayer-data";
 import { Calendar, Check, Clock, Flame, Heart, Trophy } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useEffect, useState, useCallback } from "react";
@@ -26,6 +28,8 @@ const Dashboard = () => {
   const [next, setNext] = useState<NextSlot | null>(null);
   const [marking, setMarking] = useState(false);
   const [prayedToday, setPrayedToday] = useState(false);
+  const [allSlots, setAllSlots] = useState<PrayerSlot[]>([]);
+  const [selected, setSelected] = useState<PrayerSlot | null>(null);
 
   const loadAll = useCallback(async () => {
     if (!user) return;
@@ -84,6 +88,18 @@ const Dashboard = () => {
     }
     if (user) loadAll();
   }, [user, authLoading, navigate, loadAll]);
+
+  // Carrega slots para o círculo + realtime
+  useEffect(() => {
+    if (!user) return;
+    const load = () => fetchSlotsWithReservations().then(setAllSlots).catch(console.error);
+    load();
+    const ch = supabase
+      .channel("dashboard-slots")
+      .on("postgres_changes", { event: "*", schema: "public", table: "slot_reservations" }, () => load())
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [user?.id]);
 
   const markAsPrayed = async () => {
     if (!user) {
@@ -185,6 +201,22 @@ const Dashboard = () => {
           </div>
         </div>
 
+        {/* Círculo de Oração 24h */}
+        <div className="glass rounded-xl p-8 mt-6">
+          <div className="flex justify-between items-center mb-6 flex-wrap gap-2">
+            <div>
+              <p className="text-xs uppercase tracking-wider text-secondary">Círculo de Oração · 24h</p>
+              <p className="text-sm text-muted-foreground mt-1">
+                Toque em um setor para ver os intercessores daquele turno.
+              </p>
+            </div>
+            <Button asChild variant="ghost" size="sm">
+              <Link to="/torre">Ver Torre</Link>
+            </Button>
+          </div>
+          <PrayerClock slots={allSlots} onSelect={setSelected} />
+        </div>
+
         {/* Meus turnos */}
         <div className="glass rounded-xl p-8 mt-6">
           <div className="flex justify-between items-center mb-6">
@@ -209,6 +241,43 @@ const Dashboard = () => {
           )}
         </div>
       </div>
+
+      <Dialog open={!!selected} onOpenChange={() => setSelected(null)}>
+        <DialogContent className="glass border-secondary/30">
+          {selected && (
+            <>
+              <DialogHeader>
+                <DialogTitle className="font-serif text-3xl">
+                  {formatSlotTime(selected.startMinutes)}
+                </DialogTitle>
+                <DialogDescription>Turno de 15 minutos de intercessão</DialogDescription>
+              </DialogHeader>
+              {selected.intercessors.length > 0 ? (
+                <div>
+                  <p className="text-xs uppercase tracking-wider text-muted-foreground mb-3">Intercessores</p>
+                  {selected.intercessors.map((i) => (
+                    <div key={i.id} className="flex items-center gap-3 py-2">
+                      <div className="h-9 w-9 rounded-full bg-gradient-gold flex items-center justify-center text-secondary-foreground font-medium">
+                        {i.name[0]}
+                      </div>
+                      <span>{i.name}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-2">
+                  <p className="verse text-muted-foreground mb-4">
+                    "A seara é grande, mas os trabalhadores são poucos." — Lucas 10:2
+                  </p>
+                  <Button asChild className="w-full bg-gradient-gold text-secondary-foreground shadow-glow">
+                    <Link to="/torre">Reservar na Torre</Link>
+                  </Button>
+                </div>
+              )}
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

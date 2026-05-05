@@ -1,36 +1,40 @@
 ## Objetivo
-Ao abrir a página inicial (`/`), o usuário deve cair direto na grade de slots da Torre, com o bloco do horário atual visualmente destacado e em foco na tela.
 
-## Estado atual
-- `/` já redireciona para `/torre` (App.tsx).
-- `Torre.tsx` mostra o relógio circular `PrayerClock` (que já marca o slot atual em dourado + `animate-pulse-glow`) e, abaixo, uma lista "Turnos que aguardam um intercessor" filtrada apenas pelos vagos (12 itens).
-- Não existe hoje uma **grade completa dos 96 slots** com o bloco atual destacado em destaque.
+Tirar o relógio circular da página inicial (`/torre`) e colocá-lo no Painel (`/dashboard`), exibindo os nomes dos intercessores diretamente nos slots do círculo.
 
 ## Mudanças
 
-### 1. `src/pages/Torre.tsx` — nova grade de slots como elemento principal
-- Importar `currentSlotIndex` de `@/lib/prayer-data` e manter um state `nowIndex` atualizado a cada 30s (mesmo padrão do `PrayerClock`).
-- Adicionar uma seção **"Grade de turnos (24h)"** logo abaixo do título da página (acima do relógio circular), com os 96 slots renderizados como cards numa grade responsiva: `grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-12`.
-- Cada card mostra o horário (`formatSlotTime`) e estado (Coberto / Vago / Você). Estilo:
-  - **Atual** (`slot.index === nowIndex`): borda dourada + `bg-gradient-gold/20`, `animate-pulse-glow`, badge "Agora", `ring-2 ring-secondary`.
-  - **Coberto**: `bg-success/10 border-success/30`.
-  - **Vago**: `bg-destructive/10 border-destructive/30`.
-- Cada card é clicável e abre o mesmo `Dialog` de reserva já existente (`setSelected(slot)`).
-- Adicionar `id="grade-slots"` na seção e um `ref` no card do slot atual; em `useEffect` (após `slots` carregarem), fazer `currentRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })` para que ao entrar na página o bloco do horário atual fique centralizado na viewport.
-- Remover (ou manter abaixo, como secundária) a listagem "Turnos que aguardam um intercessor" — proponho **remover**, pois a nova grade já cobre esse caso e evita duplicação. Confirme se prefere manter.
-- O relógio circular `PrayerClock` continua existindo, mas movido para baixo da grade (ou mantido como aside lateral em telas grandes — proponho mantê-lo como aside `lg:` à direita da grade, e em telas menores ele aparece abaixo).
+### 1. `src/pages/Torre.tsx`
+- Remover o `PrayerClock` da home. Manter somente a grade de 96 turnos (já é o foco principal) com o slot atual destacado.
+- O `<aside>` "Estado da Torre" + "Legenda" sobe para ficar ao lado da grade (ou logo abaixo em telas pequenas), substituindo o layout atual `lg:grid-cols-[1fr_320px]` que hoje usa o relógio.
+- Remover import não utilizado de `PrayerClock`.
 
-### 2. Sem mudanças em `App.tsx`
-A rota `/` já redireciona para `/torre`.
+### 2. `src/pages/Dashboard.tsx`
+- Carregar os slots com reservas via `fetchSlotsWithReservations()` (estado `slots`) e ouvir realtime de `slot_reservations` para manter atualizado.
+- Adicionar uma nova seção "Círculo de Oração 24h" acima de "Meus turnos", renderizando `<PrayerClock slots={slots} onSelect={...} />`.
+- Ao clicar num setor abrir um `Dialog` simples com o horário e a lista de intercessores daquele turno (mesmo padrão usado na Torre, mas read-only — sem reservar).
 
-### 3. Sem mudanças em `PrayerClock.tsx`
-Ele já destaca o slot atual.
+### 3. `src/components/PrayerClock.tsx` — exibir nomes nos slots
+- Para cada setor coberto, renderizar um `<text>` SVG com o **primeiro nome** do primeiro intercessor, posicionado no raio médio `(rInner+rOuter)/2`, rotacionado tangencialmente ao setor para acompanhar o arco.
+- Truncar para ~7 caracteres (cabe pouco em cada fatia de 3.75°). Tamanho `text-[7px]`, `fill-foreground`, `pointer-events-none`.
+- Slots vagos não recebem texto. O slot "agora" recebe o nome em `fill-secondary-foreground` para contraste sobre o dourado.
+- Se houver mais de 1 intercessor, adicionar sufixo `+N` discreto.
+- O painel central continua mostrando "Orando agora" com o nome completo do intercessor atual (sem mudança).
 
-## Detalhes técnicos
-- O scroll automático precisa rodar apenas uma vez após o primeiro `load()` bem-sucedido (guard com um `useRef<boolean>` `didScroll`), para não puxar a tela do usuário a cada `realtime reload`.
-- O `nowIndex` fica em state local na `Torre`, atualizado por `setInterval(..., 30000)`; assim o destaque "anda" ao longo do dia sem recarregar dados.
-- Acessibilidade: cada card é um `<button>` com `aria-label` descritivo (ex.: `"Turno 14:30 – 14:45, vago. Reservar."`).
+### Detalhes técnicos
+
+- Posicionamento do texto:
+  ```text
+  midAngle = ((index + 0.5) / 96) * 2π - π/2
+  rMid     = (rInner + rOuter) / 2   // ~207
+  x = cx + rMid·cos(midAngle)
+  y = cy + rMid·sin(midAngle)
+  rotationDeg = midAngle·180/π + 90  // tangente ao arco
+  ```
+- Helper local `firstName(name)` → `name.split(" ")[0].slice(0, 7)`.
+- Nenhum schema de dados muda.
 
 ## Fora de escopo
-- Não mexer em `Index.tsx` (já não é mais usado em rota nenhuma).
-- Não alterar lógica de reserva nem realtime.
+- Reservar turno a partir do Dashboard (apenas visualização).
+- Realtime de `prayer_logs` no Dashboard.
+- Mudanças em rotas.

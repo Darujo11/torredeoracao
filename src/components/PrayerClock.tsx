@@ -52,17 +52,43 @@ export const PrayerClock = ({ slots, onSelect }: Props) => {
             : covered
               ? "hsl(105 16% 51% / 0.7)"
               : "hsl(4 45% 52% / 0.45)";
+          // Texto do nome no setor
+          const midAngle = ((slot.index + 0.5) / 96) * 2 * Math.PI - Math.PI / 2;
+          const rMid = (rInner + rOuter) / 2;
+          const tx = cx + rMid * Math.cos(midAngle);
+          const ty = cy + rMid * Math.sin(midAngle);
+          let rotDeg = (midAngle * 180) / Math.PI + 90;
+          // mantém o texto legível (sem ficar de cabeça pra baixo)
+          if (rotDeg > 90 && rotDeg < 270) rotDeg += 180;
+          const first = covered ? slot.intercessors[0].name.split(" ")[0].slice(0, 7) : "";
+          const extra = slot.intercessors.length > 1 ? `+${slot.intercessors.length - 1}` : "";
           return (
-            <motion.path
-              key={slot.index}
-              d={path}
-              fill={fill}
-              stroke="hsl(222 55% 10%)"
-              strokeWidth="0.5"
-              className={cn("cursor-pointer transition-all", isNow && "animate-pulse-glow")}
-              whileHover={{ opacity: 0.85 }}
-              onClick={() => onSelect?.(slot)}
-            />
+            <g key={slot.index}>
+              <motion.path
+                d={path}
+                fill={fill}
+                stroke="hsl(222 55% 10%)"
+                strokeWidth="0.5"
+                className={cn("cursor-pointer transition-all", isNow && "animate-pulse-glow")}
+                whileHover={{ opacity: 0.85 }}
+                onClick={() => onSelect?.(slot)}
+              />
+              {covered && (
+                <text
+                  x={tx}
+                  y={ty}
+                  transform={`rotate(${rotDeg} ${tx} ${ty})`}
+                  textAnchor="middle"
+                  dominantBaseline="middle"
+                  className={cn(
+                    "pointer-events-none text-[7px] font-sans font-medium",
+                    isNow ? "fill-secondary-foreground" : "fill-foreground",
+                  )}
+                >
+                  {first}{extra ? ` ${extra}` : ""}
+                </text>
+              )}
+            </g>
           );
         })}
 
