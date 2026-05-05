@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { useUserRole } from "@/hooks/useUserRole";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,7 +15,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
-const links = [
+const baseLinks = [
   { to: "/", label: "Início" },
   { to: "/torre", label: "Torre 24h" },
   { to: "/dashboard", label: "Meu Painel" },
@@ -24,7 +25,9 @@ const links = [
 export const Header = () => {
   const { pathname } = useLocation();
   const { user, signOut } = useAuth();
+  const { isAdmin } = useUserRole();
   const navigate = useNavigate();
+  const links = isAdmin ? [...baseLinks, { to: "/admin", label: "Admin" }] : baseLinks;
   const [profile, setProfile] = useState<{ full_name: string | null; avatar_url: string | null } | null>(null);
 
   useEffect(() => {
