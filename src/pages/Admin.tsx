@@ -14,7 +14,8 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
-import { Megaphone, Send, Clock } from "lucide-react";
+import { Megaphone, Send, Clock, Users } from "lucide-react";
+import { Link } from "react-router-dom";
 import { z } from "zod";
 
 const messageSchema = z
@@ -110,12 +111,17 @@ const Admin = () => {
     <div className="min-h-screen">
       <Header />
       <div className="container py-12 max-w-6xl">
-        <div className="mb-10">
-          <p className="text-xs uppercase tracking-[0.25em] text-secondary mb-2">Sala de mobilização</p>
-          <h1 className="font-serif text-4xl md:text-5xl">Painel do Admin</h1>
-          <p className="text-muted-foreground mt-2">
-            Acompanhe em tempo real os turnos vagos e convoque os intercessores.
-          </p>
+        <div className="mb-10 flex items-start justify-between gap-4 flex-wrap">
+          <div>
+            <p className="text-xs uppercase tracking-[0.25em] text-secondary mb-2">Sala de mobilização</p>
+            <h1 className="font-serif text-4xl md:text-5xl">Painel do Admin</h1>
+            <p className="text-muted-foreground mt-2">
+              Acompanhe em tempo real os turnos vagos e convoque os intercessores.
+            </p>
+          </div>
+          <Button asChild variant="outline" className="glass border-secondary/30">
+            <Link to="/admin/membros"><Users className="mr-2 h-4 w-4" /> Gerenciar admins</Link>
+          </Button>
         </div>
 
         <div className="grid sm:grid-cols-3 gap-4 mb-8">
