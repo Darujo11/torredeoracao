@@ -11,7 +11,15 @@ import heroImg from "@/assets/torre-hero.jpg";
 const Index = () => {
   const [slots, setSlots] = useState<PrayerSlot[]>([]);
   useEffect(() => {
-    fetchSlotsWithReservations().then(setSlots).catch(() => setSlots([]));
+    fetchSlotsWithReservations()
+      .then(setSlots)
+      .catch((e) => {
+        console.error("fetchSlotsWithReservations:", e);
+        // Mesmo em caso de erro, renderiza os 96 turnos vazios
+        setSlots(Array.from({ length: 96 }, (_, i) => ({
+          id: `local-${i}`, index: i, startMinutes: i * 15, intercessors: [],
+        })));
+      });
   }, []);
   const verse = verseOfDay();
   const covered = slots.filter((s) => s.intercessors.length > 0).length;

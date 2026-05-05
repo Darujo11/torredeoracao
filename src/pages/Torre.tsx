@@ -11,7 +11,7 @@ import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 
 const Torre = () => {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const [slots, setSlots] = useState<PrayerSlot[]>([]);
   const [selected, setSelected] = useState<PrayerSlot | null>(null);
@@ -20,11 +20,14 @@ const Torre = () => {
 
   const load = async () => {
     try { setSlots(await fetchSlotsWithReservations()); }
-    catch (e: any) { toast.error(e.message ?? "Erro ao carregar a Torre"); }
+    catch (e: any) {
+      console.error(e);
+      toast.error(e.message ?? "Erro ao carregar a Torre");
+    }
     finally { setLoading(false); }
   };
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { if (!authLoading) load(); }, [authLoading]);
 
   // Realtime: atualiza grade quando reservas mudam e notifica orações concluídas
   useEffect(() => {
