@@ -89,6 +89,18 @@ const Dashboard = () => {
     if (user) loadAll();
   }, [user, authLoading, navigate, loadAll]);
 
+  // Carrega slots para o círculo + realtime
+  useEffect(() => {
+    if (!user) return;
+    const load = () => fetchSlotsWithReservations().then(setAllSlots).catch(console.error);
+    load();
+    const ch = supabase
+      .channel("dashboard-slots")
+      .on("postgres_changes", { event: "*", schema: "public", table: "slot_reservations" }, () => load())
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+  }, [user?.id]);
+
   const markAsPrayed = async () => {
     if (!user) {
       navigate("/login");
