@@ -17,7 +17,25 @@ const Torre = () => {
   const [slots, setSlots] = useState<PrayerSlot[]>([]);
   const [selected, setSelected] = useState<PrayerSlot | null>(null);
   const [loading, setLoading] = useState(true);
+  const [nowIndex, setNowIndex] = useState(currentSlotIndex());
   const mountedAt = useRef<number>(Date.now());
+  const currentRef = useRef<HTMLButtonElement | null>(null);
+  const didScroll = useRef(false);
+
+  useEffect(() => {
+    const t = setInterval(() => setNowIndex(currentSlotIndex()), 30000);
+    return () => clearInterval(t);
+  }, []);
+
+  useEffect(() => {
+    if (!loading && slots.length && !didScroll.current && currentRef.current) {
+      didScroll.current = true;
+      // pequeno delay para garantir layout pronto
+      setTimeout(() => {
+        currentRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }, 100);
+    }
+  }, [loading, slots]);
 
   const load = async () => {
     try { setSlots(await fetchSlotsWithReservations()); }
