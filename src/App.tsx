@@ -9,6 +9,7 @@ import { AdminRoute } from "@/components/AdminRoute";
 import { MobilizationListener } from "@/components/MobilizationListener";
 import Index from "./pages/Index.tsx";
 import Admin from "./pages/Admin.tsx";
+import AdminMembros from "./pages/AdminMembros.tsx";
 import NotFound from "./pages/NotFound.tsx";
 import Torre from "./pages/Torre.tsx";
 import Dashboard from "./pages/Dashboard.tsx";
@@ -34,6 +35,7 @@ const App = () => (
             <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
             <Route path="/perfil" element={<ProtectedRoute><Perfil /></ProtectedRoute>} />
             <Route path="/admin" element={<AdminRoute><Admin /></AdminRoute>} />
+            <Route path="/admin/membros" element={<AdminRoute><AdminMembros /></AdminRoute>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </AuthProvider>
