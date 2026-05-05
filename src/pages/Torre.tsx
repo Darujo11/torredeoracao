@@ -198,6 +198,9 @@ const Torre = () => {
             </div>
           </aside>
         </div>
+        </>
+        )}
+      </div>
 
       <Dialog open={!!selected} onOpenChange={() => setSelected(null)}>
         <DialogContent className="glass border-secondary/30">
