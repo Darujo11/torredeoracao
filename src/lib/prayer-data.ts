@@ -59,15 +59,27 @@ export const verseOfDay = () => VERSES[new Date().getDate() % VERSES.length];
 export async function fetchSlotsWithReservations(): Promise<PrayerSlot[]> {
   const [{ data: slots, error: e1 }, { data: reservs, error: e2 }] = await Promise.all([
     supabase.from("prayer_slots").select("id, slot_index, start_minutes").order("slot_index"),
-    supabase.from("slot_reservations").select("id, slot_id, user_id, profiles(full_name)"),
+    supabase.from("slot_reservations").select("id, slot_id, user_id"),
   ]);
   if (e1) throw e1;
-  if (e2) console.warn(e2);
+  if (e2) console.warn("slot_reservations:", e2);
+
+  const reservList = reservs ?? [];
+  const userIds = Array.from(new Set(reservList.map((r: any) => r.user_id).filter(Boolean)));
+  const nameById = new Map<string, string>();
+  if (userIds.length > 0) {
+    const { data: profiles, error: e3 } = await supabase
+      .from("profiles")
+      .select("id, full_name")
+      .in("id", userIds);
+    if (e3) console.warn("profiles:", e3);
+    (profiles ?? []).forEach((p: any) => nameById.set(p.id, p.full_name ?? "Intercessor"));
+  }
 
   const byId = new Map<string, Intercessor[]>();
-  (reservs ?? []).forEach((r: any) => {
+  reservList.forEach((r: any) => {
     const arr = byId.get(r.slot_id) ?? [];
-    arr.push({ id: r.id, name: r.profiles?.full_name ?? "Intercessor" });
+    arr.push({ id: r.id, name: nameById.get(r.user_id) ?? "Intercessor" });
     byId.set(r.slot_id, arr);
   });
 
