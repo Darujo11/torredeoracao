@@ -7,8 +7,10 @@ import { ArrowRight, Flame, Heart, Shield, Sparkles } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
 import heroImg from "@/assets/torre-hero.jpg";
+import { useAuth } from "@/hooks/useAuth";
 
 const Index = () => {
+  const { user } = useAuth();
   const [slots, setSlots] = useState<PrayerSlot[]>([]);
   useEffect(() => {
     fetchSlotsWithReservations()
@@ -57,14 +59,29 @@ const Index = () => {
             <p className="text-sm text-secondary mb-10">— {verse.ref}</p>
 
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <Button asChild size="lg" className="bg-gradient-gold text-secondary-foreground shadow-glow hover:opacity-90 h-12 px-8">
-                <Link to="/login">
-                  Junte-se à Torre <ArrowRight className="ml-2 h-4 w-4" />
-                </Link>
-              </Button>
-              <Button asChild size="lg" variant="outline" className="h-12 px-8 glass border-secondary/30">
-                <Link to="/torre">Ver a Torre 24h</Link>
-              </Button>
+              {user ? (
+                <>
+                  <Button asChild size="lg" className="bg-gradient-gold text-secondary-foreground shadow-glow hover:opacity-90 h-12 px-8">
+                    <Link to="/torre">
+                      Entrar na Torre 24h <ArrowRight className="ml-2 h-4 w-4" />
+                    </Link>
+                  </Button>
+                  <Button asChild size="lg" variant="outline" className="h-12 px-8 glass border-secondary/30">
+                    <Link to="/dashboard">Meu Painel</Link>
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button asChild size="lg" className="bg-gradient-gold text-secondary-foreground shadow-glow hover:opacity-90 h-12 px-8">
+                    <Link to="/login">
+                      Junte-se à Torre <ArrowRight className="ml-2 h-4 w-4" />
+                    </Link>
+                  </Button>
+                  <Button asChild size="lg" variant="outline" className="h-12 px-8 glass border-secondary/30">
+                    <Link to="/torre">Ver a Torre 24h</Link>
+                  </Button>
+                </>
+              )}
             </div>
           </motion.div>
         </div>
@@ -121,7 +138,7 @@ const Index = () => {
             "Vigiai e orai, para que não entreis em tentação." — Mateus 26:41
           </p>
           <Button asChild size="lg" className="bg-gradient-gold text-secondary-foreground shadow-glow h-12 px-8">
-            <Link to="/login">Quero ser intercessor</Link>
+            <Link to={user ? "/torre" : "/login"}>{user ? "Reservar meu turno" : "Quero ser intercessor"}</Link>
           </Button>
         </div>
       </section>
