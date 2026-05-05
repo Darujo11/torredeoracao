@@ -177,26 +177,22 @@ const Torre = () => {
           </div>
         </section>
 
-        <div className="grid lg:grid-cols-[1fr_320px] gap-12 items-start">
-          <PrayerClock slots={slots} onSelect={setSelected} />
-
-          <aside className="space-y-4">
-            <div className="glass rounded-xl p-6">
-              <h3 className="font-serif text-2xl mb-4">Estado da Torre</h3>
-              <Row label="Turnos cobertos" value={stats.covered} />
-              <Row label="Turnos vagos" value={stats.empty} />
-              <Row label="Cobertura" value={`${stats.pct}%`} />
-              <div className="mt-4 h-2 bg-muted rounded-full overflow-hidden">
-                <div className="h-full bg-gradient-gold transition-all" style={{ width: `${stats.pct}%` }} />
-              </div>
+        <div className="grid md:grid-cols-2 gap-6 items-start">
+          <div className="glass rounded-xl p-6">
+            <h3 className="font-serif text-2xl mb-4">Estado da Torre</h3>
+            <Row label="Turnos cobertos" value={stats.covered} />
+            <Row label="Turnos vagos" value={stats.empty} />
+            <Row label="Cobertura" value={`${stats.pct}%`} />
+            <div className="mt-4 h-2 bg-muted rounded-full overflow-hidden">
+              <div className="h-full bg-gradient-gold transition-all" style={{ width: `${stats.pct}%` }} />
             </div>
-            <div className="glass rounded-xl p-6">
-              <p className="text-xs uppercase tracking-wider text-muted-foreground mb-3">Legenda</p>
-              <Legend color="bg-success" label="Coberto" />
-              <Legend color="bg-secondary" label="Em andamento" />
-              <Legend color="bg-destructive/60" label="Vago" />
-            </div>
-          </aside>
+          </div>
+          <div className="glass rounded-xl p-6">
+            <p className="text-xs uppercase tracking-wider text-muted-foreground mb-3">Legenda</p>
+            <Legend color="bg-success" label="Coberto" />
+            <Legend color="bg-secondary" label="Em andamento" />
+            <Legend color="bg-destructive/60" label="Vago" />
+          </div>
         </div>
         </>
         )}
