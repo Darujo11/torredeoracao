@@ -128,6 +128,55 @@ const Torre = () => {
           <p className="text-center text-muted-foreground">Carregando a Torre…</p>
         ) : (
         <>
+        {/* Grade completa de 96 turnos com slot atual em destaque */}
+        <section id="grade-slots" className="mb-16">
+          <div className="flex items-end justify-between mb-6 flex-wrap gap-4">
+            <div>
+              <h2 className="font-serif text-3xl">Grade de turnos · 24h</h2>
+              <p className="text-sm text-muted-foreground mt-1">
+                O bloco em destaque é o horário atual.
+              </p>
+            </div>
+            <div className="flex items-center gap-4 text-xs">
+              <Legend color="bg-secondary" label="Agora" />
+              <Legend color="bg-success" label="Coberto" />
+              <Legend color="bg-destructive/60" label="Vago" />
+            </div>
+          </div>
+          <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-12 gap-2">
+            {slots.map((s) => {
+              const isNow = s.index === nowIndex;
+              const covered = s.intercessors.length > 0;
+              return (
+                <button
+                  key={s.index}
+                  ref={isNow ? currentRef : undefined}
+                  onClick={() => setSelected(s)}
+                  aria-label={`Turno ${formatSlotTime(s.startMinutes)}, ${isNow ? "agora" : covered ? "coberto" : "vago"}`}
+                  className={cn(
+                    "rounded-lg p-2 text-left border transition-all hover:scale-[1.03] hover:shadow-glow",
+                    isNow
+                      ? "border-secondary bg-gradient-gold/20 ring-2 ring-secondary shadow-glow animate-pulse-glow"
+                      : covered
+                        ? "border-success/30 bg-success/10 hover:border-success/60"
+                        : "border-destructive/30 bg-destructive/5 hover:border-destructive/60",
+                  )}
+                >
+                  <p className={cn(
+                    "font-serif text-sm leading-tight",
+                    isNow ? "text-secondary" : covered ? "text-foreground" : "text-muted-foreground",
+                  )}>
+                    {formatSlotTime(s.startMinutes)}
+                  </p>
+                  <p className="text-[10px] uppercase tracking-wider mt-1 opacity-80">
+                    {isNow ? "Agora" : covered ? `${s.intercessors.length} orando` : "Vago"}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
         <div className="grid lg:grid-cols-[1fr_320px] gap-12 items-start">
           <PrayerClock slots={slots} onSelect={setSelected} />
 
@@ -149,25 +198,6 @@ const Torre = () => {
             </div>
           </aside>
         </div>
-
-        <div className="mt-16">
-          <h2 className="font-serif text-3xl mb-6">Turnos que aguardam um intercessor</h2>
-          <div className="grid sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-            {slots.filter((s) => s.intercessors.length === 0).slice(0, 12).map((s) => (
-              <button
-                key={s.index}
-                onClick={() => setSelected(s)}
-                className="glass rounded-lg p-4 text-left hover:border-secondary/50 hover:shadow-glow transition-all"
-              >
-                <p className="font-serif text-xl text-gold">{formatSlotTime(s.startMinutes)}</p>
-                <p className="text-xs text-muted-foreground mt-1">Reserve este horário</p>
-              </button>
-            ))}
-          </div>
-        </div>
-        </>
-        )}
-      </div>
 
       <Dialog open={!!selected} onOpenChange={() => setSelected(null)}>
         <DialogContent className="glass border-secondary/30">
