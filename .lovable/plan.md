@@ -1,39 +1,25 @@
-# Corrigir Pedidos de Oração
+# Torre 24h: ver intercessores de outros usuários
 
-## Causa provável
-A query atual usa joins embutidos do PostgREST (`profiles(full_name)` e `request_supporters(count)`), que só funcionam se houver foreign keys reconhecidas. Se faltar uma FK, a query inteira falha e a lista nunca aparece. Erros também não estão sendo logados, o que esconde o problema.
+## Causa
+`fetchSlotsWithReservations` faz `slot_reservations.select(... profiles(full_name))` com join embutido. Sem FK reconhecida pelo PostgREST, a query falha ou os nomes vêm vazios — e por RLS dos `profiles` outros usuários não são lidos junto.
 
-## O que será feito
+## Mudanças
 
-### 1. `src/lib/prayer-data.ts` — `fetchPrayerRequests`
-Substituir o join único por 3 chamadas independentes e robustas:
-1. Buscar `prayer_requests` (sem joins)
-2. Buscar `profiles` dos `author_id` em uma chamada `in()`
-3. Buscar `request_supporters` por `request_id` `in()` e contar no client
-- Mapeia tudo para o tipo `PrayerRequest`
-- Mantém a regra de anônimo
-
-### 2. `src/lib/prayer-data.ts` — `createPrayerRequest` / `supportRequest`
-- Trim em título/descrição
-- Tratamento de duplicate em apoio mantido
-
-### 3. `src/pages/Pedidos.tsx`
-- Validar título e descrição antes de enviar
+### `src/lib/prayer-data.ts` — `fetchSlotsWithReservations`
+- Remover join embutido `profiles(full_name)`
+- Buscar `slot_reservations` (id, slot_id, user_id)
+- Buscar nomes dos intercessores em uma única consulta `profiles.select("id, full_name").in("id", userIds)`
+- Montar mapa `user_id → nome` e mesclar nas reservas
 - Logar erros no console para diagnóstico
-- Mostrar mensagens de toast mais claras quando der erro
-- Resetar `loading` corretamente em recargas
 
-## Pré-requisitos no backend (RLS)
-Para funcionar é preciso ter, na tabela `prayer_requests`:
-- SELECT permitido para `authenticated` (ou anon, dependendo do escopo)
-- INSERT permitindo `auth.uid() = author_id` ou `is_anonymous = true`
+## Pré-requisito de RLS
+Para que qualquer usuário logado veja TODOS os intercessores, precisam existir as policies:
 
-E em `request_supporters`:
-- SELECT permitido para autenticados
-- INSERT com `auth.uid() = user_id`
-- Constraint UNIQUE (request_id, user_id) para evitar apoio duplicado
+- `prayer_slots`: SELECT para `authenticated` (já implícito, sem user_id)
+- `slot_reservations`: SELECT para `authenticated` (todos podem ver quem reservou)
+- `profiles`: SELECT para `authenticated` (ler nome e avatar de qualquer usuário)
+- `slot_reservations`: INSERT com `auth.uid() = user_id`
 
-Se algum erro de RLS aparecer no console depois do ajuste, eu identifico exatamente qual policy falta.
+Se hoje os `profiles` só permitem ver o próprio perfil, vou adicionar uma policy que permita a usuários autenticados lerem `id`, `full_name` e `avatar_url` de qualquer perfil (campos públicos/comunidade). Caso o usuário prefira manter privacidade, podemos criar uma view pública apenas com nome.
 
-## Resultado
-A lista de pedidos passa a carregar; criar e apoiar pedidos voltam a funcionar com mensagens de erro claras se algo no banco estiver bloqueando.
+Após o ajuste eu verifico no console e confirmo.
