@@ -199,3 +199,48 @@ drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
+
+-- =====================================================================
+-- MOBILIZATION ALERTS (avisos do admin para mobilizar intercessores)
+-- =====================================================================
+create table if not exists public.mobilization_alerts (
+  id uuid primary key default gen_random_uuid(),
+  author_id uuid references auth.users(id) on delete set null,
+  message text not null check (char_length(message) between 1 and 2000),
+  empty_slot_indexes int[] not null default '{}',
+  created_at timestamptz not null default now()
+);
+alter table public.mobilization_alerts enable row level security;
+
+drop policy if exists "alerts read public" on public.mobilization_alerts;
+create policy "alerts read public" on public.mobilization_alerts
+  for select using (true);
+
+drop policy if exists "alerts insert admin" on public.mobilization_alerts;
+create policy "alerts insert admin" on public.mobilization_alerts
+  for insert to authenticated
+  with check (auth.uid() = author_id and public.has_role(auth.uid(), 'admin'));
+
+-- Realtime
+alter table public.mobilization_alerts replica identity full;
+do $$ begin
+  perform 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'mobilization_alerts';
+  if not found then
+    execute 'alter publication supabase_realtime add table public.mobilization_alerts';
+  end if;
+end $$;
+
+-- Garante que slot_reservations e prayer_logs também emitem realtime
+alter table public.slot_reservations replica identity full;
+alter table public.prayer_logs replica identity full;
+do $$ begin
+  if not exists (select 1 from pg_publication_tables
+    where pubname='supabase_realtime' and schemaname='public' and tablename='slot_reservations') then
+    execute 'alter publication supabase_realtime add table public.slot_reservations';
+  end if;
+  if not exists (select 1 from pg_publication_tables
+    where pubname='supabase_realtime' and schemaname='public' and tablename='prayer_logs') then
+    execute 'alter publication supabase_realtime add table public.prayer_logs';
+  end if;
+end $$;
