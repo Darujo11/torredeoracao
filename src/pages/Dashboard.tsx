@@ -201,6 +201,22 @@ const Dashboard = () => {
           </div>
         </div>
 
+        {/* Círculo de Oração 24h */}
+        <div className="glass rounded-xl p-8 mt-6">
+          <div className="flex justify-between items-center mb-6 flex-wrap gap-2">
+            <div>
+              <p className="text-xs uppercase tracking-wider text-secondary">Círculo de Oração · 24h</p>
+              <p className="text-sm text-muted-foreground mt-1">
+                Toque em um setor para ver os intercessores daquele turno.
+              </p>
+            </div>
+            <Button asChild variant="ghost" size="sm">
+              <Link to="/torre">Ver Torre</Link>
+            </Button>
+          </div>
+          <PrayerClock slots={allSlots} onSelect={setSelected} />
+        </div>
+
         {/* Meus turnos */}
         <div className="glass rounded-xl p-8 mt-6">
           <div className="flex justify-between items-center mb-6">
