@@ -3,11 +3,12 @@ import { PrayerClock } from "@/components/PrayerClock";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { fetchSlotsWithReservations, formatSlotTime, reserveSlot, type PrayerSlot } from "@/lib/prayer-data";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Users } from "lucide-react";
+import { Users, Flame } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useNavigate } from "react-router-dom";
+import { supabase } from "@/integrations/supabase/client";
 
 const Torre = () => {
   const { user } = useAuth();
@@ -15,6 +16,7 @@ const Torre = () => {
   const [slots, setSlots] = useState<PrayerSlot[]>([]);
   const [selected, setSelected] = useState<PrayerSlot | null>(null);
   const [loading, setLoading] = useState(true);
+  const mountedAt = useRef<number>(Date.now());
 
   const load = async () => {
     try { setSlots(await fetchSlotsWithReservations()); }
@@ -23,6 +25,49 @@ const Torre = () => {
   };
 
   useEffect(() => { load(); }, []);
+
+  // Realtime: atualiza grade quando reservas mudam e notifica orações concluídas
+  useEffect(() => {
+    const reloadDebounced = (() => {
+      let t: any;
+      return () => { clearTimeout(t); t = setTimeout(load, 250); };
+    })();
+
+    const channel = supabase
+      .channel("torre-realtime")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "slot_reservations" },
+        () => reloadDebounced()
+      )
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "prayer_logs" },
+        async (payload: any) => {
+          const row = payload.new ?? {};
+          const ts = row.prayed_at ? new Date(row.prayed_at).getTime() : Date.now();
+          if (ts < mountedAt.current - 5000) return;
+          if (user && row.user_id === user.id) return;
+
+          let name = "Um irmão";
+          if (row.user_id) {
+            const { data: p } = await supabase
+              .from("profiles")
+              .select("full_name")
+              .eq("id", row.user_id)
+              .maybeSingle();
+            if (p?.full_name) name = p.full_name;
+          }
+          toast(`${name} acabou de orar`, {
+            description: "Glória a Deus! A intercessão continua.",
+            icon: <Flame className="h-4 w-4 text-secondary" />,
+          });
+        }
+      )
+      .subscribe();
+
+    return () => { supabase.removeChannel(channel); };
+  }, [user?.id]);
 
   const stats = useMemo(() => {
     const covered = slots.filter((s) => s.intercessors.length > 0).length;
