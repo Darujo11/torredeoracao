@@ -88,7 +88,7 @@ export async function fetchSlotsWithReservations(): Promise<PrayerSlot[]> {
     byId.set(r.slot_id, arr);
   });
 
-  return (slots ?? []).map((s: any) => ({
+  return slotsList.map((s: any) => ({
     id: s.id,
     index: s.slot_index,
     startMinutes: s.start_minutes,
