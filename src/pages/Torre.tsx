@@ -1,5 +1,5 @@
 import { Header } from "@/components/Header";
-import { PrayerClock } from "@/components/PrayerClock";
+
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { currentSlotIndex, fetchSlotsWithReservations, formatSlotTime, reserveSlot, type PrayerSlot } from "@/lib/prayer-data";
