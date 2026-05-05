@@ -27,7 +27,7 @@ const App = () => (
         <AuthProvider>
           <MobilizationListener />
           <Routes>
-            <Route path="/" element={<HomeRoute />} />
+            <Route path="/" element={<Navigate to="/torre" replace />} />
             <Route path="/login" element={<Login />} />
             <Route path="/torre" element={<Torre />} />
             <Route path="/pedidos" element={<Pedidos />} />
