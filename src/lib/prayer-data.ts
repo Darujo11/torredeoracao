@@ -196,6 +196,51 @@ export async function fetchUserStreak(userId: string): Promise<number> {
   return streak;
 }
 
+// ---------- Mobilization alerts ----------
+export interface MobilizationAlert {
+  id: string;
+  message: string;
+  emptySlotIndexes: number[];
+  authorName: string;
+  createdAt: string;
+}
+
+export async function sendMobilizationAlert(input: {
+  userId: string;
+  message: string;
+  emptySlotIndexes: number[];
+}) {
+  const { error } = await supabase.from("mobilization_alerts").insert({
+    author_id: input.userId,
+    message: input.message.trim(),
+    empty_slot_indexes: input.emptySlotIndexes,
+  } as any);
+  if (error) throw error;
+}
+
+export async function fetchRecentAlerts(limit = 10): Promise<MobilizationAlert[]> {
+  const { data, error } = await supabase
+    .from("mobilization_alerts")
+    .select("id, message, empty_slot_indexes, author_id, created_at")
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (error) throw error;
+  const rows = data ?? [];
+  const ids = Array.from(new Set(rows.map((r: any) => r.author_id).filter(Boolean)));
+  const nameById = new Map<string, string>();
+  if (ids.length > 0) {
+    const { data: profiles } = await supabase.from("profiles").select("id, full_name").in("id", ids);
+    (profiles ?? []).forEach((p: any) => nameById.set(p.id, p.full_name ?? "Admin"));
+  }
+  return rows.map((r: any) => ({
+    id: r.id,
+    message: r.message,
+    emptySlotIndexes: r.empty_slot_indexes ?? [],
+    authorName: nameById.get(r.author_id) ?? "Admin",
+    createdAt: timeAgo(r.created_at),
+  }));
+}
+
 function timeAgo(iso: string) {
   const diff = (Date.now() - new Date(iso).getTime()) / 1000;
   if (diff < 60) return "agora";
