@@ -1,22 +1,21 @@
 ## Objetivo
-Quando o usuário já estiver autenticado, não faz sentido mostrar "Junte-se à Torre" (que leva ao /login). Em vez disso, ele deve ir direto para a Torre 24h.
+Fazer com que a rota `/` (início) mostre direto a Torre com os slots, para todos os usuários (logados ou não), em vez da landing page atual.
 
-## Mudanças
+## Mudança
 
-### 1. `src/pages/Index.tsx`
-- Importar `useAuth` de `@/hooks/useAuth`.
-- No HERO, condicional baseado em `user`:
-  - **Não logado** (atual): botão dourado "Junte-se à Torre" → `/login` + botão outline "Ver a Torre 24h" → `/torre`.
-  - **Logado**: substituir por um único botão dourado "Entrar na Torre 24h" → `/torre` (mantendo o botão outline "Meu Painel" → `/dashboard` como secundário).
-- Mesma lógica no CTA final ("A Torre aguarda você"): se logado, trocar "Quero ser intercessor" → `/login` por "Reservar meu turno" → `/torre`.
+### `src/App.tsx`
+Substituir o componente `HomeRoute` para sempre redirecionar para `/torre`:
 
-### 2. `src/App.tsx` (abrir Torre como início quando logado)
-- Na rota `/`, renderizar um wrapper que:
-  - Se `useAuth().loading` → não redireciona (evita flicker).
-  - Se `user` existe → `<Navigate to="/torre" replace />`.
-  - Caso contrário → `<Index />` (landing pública atual).
-- Isto garante que, após login, a home leva direto aos slots da Torre.
+```tsx
+const HomeRoute = () => <Navigate to="/torre" replace />;
+```
+
+Remover o uso de `useAuth` dentro do `HomeRoute` (não é mais necessário) e o import de `Index` se não for mais usado em nenhum lugar — manter apenas como fallback se quisermos. Como a landing pública atual (`Index`) não será mais acessível por nenhuma rota, podemos:
+- **Opção A (recomendada):** remover `Index` das rotas e do import.
+- **Opção B:** manter `Index` acessível em outra rota como `/sobre`, caso queira preservar a landing.
+
+Vou seguir a **Opção A**: a home é a Torre.
 
 ## Fora de escopo
-- Não mexer no Header (já oculta "Entrar" quando logado e mostra avatar).
-- Não alterar conteúdo da página `/torre`.
+- Não alterar `src/pages/Torre.tsx` (já tem o cabeçalho, a Torre 24h e a lista de slots).
+- O Header continua com os links normais.

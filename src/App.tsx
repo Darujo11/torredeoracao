@@ -1,6 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
-import { useAuth } from "@/hooks/useAuth";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -8,7 +7,6 @@ import { AuthProvider } from "@/hooks/useAuth";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { AdminRoute } from "@/components/AdminRoute";
 import { MobilizationListener } from "@/components/MobilizationListener";
-import Index from "./pages/Index.tsx";
 import Admin from "./pages/Admin.tsx";
 import AdminMembros from "./pages/AdminMembros.tsx";
 import NotFound from "./pages/NotFound.tsx";
@@ -20,12 +18,6 @@ import Perfil from "./pages/Perfil.tsx";
 
 const queryClient = new QueryClient();
 
-const HomeRoute = () => {
-  const { user, loading } = useAuth();
-  if (loading) return null;
-  return user ? <Navigate to="/torre" replace /> : <Index />;
-};
-
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
@@ -35,7 +27,7 @@ const App = () => (
         <AuthProvider>
           <MobilizationListener />
           <Routes>
-            <Route path="/" element={<HomeRoute />} />
+            <Route path="/" element={<Navigate to="/torre" replace />} />
             <Route path="/login" element={<Login />} />
             <Route path="/torre" element={<Torre />} />
             <Route path="/pedidos" element={<Pedidos />} />
