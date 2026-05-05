@@ -28,6 +28,8 @@ const Dashboard = () => {
   const [next, setNext] = useState<NextSlot | null>(null);
   const [marking, setMarking] = useState(false);
   const [prayedToday, setPrayedToday] = useState(false);
+  const [allSlots, setAllSlots] = useState<PrayerSlot[]>([]);
+  const [selected, setSelected] = useState<PrayerSlot | null>(null);
 
   const loadAll = useCallback(async () => {
     if (!user) return;
