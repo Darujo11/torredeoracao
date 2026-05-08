@@ -183,8 +183,13 @@ const Dashboard = () => {
               <p className="text-xs uppercase tracking-wider text-muted-foreground mb-2">Seu próximo turno</p>
               {next ? (
                 <>
-                  <h2 className="font-serif text-5xl text-gold mb-2">{formatSlotTime(next.startMinutes)}</h2>
-                  <p className="text-muted-foreground">em aproximadamente {next.inMinutes} minutos</p>
+                  <h2 className={`font-serif text-5xl mb-2 inline-flex items-center gap-3 ${prayedToday ? `text-flag-green drop-shadow-[0_0_18px_hsl(var(--flag-green)/0.55)] ${justMarked ? "animate-scale-in" : ""}` : "text-gold"}`}>
+                    {formatSlotTime(next.startMinutes)}
+                    {prayedToday && <Check className={`h-7 w-7 text-flag-green ${justMarked ? "animate-pulse" : ""}`} />}
+                  </h2>
+                  <p className={prayedToday ? "text-flag-green/80" : "text-muted-foreground"}>
+                    {prayedToday ? "Turno orado hoje 🔥" : `em aproximadamente ${next.inMinutes} minutos`}
+                  </p>
                 </>
               ) : (
                 <>
