@@ -23,6 +23,7 @@ export interface PrayerRequest {
   description: string;
   category: "Saúde" | "Família" | "Trabalho" | "Espiritual" | "Gratidão" | "Outro";
   supporters: number;
+  supporterNames: string[];
   isPinned?: boolean;
   createdAt: string;
 }
@@ -114,39 +115,55 @@ export async function fetchPrayerRequests(): Promise<PrayerRequest[]> {
   const list = rows ?? [];
   if (list.length === 0) return [];
 
-  const authorIds = Array.from(
-    new Set(list.filter((r: any) => !r.is_anonymous && r.author_id).map((r: any) => r.author_id))
-  );
-  const nameById = new Map<string, string>();
-  if (authorIds.length > 0) {
-    const { data: profiles } = await supabase
-      .from("profiles")
-      .select("id, full_name")
-      .in("id", authorIds);
-    (profiles ?? []).forEach((p: any) => nameById.set(p.id, p.full_name ?? "Intercessor"));
-  }
-
   const ids = list.map((r: any) => r.id);
-  const supportersByRequest = new Map<string, number>();
   const { data: supporters } = await supabase
     .from("request_supporters")
-    .select("request_id")
-    .in("request_id", ids);
+    .select("request_id, user_id, created_at")
+    .in("request_id", ids)
+    .order("created_at", { ascending: false });
+
+  const authorIds = list
+    .filter((r: any) => !r.is_anonymous && r.author_id)
+    .map((r: any) => r.author_id as string);
+  const supporterIds = (supporters ?? []).map((s: any) => s.user_id as string);
+  const allUserIds = Array.from(new Set([...authorIds, ...supporterIds]));
+
+  const nameById = new Map<string, string>();
+  if (allUserIds.length > 0) {
+    const { data: profiles } = await supabase
+      .from("profiles")
+      .select("id, full_name, phone")
+      .in("id", allUserIds);
+    (profiles ?? []).forEach((p: any) => {
+      const digits = (p.phone ?? "").replace(/\D/g, "");
+      const looksLikePhone =
+        p.full_name && digits && p.full_name.replace(/\D/g, "") === digits;
+      nameById.set(p.id, !p.full_name || looksLikePhone ? "Intercessor" : p.full_name);
+    });
+  }
+
+  const namesByRequest = new Map<string, string[]>();
   (supporters ?? []).forEach((s: any) => {
-    supportersByRequest.set(s.request_id, (supportersByRequest.get(s.request_id) ?? 0) + 1);
+    const arr = namesByRequest.get(s.request_id) ?? [];
+    arr.push(nameById.get(s.user_id) ?? "Intercessor");
+    namesByRequest.set(s.request_id, arr);
   });
 
-  return list.map((r: any) => ({
-    id: r.id,
-    title: r.title,
-    description: r.description,
-    category: r.category,
-    isAnonymous: r.is_anonymous,
-    isPinned: r.is_pinned,
-    author: r.is_anonymous ? "Anônimo" : (nameById.get(r.author_id) ?? "Intercessor"),
-    supporters: supportersByRequest.get(r.id) ?? 0,
-    createdAt: timeAgo(r.created_at),
-  }));
+  return list.map((r: any) => {
+    const names = namesByRequest.get(r.id) ?? [];
+    return {
+      id: r.id,
+      title: r.title,
+      description: r.description,
+      category: r.category,
+      isAnonymous: r.is_anonymous,
+      isPinned: r.is_pinned,
+      author: r.is_anonymous ? "Anônimo" : (nameById.get(r.author_id) ?? "Intercessor"),
+      supporters: names.length,
+      supporterNames: names,
+      createdAt: timeAgo(r.created_at),
+    };
+  });
 }
 
 export async function createPrayerRequest(input: {
