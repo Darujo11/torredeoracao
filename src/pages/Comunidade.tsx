@@ -58,6 +58,15 @@ const postSchema = z.object({
 const commentSchema = z.string().trim().min(1).max(1000);
 const reasonSchema = z.string().trim().min(3, "Descreva o motivo").max(300);
 
+const CATEGORY_STYLES: Record<CommunityCategory, string> = {
+  Testemunho: "bg-emerald-500/10 text-emerald-400 border-emerald-500/30",
+  "Reflexão": "bg-violet-500/10 text-violet-300 border-violet-500/30",
+  Aviso: "bg-red-500/10 text-red-400 border-red-500/30",
+  "Versículo": "bg-secondary/10 text-secondary border-secondary/30",
+  "Gratidão": "bg-pink-500/10 text-pink-300 border-pink-500/30",
+  Outro: "bg-muted/30 text-muted-foreground border-border/60",
+};
+
 const Comunidade = () => {
   const { user } = useAuth();
   const { isAdmin } = useUserRole();
