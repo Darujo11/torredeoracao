@@ -19,9 +19,33 @@ const Torre = () => {
   const [selected, setSelected] = useState<PrayerSlot | null>(null);
   const [loading, setLoading] = useState(true);
   const [nowIndex, setNowIndex] = useState(currentSlotIndex());
+  const [gender, setGender] = useState<"f" | "m">("f");
   const mountedAt = useRef<number>(Date.now());
   const currentRef = useRef<HTMLButtonElement | null>(null);
   const didScroll = useRef(false);
+
+  useEffect(() => {
+    let cancel = false;
+    const run = async () => {
+      if (!user) { if (!cancel) setGender("f"); return; }
+      const metaName =
+        (user.user_metadata as any)?.full_name ||
+        (user.user_metadata as any)?.name ||
+        "";
+      let name = metaName as string;
+      if (!name) {
+        const { data } = await supabase
+          .from("profiles")
+          .select("full_name")
+          .eq("id", user.id)
+          .maybeSingle();
+        name = data?.full_name ?? "";
+      }
+      if (!cancel) setGender(detectGender(name));
+    };
+    run();
+    return () => { cancel = true; };
+  }, [user?.id]);
 
   useEffect(() => {
     const t = setInterval(() => setNowIndex(currentSlotIndex()), 30000);
