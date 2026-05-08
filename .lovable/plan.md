@@ -1,72 +1,80 @@
 ## Objetivo
 
-Quando o usuário abrir o app **dentro do horário em que ele está escalado** para orar, mostrar um aviso celebrativo do tipo:
+Tornar o "Estou orando" mais sagrado e viciante de forma saudável:
 
-> 🔥 **Maria acabou de passar o bastão pra você.**
-> Em 15 min, você entrega para **João**.
-
-Isso reforça o senso de revezamento sagrado e responsabilidade.
-
-## Onde aparece
-
-Um **banner** no topo do `Dashboard` (acima do card "Seu próximo turno"), só quando:
-- usuário está logado;
-- o slot atual (`currentSlotIndex()`) pertence a ele (existe uma `slot_reservations` do user para o `prayer_slots.slot_index = atual`);
-- ainda não foi dispensado nesta sessão (botão X).
-
-Se o usuário não estiver no próprio turno agora, o banner não aparece.
-
-## Conteúdo do banner
-
-- Linha 1 (forte): nome do **intercessor anterior** (slot anterior, com wrap 0↔95) + frase "acabou de passar o bastão pra você".
-- Linha 2 (sutil): "Em ~Xmin você entrega para **<próximo>**." onde X = minutos restantes do slot atual.
-- Se o slot anterior estava vago: "Você abre essa vigília. Que privilégio."
-- Se o próximo está vago: "Depois de você, ninguém está escalado — convide alguém após orar."
-- Botão "×" para fechar (estado local na sessão).
-
-Visual: glass card com gradiente sutil (`bg-gradient-gold/10`), ícone `Flame` animado (`animate-flicker`), nome em `text-gold`, animação de entrada `animate-fade-in`.
+1. **Botão muda para "🙏 Orei por você"** com contador claro.
+2. **Estado pós-clique**: o botão fica em verde bandeira mostrando "🙏 Você orou (N)".
+3. **Notificação para o autor**: ao abrir o Dashboard, ele vê um cartão "**N irmãos(ãs) oraram pelo seu pedido hoje**" com o(s) último(s) nome(s).
 
 ## Mudanças
 
-### 1. `src/lib/prayer-data.ts` — nova função
+### 1. `src/pages/Pedidos.tsx` — botão
+
+- Texto:
+  - antes do clique: `🙏 Orei por você · {count}`
+  - depois do clique (próprio user já apoiou): `🙏 Você orou · {count}` (variant primary com `bg-flag-green/15 text-flag-green border-flag-green/40`, `disabled` + `cursor-default`).
+- Adicionar estado local `mySupports: Set<string>` carregado a partir de `request_supporters` filtrando por `user_id` (uma query no `load()`).
+- Pequena animação `animate-scale-in` por ~1s ao acabar de orar (flag igual ao `justMarked` do Dashboard).
+- Manter o realtime existente (já recarrega ao chegarem novos `request_supporters`).
+- Substituir título "Orando agora" por "Quem já orou" para refletir bem o tempo (não está orando ao vivo, já orou).
+
+### 2. `src/lib/prayer-data.ts` — nova função `fetchPrayerEcho`
 
 ```ts
-export interface BatonInfo {
-  previous: { name: string; slotIndex: number } | null; // null = slot vago
-  next: { name: string; slotIndex: number } | null;
-  minutesLeftInCurrentSlot: number;
+export interface PrayerEcho {
+  totalToday: number;        // somatório de novos supporters hoje em todos os pedidos do user
+  byRequest: Array<{
+    requestId: string;
+    title: string;
+    newToday: number;
+    sampleNames: string[];   // até 3 nomes mais recentes
+  }>;
 }
 
-export async function fetchBatonForUser(userId: string): Promise<BatonInfo | null>;
+export async function fetchPrayerEcho(userId: string): Promise<PrayerEcho>;
 ```
 
 Lógica:
-1. `nowIdx = currentSlotIndex()`.
-2. Buscar `prayer_slots` com `slot_index in (prevIdx, nowIdx, nextIdx)` (com wrap 0↔95).
-3. Verificar se `slot_reservations` do user inclui o `id` do slot atual; se não, retorna `null`.
-4. Buscar reservas + profiles dos slots `prev`/`next`, pegar o primeiro `full_name` (ou "Intercessor" como fallback). Se sem reservas → `null` no respectivo lado.
-5. `minutesLeftInCurrentSlot = 15 - (minutosDoDia % 15)`.
+1. Buscar `prayer_requests.id, title` onde `author_id = userId` (ignora pedidos anônimos? — ver "Detalhes").
+2. Buscar `request_supporters` desses ids com `created_at >= startOfDay` (fuso local — mas comparação no servidor: usar ISO da meia-noite local convertido a UTC).
+3. Excluir o próprio user dos contadores.
+4. Resolver nomes via `profiles`.
+5. Retornar agregado.
 
-### 2. `src/components/BatonBanner.tsx` — novo componente
+### 3. `src/components/PrayerEchoCard.tsx` — novo componente
 
-- Recebe `BatonInfo` e renderiza as duas linhas + botão fechar.
-- Internamente um `useState` para `dismissed`.
+Cartão exibido no topo do Dashboard (acima do banner do bastão) **somente quando** `totalToday > 0`:
 
-### 3. `src/pages/Dashboard.tsx` — integrar
+> 🙏 **12 irmãos(ãs) oraram pelos seus pedidos hoje.**
+> "Cura da minha mãe" · +5 (Maria, João, +3)
+> "Provisão" · +7 (Lucas, +6)
 
-- Novo state `baton: BatonInfo | null` carregado dentro de `loadAll()` via `fetchBatonForUser(user.id)`.
-- Recalcular o banner também quando o slot virar (já existe `setNowIndex` em outras telas; no Dashboard adicionamos um `setInterval` leve de 30s só para rechamar `fetchBatonForUser` se quiser — opcional, MVP só carrega no mount).
-- Renderizar `<BatonBanner info={baton} />` logo abaixo do título "Seu painel de vigília" e acima do card "Seu próximo turno". O componente só renderiza algo se `info` não for null.
+- Ícone `HandHeart` ou `Heart`, em `text-flag-green`.
+- Botão "Ver pedidos" → link para `/pedidos`.
+- Botão "×" para dispensar na sessão.
+- Visual: glass + `bg-flag-green/10 border-flag-green/30 animate-fade-in`.
 
-## Detalhes técnicos
+### 4. `src/pages/Dashboard.tsx` — integrar
 
-- Wrap de índice: `prevIdx = (now + 95) % 96`, `nextIdx = (now + 1) % 96`.
-- Privacidade: usar `full_name` do `profiles`; se `is_anonymous`/sem nome, mostrar "Um irmão" / "Uma irmã" (sem detecção de gênero por enquanto — usar "Um(a) intercessor(a)" para ficar neutro).
-- O banner aparece tanto se o usuário já marcou como orado quanto se ainda não — a "passagem do bastão" é sobre o turno em si, não o log.
-- O `dismissed` é só para a sessão (não persiste).
+- Novo state `echo: PrayerEcho | null`, carregado em `loadAll()` via `fetchPrayerEcho(user.id)`.
+- Renderizar `<PrayerEchoCard data={echo} />` antes de `<BatonBanner />`.
+
+### 5. (Opcional) "Última vez que vi" via localStorage
+
+Para evitar mostrar o eco quando nada mudou desde a última visita:
+- Guardar `localStorage.echo_seen_at_<userId> = now` ao montar o Dashboard **se** o cartão foi exibido.
+- Filtrar `byRequest` para mostrar apenas supporters com `created_at > lastSeen` (ou `startOfDay`, o que for mais recente).
+- Pra MVP, vamos com **"hoje"** simples (mais previsível: zera à meia-noite). O `lastSeen` fica como melhoria futura.
+
+## Detalhes técnicos / decisões
+
+- **Pedidos anônimos do próprio user**: o autor ainda recebe o eco, porque `author_id` é preenchido só quando `is_anonymous=false`. Para não perder, posso opcionalmente armazenar `author_id` mesmo em anônimos (apenas para o autor ver o eco) — mas isso muda dado existente e RLS, fora deste escopo. **MVP: só pedidos não-anônimos geram eco.**
+- **Filtro de "hoje"**: meia-noite local do navegador → ISO → comparar `created_at` no Supabase com `gte`.
+- **Privacidade**: `sampleNames` usa o mesmo cuidado já existente em `fetchPrayerRequests` (telefone como nome → "Intercessor(a)").
 
 ## Fora do escopo
 
-- Notificação push / som ao iniciar o turno.
-- Aviso semelhante para o próximo intercessor ("é sua vez em 5min").
-- Animação 3D / confete.
+- Push notifications nativas / e-mail.
+- Permitir desfazer "Orei por você" (a tabela permite delete; podemos adicionar depois).
+- "Eco" para pedidos anônimos.
+- Histórico semanal/mensal de quem orou.
