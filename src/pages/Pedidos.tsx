@@ -63,6 +63,7 @@ const Pedidos = () => {
     setLoading(true);
     try {
       setRequests(await fetchPrayerRequests());
+      if (user) setMySupports(new Set(await fetchMySupportedRequestIds(user.id)));
     } catch (e: any) {
       console.error("fetchPrayerRequests:", e);
       toast.error(e?.message ?? "Erro ao carregar pedidos");
@@ -70,7 +71,7 @@ const Pedidos = () => {
       setLoading(false);
     }
   };
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [user?.id]);
 
   const list = filter === "Todos" ? requests : requests.filter((r) => r.category === filter);
 
