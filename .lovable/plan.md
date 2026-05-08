@@ -1,80 +1,79 @@
 ## Objetivo
 
-Tornar o "Estou orando" mais sagrado e viciante de forma saudável:
+Quando alguém clica **"Marcar como orado"**, o slot correspondente fica **verde bandeira na grade da Torre para toda a comunidade** (não só para quem orou) — e permanece visível pelo resto do dia.
 
-1. **Botão muda para "🙏 Orei por você"** com contador claro.
-2. **Estado pós-clique**: o botão fica em verde bandeira mostrando "🙏 Você orou (N)".
-3. **Notificação para o autor**: ao abrir o Dashboard, ele vê um cartão "**N irmãos(ãs) oraram pelo seu pedido hoje**" com o(s) último(s) nome(s).
+Hoje o realce verde só aparece no próprio navegador via `window.dispatchEvent("prayer:flash-slot")` (1,4s) e o estado "meu" verde é local. Não há nada no banco que sinalize "este slot já foi orado hoje" para os demais.
 
 ## Mudanças
 
-### 1. `src/pages/Pedidos.tsx` — botão
+### 1. Banco — expor slots orados hoje sem vazar `user_id`
 
-- Texto:
-  - antes do clique: `🙏 Orei por você · {count}`
-  - depois do clique (próprio user já apoiou): `🙏 Você orou · {count}` (variant primary com `bg-flag-green/15 text-flag-green border-flag-green/40`, `disabled` + `cursor-default`).
-- Adicionar estado local `mySupports: Set<string>` carregado a partir de `request_supporters` filtrando por `user_id` (uma query no `load()`).
-- Pequena animação `animate-scale-in` por ~1s ao acabar de orar (flag igual ao `justMarked` do Dashboard).
-- Manter o realtime existente (já recarrega ao chegarem novos `request_supporters`).
-- Substituir título "Orando agora" por "Quem já orou" para refletir bem o tempo (não está orando ao vivo, já orou).
+A tabela `prayer_logs` tem RLS `logs read own`. Para que a comunidade veja, criar uma **view pública** (segura) com apenas `slot_id` e a data, sem `user_id`:
 
-### 2. `src/lib/prayer-data.ts` — nova função `fetchPrayerEcho`
+```sql
+create or replace view public.prayed_slots_public
+with (security_invoker = true) as
+select slot_id, prayed_at::date as prayed_date
+from public.prayer_logs;
 
-```ts
-export interface PrayerEcho {
-  totalToday: number;        // somatório de novos supporters hoje em todos os pedidos do user
-  byRequest: Array<{
-    requestId: string;
-    title: string;
-    newToday: number;
-    sampleNames: string[];   // até 3 nomes mais recentes
-  }>;
-}
-
-export async function fetchPrayerEcho(userId: string): Promise<PrayerEcho>;
+grant select on public.prayed_slots_public to authenticated, anon;
 ```
 
-Lógica:
-1. Buscar `prayer_requests.id, title` onde `author_id = userId` (ignora pedidos anônimos? — ver "Detalhes").
-2. Buscar `request_supporters` desses ids com `created_at >= startOfDay` (fuso local — mas comparação no servidor: usar ISO da meia-noite local convertido a UTC).
-3. Excluir o próprio user dos contadores.
-4. Resolver nomes via `profiles`.
-5. Retornar agregado.
+Como `prayer_logs` tem RLS apenas para o próprio user, a view com `security_invoker` não devolveria dados de outros. Solução: usar `security_invoker = false` (executa como dono) **e** garantir que a view nunca expõe `user_id`. Migração final:
 
-### 3. `src/components/PrayerEchoCard.tsx` — novo componente
+```sql
+create or replace view public.prayed_slots_public as
+select slot_id, prayed_at
+from public.prayer_logs;
 
-Cartão exibido no topo do Dashboard (acima do banner do bastão) **somente quando** `totalToday > 0`:
+alter view public.prayed_slots_public set (security_invoker = off);
+grant select on public.prayed_slots_public to authenticated, anon;
+```
 
-> 🙏 **12 irmãos(ãs) oraram pelos seus pedidos hoje.**
-> "Cura da minha mãe" · +5 (Maria, João, +3)
-> "Provisão" · +7 (Lucas, +6)
+A view só projeta `slot_id` + `prayed_at` — nenhum `user_id` é exposto.
 
-- Ícone `HandHeart` ou `Heart`, em `text-flag-green`.
-- Botão "Ver pedidos" → link para `/pedidos`.
-- Botão "×" para dispensar na sessão.
-- Visual: glass + `bg-flag-green/10 border-flag-green/30 animate-fade-in`.
+### 2. `src/lib/prayer-data.ts` — nova função
 
-### 4. `src/pages/Dashboard.tsx` — integrar
+```ts
+export async function fetchPrayedSlotIdsToday(): Promise<Set<string>>;
+```
 
-- Novo state `echo: PrayerEcho | null`, carregado em `loadAll()` via `fetchPrayerEcho(user.id)`.
-- Renderizar `<PrayerEchoCard data={echo} />` antes de `<BatonBanner />`.
+- Calcula meia-noite local (`startOfDay`) → ISO.
+- `select slot_id from prayed_slots_public where prayed_at >= startOfDay`.
+- Retorna `Set<string>`.
 
-### 5. (Opcional) "Última vez que vi" via localStorage
+### 3. `src/pages/Torre.tsx` — estado + realtime + render
 
-Para evitar mostrar o eco quando nada mudou desde a última visita:
-- Guardar `localStorage.echo_seen_at_<userId> = now` ao montar o Dashboard **se** o cartão foi exibido.
-- Filtrar `byRequest` para mostrar apenas supporters com `created_at > lastSeen` (ou `startOfDay`, o que for mais recente).
-- Pra MVP, vamos com **"hoje"** simples (mais previsível: zera à meia-noite). O `lastSeen` fica como melhoria futura.
+- Novo state `prayedSlotIds: Set<string>`.
+- Carregar via `fetchPrayedSlotIdsToday()` no mount, junto dos slots.
+- Recarregar via realtime já existente em `prayer_logs` (canal novo, escutando `INSERT` e `DELETE`).
+- Render no botão da grade (linhas 245-261):
+  - Adicionar `const isPrayed = prayedSlotIds.has(s.id);`
+  - Quando `isPrayed && !isNow && !isFlash`: aplicar classes verde-bandeira (mesmo visual hoje aplicado para `isMine`):
+    `border-flag-green bg-flag-green/15 ring-2 ring-flag-green/70 shadow-[0_0_18px_hsl(var(--flag-green)/0.45)]`
+  - Texto do horário em `text-flag-green`.
+  - Pequeno ícone ✓ (Check) discreto no canto inferior direito (não animado, distinto do flash de 1,4s).
+- A label "meu" fica como está; quando o slot é meu **e** já orei, mantém o verde (mesmo tom).
 
-## Detalhes técnicos / decisões
+### 4. Legenda da grade
 
-- **Pedidos anônimos do próprio user**: o autor ainda recebe o eco, porque `author_id` é preenchido só quando `is_anonymous=false`. Para não perder, posso opcionalmente armazenar `author_id` mesmo em anônimos (apenas para o autor ver o eco) — mas isso muda dado existente e RLS, fora deste escopo. **MVP: só pedidos não-anônimos geram eco.**
-- **Filtro de "hoje"**: meia-noite local do navegador → ISO → comparar `created_at` no Supabase com `gte`.
-- **Privacidade**: `sampleNames` usa o mesmo cuidado já existente em `fetchPrayerRequests` (telefone como nome → "Intercessor(a)").
+Adicionar item à legenda em Torre (linha 231-235):
+- "Agora" (gold) — já existe
+- "Coberto" (success) — já existe
+- **"Orado hoje" (flag-green)** — novo
+- "Vago" (destructive) — já existe
+
+### 5. Dashboard — desfazer
+
+`prayer:flash-cancel` (Undo2) já remove o flash local. Como o slot agora também fica verde via banco, ao desfazer (`DELETE` do log) o realtime deve atualizar `prayedSlotIds` em todos os clientes — funciona automaticamente.
 
 ## Fora do escopo
 
-- Push notifications nativas / e-mail.
-- Permitir desfazer "Orei por você" (a tabela permite delete; podemos adicionar depois).
-- "Eco" para pedidos anônimos.
-- Histórico semanal/mensal de quem orou.
+- Mostrar **quem** orou no slot (poderia listar nomes — mas exigiria expor `user_id` na view, fere privacidade atual).
+- Histórico de dias anteriores (a view tem `prayed_at`, dá pra filtrar; UI fica para depois).
+- Notificação "alguém orou no seu slot".
+
+## Riscos / decisões
+
+- A view executa com privilégios do dono (`security_invoker = off`), então **bypassa RLS de prayer_logs**. Mitigação: a view só seleciona `slot_id` + `prayed_at`, nunca `user_id`. Permissão `select` dada apenas a `authenticated` (posso retirar `anon` se preferir).
+- Uma pessoa pode marcar várias vezes no mesmo slot/dia — a view pode retornar duplicatas; o `Set` no front já desduplica.
