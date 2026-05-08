@@ -1,58 +1,46 @@
 ## Objetivo
 
-No hero da Torre 24h, exibir o vídeo conforme o gênero do usuário logado:
-- Nome feminino → vídeo atual da mulher (já no site)
-- Nome masculino → novo vídeo enviado em anexo
-- Sem login / nome ambíguo → vídeo padrão (feminino, como hoje)
+Permitir que o usuário escolha manualmente qual vídeo aparecerá no hero da Torre 24h (feminino ou masculino), em vez de depender só da heurística pelo nome.
 
-Ambos otimizados, com `loop`, `muted`, `autoplay` e `playsInline`.
+## Mudanças
 
-## Como detectar o gênero
+### 1. Banco — nova coluna em `profiles`
 
-Não há campo `gender` no perfil — adicionar campo no banco seria uma mudança grande. Vou usar **heurística pelo primeiro nome em português**, executada no client:
+Migração para adicionar:
 
-- Termina em `a`, `e` átonos típicos femininos → feminino (Maria, Ana, Beatriz…)
-- Termina em `o`, consoante típica masculina → masculino (João, Pedro, Lucas…)
-- Lista de exceções conhecidas (masculinos terminados em "a": Joshua, Josué, Elias, Tobias, Zacarias, Matias, Isaías, Jeremias, Aquila; femininos terminados em "o": Isadoro? — raros; etc.)
-- Fallback: feminino (mantém o vídeo atual)
-
-A função fica em `src/lib/gender.ts` para ser testável e reutilizável.
-
-## Vídeo masculino — otimização
-
-O upload `hf_2026…mp4` será processado com ffmpeg para casar com o padrão do `torre-hero.mp4` atual (≈360 KB, sem áudio, H.264 + VP9/WebM, ~720p, ~24 fps, CRF alto):
-
-```text
-public/
-  torre-hero.mp4         (feminino, já existe)
-  torre-hero.webm        (feminino, já existe)
-  torre-hero-poster.jpg  (feminino, já existe)
-  torre-hero-m.mp4       (novo, masculino)
-  torre-hero-m.webm      (novo, masculino)
-  torre-hero-m-poster.jpg(novo, masculino — frame extraído)
+```sql
+alter table public.profiles
+  add column if not exists video_preference text
+  check (video_preference in ('feminino', 'masculino', 'auto'))
+  default 'auto';
 ```
 
-Comandos (resumo):
-- `ffmpeg -i in.mp4 -an -vf "scale=-2:720,fps=24" -c:v libx264 -crf 30 -preset slow -movflags +faststart torre-hero-m.mp4`
-- `ffmpeg -i in.mp4 -an -vf "scale=-2:720,fps=24" -c:v libvpx-vp9 -b:v 0 -crf 36 torre-hero-m.webm`
-- `ffmpeg -i in.mp4 -ss 1 -frames:v 1 -vf "scale=-2:720" torre-hero-m-poster.jpg`
+`auto` = usar a heurística pelo nome (comportamento atual).
 
-Meta de tamanho: cada arquivo < 600 KB.
+### 2. Tela "Meu perfil" (`src/pages/Perfil.tsx`)
 
-## Mudanças no `Torre.tsx`
+Adicionar, dentro do bloco "Dados", um seletor com 3 opções usando `RadioGroup` (shadcn) ou um `Select`:
 
-1. `TorreHero` recebe `gender: "f" | "m"`.
-2. Em `Torre`, ler `user_metadata.full_name` (ou consultar `profiles.full_name` se necessário) e passar `detectGender(firstName)` ao hero.
-3. O `<video>` troca `src` e `poster` conforme `gender`. Adicionar `key={gender}` para forçar remount quando mudar (evita ficar em frame antigo após login).
-4. Manter `loop muted autoplay playsInline preload="metadata"` e o fallback `prefers-reduced-motion`.
+- Automático (pelo meu nome) — default
+- Feminino
+- Masculino
 
-## Arquivos a criar/editar
+Persistir em `profiles.video_preference` ao clicar em "Salvar perfil" (mesma função `saveProfile`, incluindo o novo campo no `update`).
 
-- criar `src/lib/gender.ts` (`detectGender(name)`)
-- criar `public/torre-hero-m.mp4`, `public/torre-hero-m.webm`, `public/torre-hero-m-poster.jpg`
-- editar `src/pages/Torre.tsx` (passar gender ao hero, remount por key)
+### 3. Torre 24h (`src/pages/Torre.tsx`)
+
+No `useEffect` que hoje calcula o `gender`:
+- Buscar também `video_preference` do perfil.
+- Se for `feminino` → `setGender("f")`.
+- Se for `masculino` → `setGender("m")`.
+- Se for `auto` (ou null) → manter `detectGender(name)` como hoje.
+
+### 4. Tipos do Supabase
+
+Após a migração o `types.ts` é regerado automaticamente; nenhum código adicional é necessário além do uso do novo campo.
 
 ## Fora do escopo
 
-- Adicionar coluna `gender` no banco / tela para o usuário escolher manualmente.
-- Trocar vídeos em outras páginas.
+- Preview do vídeo dentro da página de perfil.
+- Outras opções de avatar além de F/M.
+- Mudança em outras páginas.
