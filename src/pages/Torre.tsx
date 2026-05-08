@@ -168,6 +168,16 @@ const Torre = () => {
         async (payload: any) => {
           const row = payload.new ?? {};
           const ts = row.prayed_at ? new Date(row.prayed_at).getTime() : Date.now();
+
+          if (row.slot_id) {
+            setPrayedSlotIds((prev) => {
+              if (prev.has(row.slot_id)) return prev;
+              const next = new Set(prev);
+              next.add(row.slot_id);
+              return next;
+            });
+          }
+
           if (ts < mountedAt.current - 5000) return;
 
           if (row.slot_id) flashSlot(row.slot_id);
@@ -187,6 +197,14 @@ const Torre = () => {
             description: "Glória a Deus! A intercessão continua.",
             icon: <Flame className="h-4 w-4 text-secondary" />,
           });
+        }
+      )
+      .on(
+        "postgres_changes",
+        { event: "DELETE", schema: "public", table: "prayer_logs" },
+        async () => {
+          // Recarrega o conjunto do dia para refletir desfazer (DELETE não traz a linha completa via RLS)
+          try { setPrayedSlotIds(await fetchPrayedSlotIdsToday()); } catch {}
         }
       )
       .subscribe();
