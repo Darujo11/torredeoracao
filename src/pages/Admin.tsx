@@ -14,9 +14,15 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
-import { Megaphone, Send, Clock, Users } from "lucide-react";
+import { Megaphone, Send, Clock, Users, Flag, Trash2, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { z } from "zod";
+import {
+  fetchOpenReports,
+  resolveReport,
+  softDelete,
+  type CommunityReport,
+} from "@/lib/community-data";
 
 const messageSchema = z
   .string()
@@ -32,6 +38,15 @@ const Admin = () => {
   const [includeList, setIncludeList] = useState(true);
   const [sending, setSending] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [reports, setReports] = useState<CommunityReport[]>([]);
+
+  const loadReports = async () => {
+    try {
+      setReports(await fetchOpenReports());
+    } catch (e: any) {
+      console.error(e);
+    }
+  };
 
   const loadSlots = async () => {
     try { setSlots(await fetchSlotsWithReservations()); }
@@ -43,7 +58,7 @@ const Admin = () => {
     catch (e: any) { console.error(e); }
   };
 
-  useEffect(() => { loadSlots(); loadAlerts(); }, []);
+  useEffect(() => { loadSlots(); loadAlerts(); loadReports(); }, []);
 
   useEffect(() => {
     const debounced = (() => {
