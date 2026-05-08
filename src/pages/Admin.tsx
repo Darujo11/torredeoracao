@@ -122,7 +122,26 @@ const Admin = () => {
     }
   };
 
-  return (
+  const handleResolveReport = async (r: CommunityReport, action: "delete" | "ignore") => {
+    if (!user) return;
+    try {
+      if (action === "delete" && !r.targetDeleted) {
+        await softDelete({
+          table: r.targetType === "post" ? "community_posts" : "community_comments",
+          id: r.targetId,
+        });
+      }
+      await resolveReport({
+        id: r.id,
+        adminId: user.id,
+        status: action === "delete" ? "resolved" : "ignored",
+      });
+      toast.success(action === "delete" ? "Conteúdo apagado" : "Denúncia ignorada");
+      loadReports();
+    } catch (e: any) {
+      toast.error(e?.message ?? "Erro");
+    }
+  };
     <div className="min-h-screen">
       <Header />
       <div className="container py-12 max-w-6xl">
@@ -235,6 +254,62 @@ const Admin = () => {
                       Snapshot: {a.emptySlotIndexes.length} turnos vagos no momento do envio
                     </p>
                   )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div className="glass rounded-2xl p-6 mt-6">
+          <h2 className="font-serif text-2xl mb-4 flex items-center gap-2">
+            <Flag className="h-5 w-5 text-destructive" /> Denúncias da comunidade
+            {reports.length > 0 && (
+              <span className="text-xs text-destructive">({reports.length} abertas)</span>
+            )}
+          </h2>
+          {reports.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Nenhuma denúncia pendente. 🙌</p>
+          ) : (
+            <ul className="space-y-3">
+              {reports.map((r) => (
+                <li key={r.id} className="rounded-lg border border-destructive/30 p-4">
+                  <div className="flex items-baseline justify-between gap-3 mb-2">
+                    <span className="text-xs uppercase tracking-wider text-destructive">
+                      {r.targetType === "post" ? "Publicação" : "Comentário"} •
+                      reportado por {r.reporterName}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {new Date(r.createdAt).toLocaleString()}
+                    </span>
+                  </div>
+                  <p className="text-sm italic text-muted-foreground mb-2">
+                    Motivo: {r.reason}
+                  </p>
+                  <div className="rounded-md bg-background/40 p-3 text-sm whitespace-pre-line mb-3">
+                    {r.targetDeleted ? (
+                      <span className="text-muted-foreground italic">[conteúdo já removido]</span>
+                    ) : (
+                      r.targetContent ?? <span className="text-muted-foreground italic">[não encontrado]</span>
+                    )}
+                  </div>
+                  <div className="flex gap-2">
+                    {!r.targetDeleted && (
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        onClick={() => handleResolveReport(r, "delete")}
+                      >
+                        <Trash2 className="mr-1.5 h-3.5 w-3.5" /> Apagar conteúdo
+                      </Button>
+                    )}
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleResolveReport(r, "ignore")}
+                    >
+                      <X className="mr-1.5 h-3.5 w-3.5" /> Ignorar
+                    </Button>
+                  </div>
                 </li>
               ))}
             </ul>
