@@ -282,29 +282,35 @@ const Legend = ({ color, label }: { color: string; label: string }) => (
   </div>
 );
 
-const TorreHero = () => {
+const TorreHero = ({ gender = "f" }: { gender?: "f" | "m" }) => {
   const reduced =
     typeof window !== "undefined" &&
     window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const suffix = gender === "m" ? "-m" : "";
+  const poster = `/torre-hero${suffix}-poster.jpg`.replace("-poster", gender === "m" ? "-poster" : "-poster");
+  const posterSrc = gender === "m" ? "/torre-hero-m-poster.jpg" : "/torre-hero-poster.jpg";
+  const webm = gender === "m" ? "/torre-hero-m.webm" : "/torre-hero.webm";
+  const mp4 = gender === "m" ? "/torre-hero-m.mp4" : "/torre-hero.mp4";
   return (
     <section className="relative w-full overflow-hidden h-[55vh] min-h-[380px] md:h-[70vh] md:min-h-[520px]">
       {!reduced ? (
         <video
+          key={gender}
           className="absolute inset-0 h-full w-full object-cover"
           autoPlay
           loop
           muted
           playsInline
           preload="metadata"
-          poster="/torre-hero-poster.jpg"
+          poster={posterSrc}
           aria-hidden="true"
         >
-          <source src="/torre-hero.webm" type="video/webm" />
-          <source src="/torre-hero.mp4" type="video/mp4" />
+          <source src={webm} type="video/webm" />
+          <source src={mp4} type="video/mp4" />
         </video>
       ) : (
         <img
-          src="/torre-hero-poster.jpg"
+          src={posterSrc}
           alt=""
           aria-hidden="true"
           className="absolute inset-0 h-full w-full object-cover"
