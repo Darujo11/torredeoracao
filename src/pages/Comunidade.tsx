@@ -412,7 +412,14 @@ const PostCard = ({
       <header className="flex items-start justify-between gap-3 mb-3">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-xs uppercase tracking-wider text-secondary">{post.category}</span>
+            <span
+              className={cn(
+                "text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full border font-medium",
+                CATEGORY_STYLES[post.category],
+              )}
+            >
+              {post.category}
+            </span>
             <span className="text-xs text-muted-foreground">• há {timeAgo(post.createdAt)}</span>
           </div>
           <p className="text-sm text-gold">{post.authorName}</p>
