@@ -111,6 +111,24 @@ const Torre = () => {
     return () => clearInterval(t);
   }, []);
 
+  // Reset automático à meia-noite: limpa "Orado hoje" e recarrega a grade.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const scheduleMidnight = () => {
+      const now = new Date();
+      const next = new Date(now);
+      next.setHours(24, 0, 5, 0); // 5s depois da meia-noite p/ evitar borda
+      const ms = next.getTime() - now.getTime();
+      timer = setTimeout(async () => {
+        setPrayedSlotIds(new Set());
+        try { setPrayedSlotIds(await fetchPrayedSlotIdsToday()); } catch {}
+        scheduleMidnight();
+      }, ms);
+    };
+    scheduleMidnight();
+    return () => clearTimeout(timer);
+  }, []);
+
   useEffect(() => {
     if (!loading && slots.length && !didScroll.current && currentRef.current) {
       didScroll.current = true;
