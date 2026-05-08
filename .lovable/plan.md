@@ -1,34 +1,41 @@
-## Problema
+## Objetivo
 
-No cadastro (`src/pages/Login.tsx`), enviamos `data: { phone: digits, full_name: digits }` para o Supabase. O trigger `handle_new_user` salva esse `full_name` em `profiles.full_name` — por isso o "nome" que aparece no Perfil e no Header é, na verdade, o número do WhatsApp.
+Em cada pedido na página `/pedidos`, ao clicar "Estou orando", mostrar uma lista crescente com os nomes das pessoas que clicaram (incluindo o usuário atual ao apoiar).
 
 ## Plano
 
-### 1. `src/pages/Login.tsx` — pedir o nome no cadastro
+### 1. `src/lib/prayer-data.ts`
 
-- Adicionar campo "Nome completo" (`name`) ao `form`, exibido somente quando `mode === "signup"`.
-- Validar: mínimo 2 caracteres, máximo 120, trim.
-- No `signUp`, enviar `data: { phone: digits, full_name: form.name.trim() }` (sem mais usar o telefone como nome).
-- Manter o restante do fluxo igual (pseudo-email a partir do telefone, login automático após signup).
+- Estender a interface `PrayerRequest` com `supporterNames: string[]` (lista ordenada do mais recente para o mais antigo).
+- Em `fetchPrayerRequests`:
+  - Trocar o `select("request_id")` em `request_supporters` por `select("request_id, user_id, created_at")` ordenado por `created_at desc`.
+  - Coletar todos os `user_id` dos apoiadores, juntar com os `author_id` já buscados e fazer **uma única** consulta a `profiles(id, full_name)`.
+  - Para cada request, montar `supporterNames` mapeando `user_id → full_name` (fallback "Intercessor" se vazio ou se parecer com telefone — mesma regra usada no Header).
+  - Manter `supporters: number` como `supporterNames.length` para compatibilidade.
 
-### 2. `src/pages/Perfil.tsx` — corrigir contas já criadas
+### 2. `src/pages/Pedidos.tsx`
 
-- Detectar quando `full_name` está ausente OU é igual a `phone` (somente dígitos) e, nesse caso, deixar o input vazio com placeholder "Como devemos te chamar?" para incentivar o preenchimento.
-- Sem mudança de schema; o usuário simplesmente edita e salva.
+- Atualizar otimisticamente ao clicar "Estou orando":
+  - Antes do `await supportRequest`, atualizar o estado local: adicionar o nome do usuário atual (vindo de `profiles.full_name` carregado na página) no início de `supporterNames` e incrementar `supporters`, evitando duplicar se já estiver na lista.
+  - Ao retornar do `supportRequest`, chamar `load()` para reconciliar com o servidor (em vez do `load()` atual já existente).
+- Renderizar abaixo do botão (apenas se `supporterNames.length > 0`):
+  - Texto pequeno: "Orando agora:" seguido de chips/pílulas com cada nome (`glass`, `text-xs`, `rounded-full`, padding pequeno).
+  - Layout `flex flex-wrap gap-1.5 mt-3`.
+  - Truncar cada nome para o primeiro nome + sobrenome inicial (ex: "Maria S."), título completo no `title` do elemento.
+  - Se passar de 12 chips, mostrar os 12 mais recentes + "+N".
+- Buscar `full_name` do usuário atual uma vez no `useEffect` (consulta `profiles` por `user.id`) para usar na atualização otimista.
 
-### 3. `src/components/Header.tsx` — fallback mais amigável
+### 3. Realtime (opcional, escopo desta tarefa)
 
-- Se `full_name` estiver vazio ou for igual ao telefone (apenas dígitos), exibir "Intercessor" no menu em vez do número. Iniciais caem para "IN".
+- Adicionar uma assinatura `supabase.channel` em `request_supporters` (insert) que dispara `load()` ao receber qualquer evento, para que outros usuários vejam novos nomes aparecendo em tempo real. A tabela já está com RLS de leitura pública; basta garantir que está na publicação `supabase_realtime` (verificar; se não estiver, instruir o usuário a rodar `alter publication supabase_realtime add table public.request_supporters`, mas não bloqueia a feature — sem realtime ela ainda funciona após F5 / após o próprio clique).
 
 ### Fora de escopo
 
-- Migração SQL em massa para limpar `full_name = phone` no banco (usuários existentes corrigem ao editar o perfil).
-- Trigger `handle_new_user` continua igual; ele já respeita o `full_name` enviado nos metadados.
+- Avatares dos apoiadores (apenas nomes em chips).
+- Permitir desfazer ("não estou mais orando").
+- Anonimato dos apoiadores.
 
 ### Detalhes técnicos
 
-Helper compartilhado simples (inline em cada arquivo, sem novo módulo):
-```ts
-const looksLikePhone = (s?: string | null) => !!s && /^\d{10,}$/.test(s.replace(/\D/g, "")) && s.replace(/\D/g, "") === s.replace(/\s/g, "");
-```
-Usado em Perfil e Header para decidir o fallback.
+- Reaproveitar o helper `looksLikePhone` (mesmo critério usado no Header/Perfil) inline em `prayer-data.ts` para sanitizar nomes antes de enviar ao componente.
+- Sem mudança de schema. Apenas SELECT extra de colunas que já existem.

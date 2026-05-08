@@ -8,11 +8,12 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { createPrayerRequest, fetchPrayerRequests, supportRequest, type PrayerRequest } from "@/lib/prayer-data";
 import { Heart, Pin } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
 
 const CATS = ["Todos", "Saúde", "Família", "Trabalho", "Espiritual", "Gratidão", "Outro"] as const;
 
@@ -24,6 +25,37 @@ const Pedidos = () => {
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState({ title: "", description: "", category: "Outro" as PrayerRequest["category"], isAnonymous: false });
+  const [myName, setMyName] = useState<string>("Intercessor");
+
+  useEffect(() => {
+    if (!user) return;
+    supabase
+      .from("profiles")
+      .select("full_name, phone")
+      .eq("id", user.id)
+      .maybeSingle()
+      .then(({ data }) => {
+        const d: any = data;
+        if (!d) return;
+        const digits = (d.phone ?? "").replace(/\D/g, "");
+        const looksLikePhone = d.full_name && digits && d.full_name.replace(/\D/g, "") === digits;
+        setMyName(!d.full_name || looksLikePhone ? "Intercessor" : d.full_name);
+      });
+  }, [user]);
+
+  useEffect(() => {
+    const channel = supabase
+      .channel("request_supporters_changes")
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "request_supporters" }, () => load())
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, []);
+
+  const shortName = (full: string) => {
+    const parts = full.trim().split(/\s+/);
+    if (parts.length === 1) return parts[0];
+    return `${parts[0]} ${parts[parts.length - 1][0]}.`;
+  };
 
   const load = async () => {
     setLoading(true);
@@ -61,13 +93,18 @@ const Pedidos = () => {
 
   const support = async (id: string) => {
     if (!user) { navigate("/login"); return; }
+    setRequests((prev) => prev.map((r) => {
+      if (r.id !== id) return r;
+      if (r.supporterNames.includes(myName)) return r;
+      return { ...r, supporterNames: [myName, ...r.supporterNames], supporters: r.supporters + 1 };
+    }));
     try {
       await supportRequest(id, user.id);
-      toast.success("Estamos orando juntos.");
       load();
     } catch (e: any) {
       console.error("supportRequest:", e);
       toast.error(e?.message ?? "Não foi possível registrar seu apoio");
+      load();
     }
   };
 
@@ -160,6 +197,27 @@ const Pedidos = () => {
               <Button onClick={() => support(r.id)} variant="outline" size="sm" className="glass border-secondary/30">
                 <Heart className="mr-2 h-4 w-4 text-secondary" /> Estou orando ({r.supporters})
               </Button>
+              {r.supporterNames.length > 0 && (
+                <div className="mt-3">
+                  <p className="text-[11px] uppercase tracking-wider text-secondary mb-1.5">Orando agora</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {r.supporterNames.slice(0, 12).map((n, i) => (
+                      <span
+                        key={i}
+                        title={n}
+                        className="glass rounded-full px-2.5 py-0.5 text-xs text-foreground/80 border border-secondary/20"
+                      >
+                        {shortName(n)}
+                      </span>
+                    ))}
+                    {r.supporterNames.length > 12 && (
+                      <span className="rounded-full px-2.5 py-0.5 text-xs text-muted-foreground">
+                        +{r.supporterNames.length - 12}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
             </article>
           ))}
         </div>
