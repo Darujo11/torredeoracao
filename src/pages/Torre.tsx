@@ -257,4 +257,62 @@ const Legend = ({ color, label }: { color: string; label: string }) => (
   </div>
 );
 
+const TorreHero = () => {
+  const reduced =
+    typeof window !== "undefined" &&
+    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  return (
+    <section className="relative w-full overflow-hidden h-[55vh] min-h-[380px] md:h-[70vh] md:min-h-[520px]">
+      {!reduced ? (
+        <video
+          className="absolute inset-0 h-full w-full object-cover"
+          autoPlay
+          loop
+          muted
+          playsInline
+          preload="metadata"
+          poster="/torre-hero-poster.jpg"
+          aria-hidden="true"
+        >
+          <source src="/torre-hero.webm" type="video/webm" />
+          <source src="/torre-hero.mp4" type="video/mp4" />
+        </video>
+      ) : (
+        <img
+          src="/torre-hero-poster.jpg"
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+      )}
+      {/* Vinheta + degradê de baixo para integrar com a página */}
+      <div
+        className="absolute inset-0"
+        style={{
+          background:
+            "radial-gradient(ellipse at center, transparent 35%, hsl(var(--background) / 0.55) 100%)",
+        }}
+      />
+      <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-background via-background/70 to-transparent" />
+
+      <div className="relative z-10 h-full flex flex-col items-center justify-center text-center px-4">
+        <p className="text-[11px] md:text-xs uppercase tracking-[0.35em] text-secondary mb-4 drop-shadow-[0_2px_8px_rgba(0,0,0,0.6)]">
+          Vigília 24 horas
+        </p>
+        <h1 className="font-serif text-5xl md:text-7xl text-foreground drop-shadow-[0_4px_16px_rgba(0,0,0,0.7)]">
+          A Torre de <span className="text-gold">Oração</span>
+        </h1>
+        <p className="mt-5 max-w-xl text-sm md:text-base text-foreground/85 drop-shadow-[0_2px_8px_rgba(0,0,0,0.6)]">
+          Toque em qualquer turno para conhecer o intercessor responsável ou reservar um horário vago.
+        </p>
+        <div className="mt-8 flex items-center gap-2 text-[11px] uppercase tracking-[0.3em] text-secondary/80">
+          <Flame className="h-3.5 w-3.5 animate-flicker" />
+          A chama nunca se apaga
+          <Flame className="h-3.5 w-3.5 animate-flicker" />
+        </div>
+      </div>
+    </section>
+  );
+};
+
 export default Torre;
