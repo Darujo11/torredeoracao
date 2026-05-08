@@ -96,6 +96,10 @@ const Pedidos = () => {
 
   const support = async (id: string) => {
     if (!user) { navigate("/login"); return; }
+    if (mySupports.has(id)) return;
+    setMySupports((prev) => new Set(prev).add(id));
+    setJustPrayed(id);
+    setTimeout(() => setJustPrayed((cur) => (cur === id ? null : cur)), 1200);
     setRequests((prev) => prev.map((r) => {
       if (r.id !== id) return r;
       if (r.supporterNames.includes(myName)) return r;
