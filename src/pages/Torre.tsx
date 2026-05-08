@@ -210,24 +210,39 @@ const Torre = () => {
               const covered = s.intercessors.length > 0;
               const firstName = covered ? s.intercessors[0].name.trim().split(" ")[0] : "";
               const extra = s.intercessors.length - 1;
+              const isMine = mySlotIds.has(s.id);
+              const isFlash = flashSlotIds.has(s.id);
               return (
                 <button
                   key={s.index}
                   ref={isNow ? currentRef : undefined}
                   onClick={() => setSelected(s)}
-                  aria-label={`Turno ${formatSlotTime(s.startMinutes)}, ${isNow ? "agora" : covered ? `coberto por ${firstName}` : "vago"}`}
+                  aria-label={`Turno ${formatSlotTime(s.startMinutes)}, ${isNow ? "agora" : covered ? `coberto por ${firstName}` : "vago"}${isMine ? ", seu turno" : ""}`}
                   className={cn(
-                    "rounded-lg p-2 text-left border transition-all hover:scale-[1.03] hover:shadow-glow min-w-0",
-                    isNow
-                      ? "border-secondary bg-gradient-gold/20 ring-2 ring-secondary shadow-glow animate-pulse-glow"
-                      : covered
-                        ? "border-success/30 bg-success/10 hover:border-success/60"
-                        : "border-destructive/30 bg-destructive/5 hover:border-destructive/60",
+                    "relative rounded-lg p-2 text-left border transition-all hover:scale-[1.03] hover:shadow-glow min-w-0 overflow-hidden",
+                    isFlash
+                      ? "border-success bg-success/30 ring-2 ring-success shadow-[0_0_24px_hsl(var(--success)/0.6)] animate-pulse-glow"
+                      : isNow
+                        ? "border-secondary bg-gradient-gold/20 ring-2 ring-secondary shadow-glow animate-pulse-glow"
+                        : covered
+                          ? "border-success/30 bg-success/10 hover:border-success/60"
+                          : "border-destructive/30 bg-destructive/5 hover:border-destructive/60",
+                    isMine && !isFlash && !isNow && "ring-2 ring-secondary/80 border-secondary/60 shadow-[0_0_18px_hsl(var(--secondary)/0.45)]",
                   )}
                 >
+                  {isMine && (
+                    <span className="absolute top-1 right-1 text-[8px] uppercase tracking-wider text-secondary font-medium">
+                      meu
+                    </span>
+                  )}
+                  {isFlash && (
+                    <span className="pointer-events-none absolute inset-0 flex items-center justify-center animate-scale-in">
+                      <Check className="h-7 w-7 text-success drop-shadow-[0_0_6px_hsl(var(--success))]" />
+                    </span>
+                  )}
                   <p className={cn(
                     "font-serif text-sm leading-tight",
-                    isNow ? "text-secondary" : covered ? "text-foreground" : "text-muted-foreground",
+                    isFlash ? "text-success" : isNow ? "text-secondary" : covered ? "text-foreground" : "text-muted-foreground",
                   )}>
                     {formatSlotTime(s.startMinutes)}
                   </p>
