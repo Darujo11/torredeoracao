@@ -1,24 +1,38 @@
-## Status
+## Objetivo
 
-Esse efeito **já foi implementado** no turno anterior em `src/pages/Torre.tsx`. Confirmando o que está no ar:
+Quando o slot pisca como "orado" na grade da Torre, o fundo deve ficar **verde bandeira** (verde vivo, saturado) — em vez do verde sálvia atual do token `success`.
 
-- Estado `flashSlotIds: Set<string>` com timers (`flashTimers` em `useRef`) e helper `flashSlot(slotId)` que adiciona o id, agenda remoção em ~2.5s e limpa no unmount.
-- Listener realtime de `prayer_logs` (INSERT) chama `flashSlot(row.slot_id)` para qualquer oração registrada — inclusive a sua, porque o `return` cedo só pula o **toast** para o próprio usuário, não o flash.
-- Na grade, quando `flashSlotIds.has(s.id)`:
-  - bloco fica `border-success bg-success/30 ring-2 ring-success shadow-[0_0_24px_hsl(var(--success)/0.6)] animate-pulse-glow`
-  - overlay com ícone `Check` em `text-success` com `animate-scale-in` no centro
-  - texto do horário também muda para `text-success`
+## Mudanças
 
-## Como testar
+### 1. Novo token `flag-green` no design system
 
-1. Estar logado em `/torre`.
-2. Marcar como orado no Dashboard (ou em qualquer ponto que insira em `prayer_logs`).
-3. Voltar à Torre — o slot do horário registrado pisca verde por ~2.5s com o check.
+Em `src/index.css` (`:root` e `.dark`):
+```css
+--flag-green: 140 70% 38%;            /* verde bandeira vivo */
+--flag-green-foreground: 0 0% 100%;
+```
 
-## Possíveis ajustes (se você quiser algo diferente)
+Em `tailwind.config.ts`, adicionar dentro de `colors`:
+```ts
+"flag-green": {
+  DEFAULT: "hsl(var(--flag-green))",
+  foreground: "hsl(var(--flag-green-foreground))",
+},
+```
 
-- **Duração**: hoje 2.5s. Posso aumentar/diminuir.
-- **Intensidade**: hoje pulsa (`animate-pulse-glow`) + check grande. Posso deixar mais sutil (só fade-in verde) ou mais festivo (confete/scale maior).
-- **Disparo local imediato**: hoje depende do realtime ecoar de volta. Se houver atraso, dá para chamar `flashSlot` direto no botão "Marcar como Orado" do Dashboard via um pequeno evento global ou ao reabrir a Torre.
+### 2. `src/pages/Torre.tsx` — usar `flag-green` no estado de flash
 
-Me diga qual desses ajustes você quer e eu aplico — ou, se o comportamento atual já está bom, é só testar.
+No bloco do botão da grade, substituir as classes do estado `isFlash`:
+- de: `border-success bg-success/30 ring-2 ring-success shadow-[0_0_24px_hsl(var(--success)/0.6)] animate-pulse-glow`
+- para: `border-flag-green bg-flag-green ring-2 ring-flag-green text-flag-green-foreground shadow-[0_0_28px_hsl(var(--flag-green)/0.7)] animate-pulse-glow`
+
+E também:
+- O texto do horário no estado flash passa a usar `text-flag-green-foreground` (branco) em vez de `text-success`, para contrastar com o fundo cheio.
+- O ícone `Check` do overlay vira `text-flag-green-foreground` com leve drop-shadow escuro.
+
+Restante do efeito (duração ~2.5s, `animate-scale-in` no Check, disparo via realtime + evento `prayer:flash-slot`) permanece igual.
+
+## Fora do escopo
+
+- Mudar o verde "coberto" padrão da grade (continua sálvia/`success`).
+- Mudar o verde do botão "Marcar como Orado" do Dashboard.
