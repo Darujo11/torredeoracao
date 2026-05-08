@@ -230,7 +230,7 @@ const Torre = () => {
                   className={cn(
                     "relative rounded-lg p-2 text-left border transition-all hover:scale-[1.03] hover:shadow-glow min-w-0 overflow-hidden",
                     isFlash
-                      ? "border-success bg-success/30 ring-2 ring-success shadow-[0_0_24px_hsl(var(--success)/0.6)] animate-pulse-glow"
+                      ? "border-flag-green bg-flag-green ring-2 ring-flag-green text-flag-green-foreground shadow-[0_0_28px_hsl(var(--flag-green)/0.7)] animate-pulse-glow"
                       : isNow
                         ? "border-secondary bg-gradient-gold/20 ring-2 ring-secondary shadow-glow animate-pulse-glow"
                         : covered
@@ -246,12 +246,12 @@ const Torre = () => {
                   )}
                   {isFlash && (
                     <span className="pointer-events-none absolute inset-0 flex items-center justify-center animate-scale-in">
-                      <Check className="h-7 w-7 text-success drop-shadow-[0_0_6px_hsl(var(--success))]" />
+                      <Check className="h-7 w-7 text-flag-green-foreground drop-shadow-[0_1px_3px_rgba(0,0,0,0.45)]" />
                     </span>
                   )}
                   <p className={cn(
                     "font-serif text-sm leading-tight",
-                    isFlash ? "text-success" : isNow ? "text-secondary" : covered ? "text-foreground" : "text-muted-foreground",
+                    isFlash ? "text-flag-green-foreground" : isNow ? "text-secondary" : covered ? "text-foreground" : "text-muted-foreground",
                   )}>
                     {formatSlotTime(s.startMinutes)}
                   </p>

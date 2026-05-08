@@ -33,6 +33,8 @@
 
     --success: 105 16% 51%;
     --success-foreground: 40 30% 96%;
+    --flag-green: 140 70% 38%;
+    --flag-green-foreground: 0 0% 100%;
 
     --border: 222 30% 25%;
     --input: 222 30% 25%;
