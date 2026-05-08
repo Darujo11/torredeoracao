@@ -10,6 +10,7 @@ import { Users, Flame } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { detectGender } from "@/lib/gender";
 
 const Torre = () => {
   const { user, loading: authLoading } = useAuth();
