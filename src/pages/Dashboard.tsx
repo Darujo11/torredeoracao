@@ -160,13 +160,13 @@ const Dashboard = () => {
               disabled={marking || !user || prayedToday}
               className={
                 prayedToday
-                  ? "h-12 px-6 bg-secondary/15 text-secondary border border-secondary/40 hover:bg-secondary/15 cursor-default"
+                  ? `h-12 px-6 bg-success/15 text-success border border-success/40 hover:bg-success/15 cursor-default ${justMarked ? "animate-scale-in shadow-[0_0_24px_hsl(var(--success)/0.45)]" : ""}`
                   : "h-12 px-6 bg-gradient-gold text-secondary-foreground shadow-glow"
               }
             >
               {prayedToday ? (
                 <>
-                  <Check className="mr-2 h-4 w-4" /> Orado hoje
+                  <Check className={`mr-2 h-4 w-4 ${justMarked ? "animate-pulse" : ""}`} /> Orado hoje
                 </>
               ) : (
                 <>
