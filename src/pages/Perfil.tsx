@@ -43,7 +43,12 @@ const Perfil = () => {
       .eq("id", user.id)
       .maybeSingle()
       .then(({ data }) => {
-        if (data) setProfile(data as any);
+        if (data) {
+          const d = data as any;
+          const digits = (d.phone ?? "").replace(/\D/g, "");
+          const looksLikePhone = d.full_name && digits && d.full_name.replace(/\D/g, "") === digits;
+          setProfile({ ...d, full_name: looksLikePhone ? "" : d.full_name });
+        }
       });
   }, [user, authLoading, navigate]);
 
@@ -201,7 +206,7 @@ const Perfil = () => {
               id="full_name"
               value={profile.full_name ?? ""}
               onChange={(e) => setProfile({ ...profile, full_name: e.target.value })}
-              placeholder="Seu nome"
+              placeholder="Como devemos te chamar?"
               maxLength={120}
               className="glass border-border/60"
             />
