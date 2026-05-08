@@ -36,6 +36,7 @@ const Dashboard = () => {
   const [allSlots, setAllSlots] = useState<PrayerSlot[]>([]);
   const [selected, setSelected] = useState<PrayerSlot | null>(null);
   const [baton, setBaton] = useState<BatonInfo | null>(null);
+  const [echo, setEcho] = useState<PrayerEcho | null>(null);
 
   const loadAll = useCallback(async () => {
     if (!user) return;
