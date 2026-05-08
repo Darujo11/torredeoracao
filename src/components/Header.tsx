@@ -16,11 +16,10 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 const baseLinks = [
-  { to: "/", label: "Início" },
   { to: "/torre", label: "Torre 24h" },
-  { to: "/dashboard", label: "Meu Painel" },
   { to: "/pedidos", label: "Pedidos" },
   { to: "/comunidade", label: "Comunidade" },
+  { to: "/dashboard", label: "Meu Painel" },
 ];
 
 export const Header = () => {
