@@ -26,6 +26,8 @@ const Pedidos = () => {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState({ title: "", description: "", category: "Outro" as PrayerRequest["category"], isAnonymous: false });
   const [myName, setMyName] = useState<string>("Intercessor");
+  const [mySupports, setMySupports] = useState<Set<string>>(new Set());
+  const [justPrayed, setJustPrayed] = useState<string | null>(null);
 
   useEffect(() => {
     if (!user) return;
