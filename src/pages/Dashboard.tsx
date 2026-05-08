@@ -118,6 +118,9 @@ const Dashboard = () => {
       toast.success("Oração registrada — Deus ouviu sua vigília 🔥");
       setJustMarked(true);
       setTimeout(() => setJustMarked(false), 1400);
+      if (next?.id) {
+        window.dispatchEvent(new CustomEvent("prayer:flash-slot", { detail: { slotId: next.id } }));
+      }
       await loadAll();
     } catch (err: any) {
       toast.error(err.message ?? "Não foi possível registrar a oração");
