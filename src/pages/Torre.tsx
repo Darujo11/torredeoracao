@@ -123,7 +123,12 @@ const Torre = () => {
 
   const load = async () => {
     try {
-      setSlots(await fetchSlotsWithReservations());
+      const [slotsData, prayed] = await Promise.all([
+        fetchSlotsWithReservations(),
+        fetchPrayedSlotIdsToday(),
+      ]);
+      setSlots(slotsData);
+      setPrayedSlotIds(prayed);
       if (user) {
         const { data: mine } = await supabase
           .from("slot_reservations")
