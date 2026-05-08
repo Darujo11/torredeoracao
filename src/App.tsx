@@ -15,6 +15,7 @@ import Dashboard from "./pages/Dashboard.tsx";
 import Pedidos from "./pages/Pedidos.tsx";
 import Login from "./pages/Login.tsx";
 import Perfil from "./pages/Perfil.tsx";
+import Comunidade from "./pages/Comunidade.tsx";
 
 const queryClient = new QueryClient();
 
@@ -31,6 +32,7 @@ const App = () => (
             <Route path="/login" element={<Login />} />
             <Route path="/torre" element={<Torre />} />
             <Route path="/pedidos" element={<Pedidos />} />
+            <Route path="/comunidade" element={<Comunidade />} />
             <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
             <Route path="/perfil" element={<ProtectedRoute><Perfil /></ProtectedRoute>} />
             <Route path="/admin" element={<AdminRoute><Admin /></AdminRoute>} />
