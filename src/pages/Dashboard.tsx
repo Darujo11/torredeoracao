@@ -34,6 +34,7 @@ const Dashboard = () => {
   const [undoLeft, setUndoLeft] = useState(0);
   const [allSlots, setAllSlots] = useState<PrayerSlot[]>([]);
   const [selected, setSelected] = useState<PrayerSlot | null>(null);
+  const [baton, setBaton] = useState<BatonInfo | null>(null);
 
   const loadAll = useCallback(async () => {
     if (!user) return;
@@ -80,6 +81,9 @@ const Dashboard = () => {
       } else {
         setNext(null);
       }
+
+      try { setBaton(await fetchBatonForUser(user.id)); }
+      catch (e) { console.warn("baton:", e); }
     } catch (err: any) {
       console.error("Erro ao carregar painel:", err);
     }
@@ -175,6 +179,8 @@ const Dashboard = () => {
           <p className="text-xs uppercase tracking-[0.25em] text-secondary mb-2">Shalom, irmão(ã)</p>
           <h1 className="font-serif text-4xl md:text-5xl">Seu painel de vigília</h1>
         </div>
+
+        <BatonBanner info={baton} />
 
         {/* Próximo turno */}
         <div className="glass rounded-2xl p-8 mb-8 relative overflow-hidden">
