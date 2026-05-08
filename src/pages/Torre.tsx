@@ -140,7 +140,7 @@ const Torre = () => {
   return (
     <div className="min-h-screen">
       <Header />
-      <TorreHero />
+      <TorreHero gender={gender} />
       <div className="container py-12">
 
         {loading ? (
