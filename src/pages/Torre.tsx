@@ -115,14 +115,8 @@ const Torre = () => {
   return (
     <div className="min-h-screen">
       <Header />
+      <TorreHero />
       <div className="container py-12">
-        <div className="text-center max-w-2xl mx-auto mb-12">
-          <p className="text-xs uppercase tracking-[0.25em] text-secondary mb-3">Vigília 24 horas</p>
-          <h1 className="font-serif text-4xl md:text-5xl mb-4">A Torre de Oração</h1>
-          <p className="text-muted-foreground">
-            Toque em qualquer turno para conhecer o intercessor responsável ou reservar um horário vago.
-          </p>
-        </div>
 
         {loading ? (
           <p className="text-center text-muted-foreground">Carregando a Torre…</p>
