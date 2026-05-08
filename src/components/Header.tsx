@@ -43,7 +43,11 @@ export const Header = () => {
       .then(({ data }) => setProfile(data as any));
   }, [user]);
 
-  const initials = (profile?.full_name ?? user?.email ?? "U")
+  const phoneDigits = (user?.email ?? "").split("@")[0].replace(/\D/g, "");
+  const rawName = profile?.full_name ?? "";
+  const looksLikePhone = rawName && phoneDigits && rawName.replace(/\D/g, "") === phoneDigits;
+  const displayName = !rawName || looksLikePhone ? "Intercessor" : rawName;
+  const initials = displayName
     .split(/\s+/)
     .map((s) => s[0])
     .slice(0, 2)
@@ -87,7 +91,7 @@ export const Header = () => {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
               <DropdownMenuLabel className="truncate">
-                {profile?.full_name || "Intercessor"}
+                {displayName}
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={() => navigate("/perfil")}>
