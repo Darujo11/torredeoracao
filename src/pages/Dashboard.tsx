@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PrayerClock } from "@/components/PrayerClock";
 import { verseOfDay, formatSlotTime, fetchUserStreak, fetchSlotsWithReservations, type PrayerSlot } from "@/lib/prayer-data";
-import { Calendar, Check, Clock, Flame, Heart, Trophy } from "lucide-react";
+import { Calendar, Check, Clock, Flame, Heart, Trophy, Undo2 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useEffect, useState, useCallback } from "react";
 import { useAuth } from "@/hooks/useAuth";
@@ -29,6 +29,8 @@ const Dashboard = () => {
   const [marking, setMarking] = useState(false);
   const [prayedToday, setPrayedToday] = useState(false);
   const [justMarked, setJustMarked] = useState(false);
+  const [lastLog, setLastLog] = useState<{ id: string; slotId: string | null; expiresAt: number } | null>(null);
+  const [undoLeft, setUndoLeft] = useState(0);
   const [allSlots, setAllSlots] = useState<PrayerSlot[]>([]);
   const [selected, setSelected] = useState<PrayerSlot | null>(null);
 
@@ -109,17 +111,21 @@ const Dashboard = () => {
     }
     setMarking(true);
     try {
-      const { error } = await supabase.from("prayer_logs").insert({
+      const slotId = next?.id ?? null;
+      const { data, error } = await supabase.from("prayer_logs").insert({
         user_id: user.id,
-        slot_id: next?.id ?? null,
+        slot_id: slotId,
         prayed_at: new Date().toISOString(),
-      } as any);
+      } as any).select("id").single();
       if (error) throw error;
       toast.success("Oração registrada — Deus ouviu sua vigília 🔥");
       setJustMarked(true);
       setTimeout(() => setJustMarked(false), 1400);
-      if (next?.id) {
-        window.dispatchEvent(new CustomEvent("prayer:flash-slot", { detail: { slotId: next.id } }));
+      if (slotId) {
+        window.dispatchEvent(new CustomEvent("prayer:flash-slot", { detail: { slotId } }));
+      }
+      if (data?.id) {
+        setLastLog({ id: data.id, slotId, expiresAt: Date.now() + 8000 });
       }
       await loadAll();
     } catch (err: any) {
@@ -128,6 +134,37 @@ const Dashboard = () => {
       setMarking(false);
     }
   };
+
+  const undoMarkAsPrayed = async () => {
+    if (!lastLog) return;
+    const { id, slotId } = lastLog;
+    setLastLog(null);
+    setJustMarked(false);
+    try {
+      const { error } = await supabase.from("prayer_logs").delete().eq("id", id);
+      if (error) throw error;
+      if (slotId) {
+        window.dispatchEvent(new CustomEvent("prayer:flash-cancel", { detail: { slotId } }));
+      }
+      toast("Marcação desfeita");
+      await loadAll();
+    } catch (err: any) {
+      toast.error(err.message ?? "Não foi possível desfazer");
+    }
+  };
+
+  // Countdown da janela de desfazer
+  useEffect(() => {
+    if (!lastLog) { setUndoLeft(0); return; }
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((lastLog.expiresAt - Date.now()) / 1000));
+      setUndoLeft(left);
+      if (left <= 0) setLastLog(null);
+    };
+    tick();
+    const t = setInterval(tick, 250);
+    return () => clearInterval(t);
+  }, [lastLog]);
 
   return (
     <div className="min-h-screen">
@@ -178,6 +215,16 @@ const Dashboard = () => {
                 </>
               )}
             </Button>
+            {lastLog && undoLeft > 0 && (
+              <button
+                onClick={undoMarkAsPrayed}
+                className="absolute right-6 top-6 md:static md:ml-3 inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-background/60 px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground hover:border-secondary/60 transition-colors animate-fade-in"
+                aria-label={`Desfazer marcação (${undoLeft}s)`}
+              >
+                <Undo2 className="h-3.5 w-3.5" />
+                Desfazer · {undoLeft}s
+              </button>
+            )}
           </div>
         </div>
 

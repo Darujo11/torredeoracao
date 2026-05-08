@@ -1,38 +1,51 @@
 ## Objetivo
 
-Quando o slot pisca como "orado" na grade da Torre, o fundo deve ficar **verde bandeira** (verde vivo, saturado) — em vez do verde sálvia atual do token `success`.
+Após marcar como orado no Dashboard, mostrar um botão **"Desfazer"** por alguns segundos. Se o usuário clicar:
+- o log inserido em `prayer_logs` é deletado;
+- a animação verde do slot na Torre é cancelada (e o flash some imediatamente);
+- contadores (streak, total, "orei hoje") voltam ao estado anterior.
 
 ## Mudanças
 
-### 1. Novo token `flag-green` no design system
+### 1. Migração: política de DELETE em `prayer_logs`
 
-Em `src/index.css` (`:root` e `.dark`):
-```css
---flag-green: 140 70% 38%;            /* verde bandeira vivo */
---flag-green-foreground: 0 0% 100%;
+Hoje só existem policies de SELECT/INSERT "own". Para o desfazer funcionar com RLS, criar:
+
+```sql
+create policy "logs delete own" on public.prayer_logs
+  for delete to authenticated
+  using (user_id = auth.uid());
 ```
 
-Em `tailwind.config.ts`, adicionar dentro de `colors`:
-```ts
-"flag-green": {
-  DEFAULT: "hsl(var(--flag-green))",
-  foreground: "hsl(var(--flag-green-foreground))",
-},
-```
+### 2. `src/pages/Dashboard.tsx` — fluxo de desfazer
 
-### 2. `src/pages/Torre.tsx` — usar `flag-green` no estado de flash
+- Em `markAsPrayed`, após o `insert`, capturar o `id` retornado (`.select("id").single()`).
+- Guardar `lastLog: { id: string; slotId: string | null; expiresAt: number } | null` em `useState`.
+- Iniciar timer de **8 segundos** que limpa `lastLog` (janela de desfazer).
+- Renderizar, ao lado/embaixo do botão "Marcar como Orado", um chip/botão **"Desfazer"** com contador regressivo enquanto `lastLog` estiver ativo. Estilo discreto: `variant="outline"` + `text-muted-foreground` + ícone `Undo2`.
+- Handler `undoMarkAsPrayed`:
+  - `supabase.from("prayer_logs").delete().eq("id", lastLog.id)`;
+  - `toast("Marcação desfeita")`;
+  - `window.dispatchEvent(new CustomEvent("prayer:flash-cancel", { detail: { slotId: lastLog.slotId } }))`;
+  - `setLastLog(null)`, `setJustMarked(false)`, `await loadAll()`.
 
-No bloco do botão da grade, substituir as classes do estado `isFlash`:
-- de: `border-success bg-success/30 ring-2 ring-success shadow-[0_0_24px_hsl(var(--success)/0.6)] animate-pulse-glow`
-- para: `border-flag-green bg-flag-green ring-2 ring-flag-green text-flag-green-foreground shadow-[0_0_28px_hsl(var(--flag-green)/0.7)] animate-pulse-glow`
+### 3. `src/pages/Torre.tsx` — cancelar flash
 
-E também:
-- O texto do horário no estado flash passa a usar `text-flag-green-foreground` (branco) em vez de `text-success`, para contrastar com o fundo cheio.
-- O ícone `Check` do overlay vira `text-flag-green-foreground` com leve drop-shadow escuro.
+Adicionar listener para `"prayer:flash-cancel"` que:
+- Limpa o timer em `flashTimers.current.get(slotId)`;
+- Remove `slotId` de `flashSlotIds`.
 
-Restante do efeito (duração ~2.5s, `animate-scale-in` no Check, disparo via realtime + evento `prayer:flash-slot`) permanece igual.
+### 4. Realtime (opcional, mesma página)
+
+Estender o handler de `prayer_logs` para também escutar `event: "DELETE"` e cancelar o flash do `slot_id` correspondente, para o caso de o desfazer vir de outra aba do mesmo usuário. (Lembrando: `replica identity full` já está ligado, então o `payload.old` traz `slot_id`.)
+
+## Detalhes técnicos
+
+- O contador regressivo no botão usa um `useEffect` com `setInterval(1000)` enquanto `lastLog` existir.
+- A janela é exclusivamente client-side (timer no estado). Se o usuário recarregar a página, o desfazer some — comportamento aceitável e simples.
+- Mantemos o toast de sucesso atual; o "Desfazer" é um botão separado (não dentro do toast) para não depender do tempo de vida do toast.
 
 ## Fora do escopo
 
-- Mudar o verde "coberto" padrão da grade (continua sálvia/`success`).
-- Mudar o verde do botão "Marcar como Orado" do Dashboard.
+- Desfazer a partir de outras telas (só Dashboard, onde a marcação acontece).
+- Histórico/lista de marcações recentes com desfazer em massa.
