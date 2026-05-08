@@ -6,7 +6,7 @@ import { currentSlotIndex, fetchSlotsWithReservations, formatSlotTime, reserveSl
 import { useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-import { Users, Flame } from "lucide-react";
+import { Users, Flame, Check } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -23,6 +23,34 @@ const Torre = () => {
   const mountedAt = useRef<number>(Date.now());
   const currentRef = useRef<HTMLButtonElement | null>(null);
   const didScroll = useRef(false);
+  const [mySlotIds, setMySlotIds] = useState<Set<string>>(new Set());
+  const [flashSlotIds, setFlashSlotIds] = useState<Set<string>>(new Set());
+  const flashTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+
+  const flashSlot = (slotId: string) => {
+    if (!slotId) return;
+    setFlashSlotIds((prev) => {
+      const next = new Set(prev);
+      next.add(slotId);
+      return next;
+    });
+    const existing = flashTimers.current.get(slotId);
+    if (existing) clearTimeout(existing);
+    const t = setTimeout(() => {
+      setFlashSlotIds((prev) => {
+        const next = new Set(prev);
+        next.delete(slotId);
+        return next;
+      });
+      flashTimers.current.delete(slotId);
+    }, 2500);
+    flashTimers.current.set(slotId, t);
+  };
+
+  useEffect(() => () => {
+    flashTimers.current.forEach((t) => clearTimeout(t));
+    flashTimers.current.clear();
+  }, []);
 
   useEffect(() => {
     let cancel = false;
