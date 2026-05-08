@@ -197,6 +197,27 @@ const Pedidos = () => {
               <Button onClick={() => support(r.id)} variant="outline" size="sm" className="glass border-secondary/30">
                 <Heart className="mr-2 h-4 w-4 text-secondary" /> Estou orando ({r.supporters})
               </Button>
+              {r.supporterNames.length > 0 && (
+                <div className="mt-3">
+                  <p className="text-[11px] uppercase tracking-wider text-secondary mb-1.5">Orando agora</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {r.supporterNames.slice(0, 12).map((n, i) => (
+                      <span
+                        key={i}
+                        title={n}
+                        className="glass rounded-full px-2.5 py-0.5 text-xs text-foreground/80 border border-secondary/20"
+                      >
+                        {shortName(n)}
+                      </span>
+                    ))}
+                    {r.supporterNames.length > 12 && (
+                      <span className="rounded-full px-2.5 py-0.5 text-xs text-muted-foreground">
+                        +{r.supporterNames.length - 12}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
             </article>
           ))}
         </div>
