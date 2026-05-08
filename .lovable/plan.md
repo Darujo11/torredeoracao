@@ -1,46 +1,32 @@
 ## Objetivo
 
-Permitir que o usuário escolha manualmente qual vídeo aparecerá no hero da Torre 24h (feminino ou masculino), em vez de depender só da heurística pelo nome.
+Quando o usuário tocar em "Marcar como Orado" no painel, o botão deve mudar para verde (estado "orado hoje") com uma animação celebrativa, tornando claro que o dia foi marcado.
 
 ## Mudanças
 
-### 1. Banco — nova coluna em `profiles`
+### 1. `src/pages/Dashboard.tsx` — botão "Marcar como Orado"
 
-Migração para adicionar:
+Estado atual: vira um pill dourado/secondary com texto "Orado hoje".
 
-```sql
-alter table public.profiles
-  add column if not exists video_preference text
-  check (video_preference in ('feminino', 'masculino', 'auto'))
-  default 'auto';
-```
+Novo comportamento quando `prayedToday === true`:
+- Cor de fundo verde usando o token `success` já existente no design system (`bg-success/15 text-success border-success/40`).
+- Ícone `Check` em verde.
+- Animação de entrada quando muda de "não orado" para "orado":
+  - `animate-scale-in` (já no tailwind config) no botão inteiro.
+  - Pequeno `animate-pulse` no `Check` por ~1s logo após a marcação.
+- Manter `cursor-default` e `disabled`.
 
-`auto` = usar a heurística pelo nome (comportamento atual).
+Implementação: usar uma flag local `justMarked` setada no `markAsPrayed` (true por ~1.2s) para disparar a animação só na transição (e não em todo render quando o usuário recarrega a página já tendo orado).
 
-### 2. Tela "Meu perfil" (`src/pages/Perfil.tsx`)
+### 2. Toast
 
-Adicionar, dentro do bloco "Dados", um seletor com 3 opções usando `RadioGroup` (shadcn) ou um `Select`:
+Mantém o `toast.success` atual com mensagem celebrativa.
 
-- Automático (pelo meu nome) — default
-- Feminino
-- Masculino
+### 3. Checagem do token `success`
 
-Persistir em `profiles.video_preference` ao clicar em "Salvar perfil" (mesma função `saveProfile`, incluindo o novo campo no `update`).
-
-### 3. Torre 24h (`src/pages/Torre.tsx`)
-
-No `useEffect` que hoje calcula o `gender`:
-- Buscar também `video_preference` do perfil.
-- Se for `feminino` → `setGender("f")`.
-- Se for `masculino` → `setGender("m")`.
-- Se for `auto` (ou null) → manter `detectGender(name)` como hoje.
-
-### 4. Tipos do Supabase
-
-Após a migração o `types.ts` é regerado automaticamente; nenhum código adicional é necessário além do uso do novo campo.
+Confirmar (no momento da edição) que `--success` está definido em `index.css` / `tailwind.config.ts`. Se não estiver, adicionar um verde HSL ao design system (não usar classes diretas tipo `bg-green-500`).
 
 ## Fora do escopo
 
-- Preview do vídeo dentro da página de perfil.
-- Outras opções de avatar além de F/M.
-- Mudança em outras páginas.
+- Calendário/grade de dias com células coloridas — pode ser feito numa próxima rodada se você quiser.
+- Outras páginas onde houver marcação de oração.
