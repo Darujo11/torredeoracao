@@ -185,6 +185,7 @@ const Dashboard = () => {
           <h1 className="font-serif text-4xl md:text-5xl">Seu painel de vigília</h1>
         </div>
 
+        <PrayerEchoCard data={echo} />
         <BatonBanner info={baton} />
 
         {/* Próximo turno */}
