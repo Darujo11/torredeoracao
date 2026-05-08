@@ -190,6 +190,90 @@ export async function supportRequest(requestId: string, userId: string) {
   if (error && !`${error.message}`.toLowerCase().includes("duplicate")) throw error;
 }
 
+export async function fetchMySupportedRequestIds(userId: string): Promise<string[]> {
+  const { data, error } = await supabase
+    .from("request_supporters")
+    .select("request_id")
+    .eq("user_id", userId);
+  if (error) { console.warn("fetchMySupportedRequestIds:", error); return []; }
+  return (data ?? []).map((r: any) => r.request_id);
+}
+
+// ---------- Eco de oração: quem orou pelos meus pedidos hoje ----------
+export interface PrayerEchoItem {
+  requestId: string;
+  title: string;
+  newToday: number;
+  sampleNames: string[]; // até 3 nomes mais recentes
+}
+export interface PrayerEcho {
+  totalToday: number;
+  byRequest: PrayerEchoItem[];
+}
+
+export async function fetchPrayerEcho(userId: string): Promise<PrayerEcho | null> {
+  const { data: mine, error: e1 } = await supabase
+    .from("prayer_requests")
+    .select("id, title")
+    .eq("author_id", userId)
+    .eq("is_anonymous", false);
+  if (e1) { console.warn("echo requests:", e1); return null; }
+  const list = mine ?? [];
+  if (list.length === 0) return { totalToday: 0, byRequest: [] };
+
+  const startOfDay = new Date();
+  startOfDay.setHours(0, 0, 0, 0);
+
+  const ids = list.map((r: any) => r.id);
+  const { data: sup, error: e2 } = await supabase
+    .from("request_supporters")
+    .select("request_id, user_id, created_at")
+    .in("request_id", ids)
+    .gte("created_at", startOfDay.toISOString())
+    .neq("user_id", userId)
+    .order("created_at", { ascending: false });
+  if (e2) { console.warn("echo supporters:", e2); return null; }
+
+  const supList = sup ?? [];
+  if (supList.length === 0) return { totalToday: 0, byRequest: [] };
+
+  const userIds = Array.from(new Set(supList.map((s: any) => s.user_id)));
+  const nameById = new Map<string, string>();
+  if (userIds.length > 0) {
+    const { data: profiles } = await supabase
+      .from("profiles")
+      .select("id, full_name, phone")
+      .in("id", userIds);
+    (profiles ?? []).forEach((p: any) => {
+      const digits = (p.phone ?? "").replace(/\D/g, "");
+      const looksLikePhone =
+        p.full_name && digits && p.full_name.replace(/\D/g, "") === digits;
+      nameById.set(p.id, !p.full_name || looksLikePhone ? "Intercessor(a)" : p.full_name);
+    });
+  }
+
+  const titleById = new Map<string, string>(list.map((r: any) => [r.id, r.title]));
+  const grouped = new Map<string, PrayerEchoItem>();
+  supList.forEach((s: any) => {
+    const cur = grouped.get(s.request_id) ?? {
+      requestId: s.request_id,
+      title: titleById.get(s.request_id) ?? "",
+      newToday: 0,
+      sampleNames: [],
+    };
+    cur.newToday += 1;
+    if (cur.sampleNames.length < 3) {
+      cur.sampleNames.push(nameById.get(s.user_id) ?? "Intercessor(a)");
+    }
+    grouped.set(s.request_id, cur);
+  });
+
+  return {
+    totalToday: supList.length,
+    byRequest: Array.from(grouped.values()).sort((a, b) => b.newToday - a.newToday),
+  };
+}
+
 // ---------- Streak (cálculo local com base nos logs) ----------
 // Retorna o número de dias consecutivos com pelo menos 1 oração registrada,
 // considerando o fuso horário local do navegador.

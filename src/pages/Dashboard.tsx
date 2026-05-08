@@ -2,8 +2,9 @@ import { Header } from "@/components/Header";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PrayerClock } from "@/components/PrayerClock";
-import { verseOfDay, formatSlotTime, fetchUserStreak, fetchSlotsWithReservations, fetchBatonForUser, type PrayerSlot, type BatonInfo } from "@/lib/prayer-data";
+import { verseOfDay, formatSlotTime, fetchUserStreak, fetchSlotsWithReservations, fetchBatonForUser, fetchPrayerEcho, type PrayerSlot, type BatonInfo, type PrayerEcho } from "@/lib/prayer-data";
 import { BatonBanner } from "@/components/BatonBanner";
+import { PrayerEchoCard } from "@/components/PrayerEchoCard";
 import { Calendar, Check, Clock, Flame, Heart, Trophy, Undo2 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useEffect, useState, useCallback } from "react";
@@ -35,6 +36,7 @@ const Dashboard = () => {
   const [allSlots, setAllSlots] = useState<PrayerSlot[]>([]);
   const [selected, setSelected] = useState<PrayerSlot | null>(null);
   const [baton, setBaton] = useState<BatonInfo | null>(null);
+  const [echo, setEcho] = useState<PrayerEcho | null>(null);
 
   const loadAll = useCallback(async () => {
     if (!user) return;
@@ -84,6 +86,9 @@ const Dashboard = () => {
 
       try { setBaton(await fetchBatonForUser(user.id)); }
       catch (e) { console.warn("baton:", e); }
+
+      try { setEcho(await fetchPrayerEcho(user.id)); }
+      catch (e) { console.warn("echo:", e); }
     } catch (err: any) {
       console.error("Erro ao carregar painel:", err);
     }
@@ -180,6 +185,7 @@ const Dashboard = () => {
           <h1 className="font-serif text-4xl md:text-5xl">Seu painel de vigília</h1>
         </div>
 
+        <PrayerEchoCard data={echo} />
         <BatonBanner info={baton} />
 
         {/* Próximo turno */}

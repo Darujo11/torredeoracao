@@ -6,8 +6,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { createPrayerRequest, fetchPrayerRequests, supportRequest, type PrayerRequest } from "@/lib/prayer-data";
-import { Heart, Pin } from "lucide-react";
+import { createPrayerRequest, fetchPrayerRequests, fetchMySupportedRequestIds, supportRequest, type PrayerRequest } from "@/lib/prayer-data";
+import { Pin } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
@@ -26,6 +26,8 @@ const Pedidos = () => {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState({ title: "", description: "", category: "Outro" as PrayerRequest["category"], isAnonymous: false });
   const [myName, setMyName] = useState<string>("Intercessor");
+  const [mySupports, setMySupports] = useState<Set<string>>(new Set());
+  const [justPrayed, setJustPrayed] = useState<string | null>(null);
 
   useEffect(() => {
     if (!user) return;
@@ -61,6 +63,7 @@ const Pedidos = () => {
     setLoading(true);
     try {
       setRequests(await fetchPrayerRequests());
+      if (user) setMySupports(new Set(await fetchMySupportedRequestIds(user.id)));
     } catch (e: any) {
       console.error("fetchPrayerRequests:", e);
       toast.error(e?.message ?? "Erro ao carregar pedidos");
@@ -68,7 +71,7 @@ const Pedidos = () => {
       setLoading(false);
     }
   };
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [user?.id]);
 
   const list = filter === "Todos" ? requests : requests.filter((r) => r.category === filter);
 
@@ -93,6 +96,10 @@ const Pedidos = () => {
 
   const support = async (id: string) => {
     if (!user) { navigate("/login"); return; }
+    if (mySupports.has(id)) return;
+    setMySupports((prev) => new Set(prev).add(id));
+    setJustPrayed(id);
+    setTimeout(() => setJustPrayed((cur) => (cur === id ? null : cur)), 1200);
     setRequests((prev) => prev.map((r) => {
       if (r.id !== id) return r;
       if (r.supporterNames.includes(myName)) return r;
@@ -194,12 +201,30 @@ const Pedidos = () => {
                 </div>
               </div>
               <p className="text-muted-foreground leading-relaxed mb-4">{r.description}</p>
-              <Button onClick={() => support(r.id)} variant="outline" size="sm" className="glass border-secondary/30">
-                <Heart className="mr-2 h-4 w-4 text-secondary" /> Estou orando ({r.supporters})
-              </Button>
+              {(() => {
+                const prayed = mySupports.has(r.id);
+                const pulse = justPrayed === r.id;
+                return (
+                  <Button
+                    onClick={() => support(r.id)}
+                    variant="outline"
+                    size="sm"
+                    disabled={prayed}
+                    className={cn(
+                      "glass transition-all",
+                      prayed
+                        ? "border-flag-green/40 bg-flag-green/15 text-flag-green hover:text-flag-green disabled:opacity-100 cursor-default"
+                        : "border-secondary/30",
+                      pulse && "animate-scale-in"
+                    )}
+                  >
+                    🙏 {prayed ? "Você orou" : "Orei por você"} · {r.supporters}
+                  </Button>
+                );
+              })()}
               {r.supporterNames.length > 0 && (
                 <div className="mt-3">
-                  <p className="text-[11px] uppercase tracking-wider text-secondary mb-1.5">Orando agora</p>
+                  <p className="text-[11px] uppercase tracking-wider text-secondary mb-1.5">Quem já orou</p>
                   <div className="flex flex-wrap gap-1.5">
                     {r.supporterNames.slice(0, 12).map((n, i) => (
                       <span
