@@ -10,6 +10,7 @@ import { Users, Flame } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { detectGender } from "@/lib/gender";
 
 const Torre = () => {
   const { user, loading: authLoading } = useAuth();
@@ -18,9 +19,33 @@ const Torre = () => {
   const [selected, setSelected] = useState<PrayerSlot | null>(null);
   const [loading, setLoading] = useState(true);
   const [nowIndex, setNowIndex] = useState(currentSlotIndex());
+  const [gender, setGender] = useState<"f" | "m">("f");
   const mountedAt = useRef<number>(Date.now());
   const currentRef = useRef<HTMLButtonElement | null>(null);
   const didScroll = useRef(false);
+
+  useEffect(() => {
+    let cancel = false;
+    const run = async () => {
+      if (!user) { if (!cancel) setGender("f"); return; }
+      const metaName =
+        (user.user_metadata as any)?.full_name ||
+        (user.user_metadata as any)?.name ||
+        "";
+      let name = metaName as string;
+      if (!name) {
+        const { data } = await supabase
+          .from("profiles")
+          .select("full_name")
+          .eq("id", user.id)
+          .maybeSingle();
+        name = data?.full_name ?? "";
+      }
+      if (!cancel) setGender(detectGender(name));
+    };
+    run();
+    return () => { cancel = true; };
+  }, [user?.id]);
 
   useEffect(() => {
     const t = setInterval(() => setNowIndex(currentSlotIndex()), 30000);
@@ -115,7 +140,7 @@ const Torre = () => {
   return (
     <div className="min-h-screen">
       <Header />
-      <TorreHero />
+      <TorreHero gender={gender} />
       <div className="container py-12">
 
         {loading ? (
@@ -257,29 +282,35 @@ const Legend = ({ color, label }: { color: string; label: string }) => (
   </div>
 );
 
-const TorreHero = () => {
+const TorreHero = ({ gender = "f" }: { gender?: "f" | "m" }) => {
   const reduced =
     typeof window !== "undefined" &&
     window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const suffix = gender === "m" ? "-m" : "";
+  const poster = `/torre-hero${suffix}-poster.jpg`.replace("-poster", gender === "m" ? "-poster" : "-poster");
+  const posterSrc = gender === "m" ? "/torre-hero-m-poster.jpg" : "/torre-hero-poster.jpg";
+  const webm = gender === "m" ? "/torre-hero-m.webm" : "/torre-hero.webm";
+  const mp4 = gender === "m" ? "/torre-hero-m.mp4" : "/torre-hero.mp4";
   return (
     <section className="relative w-full overflow-hidden h-[55vh] min-h-[380px] md:h-[70vh] md:min-h-[520px]">
       {!reduced ? (
         <video
+          key={gender}
           className="absolute inset-0 h-full w-full object-cover"
           autoPlay
           loop
           muted
           playsInline
           preload="metadata"
-          poster="/torre-hero-poster.jpg"
+          poster={posterSrc}
           aria-hidden="true"
         >
-          <source src="/torre-hero.webm" type="video/webm" />
-          <source src="/torre-hero.mp4" type="video/mp4" />
+          <source src={webm} type="video/webm" />
+          <source src={mp4} type="video/mp4" />
         </video>
       ) : (
         <img
-          src="/torre-hero-poster.jpg"
+          src={posterSrc}
           alt=""
           aria-hidden="true"
           className="absolute inset-0 h-full w-full object-cover"
