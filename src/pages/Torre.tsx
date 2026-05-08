@@ -147,14 +147,16 @@ const Torre = () => {
             {slots.map((s) => {
               const isNow = s.index === nowIndex;
               const covered = s.intercessors.length > 0;
+              const firstName = covered ? s.intercessors[0].name.trim().split(" ")[0] : "";
+              const extra = s.intercessors.length - 1;
               return (
                 <button
                   key={s.index}
                   ref={isNow ? currentRef : undefined}
                   onClick={() => setSelected(s)}
-                  aria-label={`Turno ${formatSlotTime(s.startMinutes)}, ${isNow ? "agora" : covered ? "coberto" : "vago"}`}
+                  aria-label={`Turno ${formatSlotTime(s.startMinutes)}, ${isNow ? "agora" : covered ? `coberto por ${firstName}` : "vago"}`}
                   className={cn(
-                    "rounded-lg p-2 text-left border transition-all hover:scale-[1.03] hover:shadow-glow",
+                    "rounded-lg p-2 text-left border transition-all hover:scale-[1.03] hover:shadow-glow min-w-0",
                     isNow
                       ? "border-secondary bg-gradient-gold/20 ring-2 ring-secondary shadow-glow animate-pulse-glow"
                       : covered
@@ -168,9 +170,16 @@ const Torre = () => {
                   )}>
                     {formatSlotTime(s.startMinutes)}
                   </p>
-                  <p className="text-[10px] uppercase tracking-wider mt-1 opacity-80">
-                    {isNow ? "Agora" : covered ? `${s.intercessors.length} orando` : "Vago"}
-                  </p>
+                  {covered ? (
+                    <p className="text-[11px] font-medium mt-1 truncate" title={s.intercessors.map((i) => i.name).join(", ")}>
+                      {isNow ? `Agora · ${firstName}` : firstName}
+                      {extra > 0 && <span className="opacity-60"> +{extra}</span>}
+                    </p>
+                  ) : (
+                    <p className="text-[10px] uppercase tracking-wider mt-1 opacity-70">
+                      {isNow ? "Agora" : "Vago"}
+                    </p>
+                  )}
                 </button>
               );
             })}
