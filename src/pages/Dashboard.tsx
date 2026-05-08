@@ -111,17 +111,21 @@ const Dashboard = () => {
     }
     setMarking(true);
     try {
-      const { error } = await supabase.from("prayer_logs").insert({
+      const slotId = next?.id ?? null;
+      const { data, error } = await supabase.from("prayer_logs").insert({
         user_id: user.id,
-        slot_id: next?.id ?? null,
+        slot_id: slotId,
         prayed_at: new Date().toISOString(),
-      } as any);
+      } as any).select("id").single();
       if (error) throw error;
       toast.success("Oração registrada — Deus ouviu sua vigília 🔥");
       setJustMarked(true);
       setTimeout(() => setJustMarked(false), 1400);
-      if (next?.id) {
-        window.dispatchEvent(new CustomEvent("prayer:flash-slot", { detail: { slotId: next.id } }));
+      if (slotId) {
+        window.dispatchEvent(new CustomEvent("prayer:flash-slot", { detail: { slotId } }));
+      }
+      if (data?.id) {
+        setLastLog({ id: data.id, slotId, expiresAt: Date.now() + 8000 });
       }
       await loadAll();
     } catch (err: any) {
@@ -130,6 +134,37 @@ const Dashboard = () => {
       setMarking(false);
     }
   };
+
+  const undoMarkAsPrayed = async () => {
+    if (!lastLog) return;
+    const { id, slotId } = lastLog;
+    setLastLog(null);
+    setJustMarked(false);
+    try {
+      const { error } = await supabase.from("prayer_logs").delete().eq("id", id);
+      if (error) throw error;
+      if (slotId) {
+        window.dispatchEvent(new CustomEvent("prayer:flash-cancel", { detail: { slotId } }));
+      }
+      toast("Marcação desfeita");
+      await loadAll();
+    } catch (err: any) {
+      toast.error(err.message ?? "Não foi possível desfazer");
+    }
+  };
+
+  // Countdown da janela de desfazer
+  useEffect(() => {
+    if (!lastLog) { setUndoLeft(0); return; }
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((lastLog.expiresAt - Date.now()) / 1000));
+      setUndoLeft(left);
+      if (left <= 0) setLastLog(null);
+    };
+    tick();
+    const t = setInterval(tick, 250);
+    return () => clearInterval(t);
+  }, [lastLog]);
 
   return (
     <div className="min-h-screen">
