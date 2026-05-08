@@ -61,6 +61,27 @@ const Torre = () => {
     return () => window.removeEventListener("prayer:flash-slot", handler);
   }, []);
 
+  const cancelFlash = (slotId: string) => {
+    if (!slotId) return;
+    const t = flashTimers.current.get(slotId);
+    if (t) { clearTimeout(t); flashTimers.current.delete(slotId); }
+    setFlashSlotIds((prev) => {
+      if (!prev.has(slotId)) return prev;
+      const next = new Set(prev);
+      next.delete(slotId);
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const slotId = (e as CustomEvent).detail?.slotId;
+      if (slotId) cancelFlash(slotId);
+    };
+    window.addEventListener("prayer:flash-cancel", handler);
+    return () => window.removeEventListener("prayer:flash-cancel", handler);
+  }, []);
+
   useEffect(() => {
     let cancel = false;
     const run = async () => {
