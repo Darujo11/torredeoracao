@@ -267,12 +267,13 @@ const Torre = () => {
               const extra = s.intercessors.length - 1;
               const isMine = mySlotIds.has(s.id);
               const isFlash = flashSlotIds.has(s.id);
+              const isPrayed = prayedSlotIds.has(s.id);
               return (
                 <button
                   key={s.index}
                   ref={isNow ? currentRef : undefined}
                   onClick={() => setSelected(s)}
-                  aria-label={`Turno ${formatSlotTime(s.startMinutes)}, ${isNow ? "agora" : covered ? `coberto por ${firstName}` : "vago"}${isMine ? ", seu turno" : ""}`}
+                  aria-label={`Turno ${formatSlotTime(s.startMinutes)}, ${isNow ? "agora" : covered ? `coberto por ${firstName}` : "vago"}${isMine ? ", seu turno" : ""}${isPrayed ? ", já orado hoje" : ""}`}
                   className={cn(
                     "relative rounded-lg p-2 text-left border transition-all hover:scale-[1.03] hover:shadow-glow min-w-0 overflow-hidden",
                     isFlash
@@ -282,7 +283,8 @@ const Torre = () => {
                         : covered
                           ? "border-success/30 bg-success/10 hover:border-success/60"
                           : "border-destructive/30 bg-destructive/5 hover:border-destructive/60",
-                    isMine && !isFlash && !isNow && "border-flag-green bg-flag-green/15 ring-2 ring-flag-green/70 shadow-[0_0_18px_hsl(var(--flag-green)/0.45)]",
+                    isPrayed && !isFlash && !isNow && "border-flag-green bg-flag-green/15 ring-2 ring-flag-green/70 shadow-[0_0_18px_hsl(var(--flag-green)/0.45)]",
+                    isMine && !isPrayed && !isFlash && !isNow && "border-flag-green/60 bg-flag-green/5 ring-1 ring-flag-green/40",
                   )}
                 >
                   {isMine && (
@@ -293,6 +295,11 @@ const Torre = () => {
                       meu
                     </span>
                   )}
+                  {isPrayed && !isFlash && (
+                    <span className="pointer-events-none absolute bottom-1 right-1">
+                      <Check className="h-3 w-3 text-flag-green" />
+                    </span>
+                  )}
                   {isFlash && (
                     <span className="pointer-events-none absolute inset-0 flex items-center justify-center animate-scale-in">
                       <Check className="h-7 w-7 text-flag-green-foreground drop-shadow-[0_1px_3px_rgba(0,0,0,0.45)]" />
@@ -300,7 +307,7 @@ const Torre = () => {
                   )}
                   <p className={cn(
                     "font-serif text-sm leading-tight",
-                    isFlash ? "text-flag-green-foreground" : isNow ? "text-secondary" : isMine ? "text-flag-green" : covered ? "text-foreground" : "text-muted-foreground",
+                    isFlash ? "text-flag-green-foreground" : isNow ? "text-secondary" : (isPrayed || isMine) ? "text-flag-green" : covered ? "text-foreground" : "text-muted-foreground",
                   )}>
                     {formatSlotTime(s.startMinutes)}
                   </p>
