@@ -215,6 +215,16 @@ const Dashboard = () => {
                 </>
               )}
             </Button>
+            {lastLog && undoLeft > 0 && (
+              <button
+                onClick={undoMarkAsPrayed}
+                className="absolute right-6 top-6 md:static md:ml-3 inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-background/60 px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground hover:border-secondary/60 transition-colors animate-fade-in"
+                aria-label={`Desfazer marcação (${undoLeft}s)`}
+              >
+                <Undo2 className="h-3.5 w-3.5" />
+                Desfazer · {undoLeft}s
+              </button>
+            )}
           </div>
         </div>
 
