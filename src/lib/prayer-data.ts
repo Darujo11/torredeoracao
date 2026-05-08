@@ -411,3 +411,18 @@ function timeAgo(iso: string) {
   if (diff < 86400) return `${Math.floor(diff / 3600)}h`;
   return `${Math.floor(diff / 86400)}d`;
 }
+
+// Slots orados hoje (visível para toda a comunidade) — usa view pública sem user_id.
+export async function fetchPrayedSlotIdsToday(): Promise<Set<string>> {
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  const { data, error } = await supabase
+    .from("prayed_slots_public" as any)
+    .select("slot_id")
+    .gte("prayed_at", start.toISOString());
+  if (error) {
+    console.warn("fetchPrayedSlotIdsToday:", error.message);
+    return new Set();
+  }
+  return new Set((data ?? []).map((r: any) => r.slot_id).filter(Boolean));
+}

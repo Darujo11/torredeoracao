@@ -362,3 +362,14 @@ do $$ begin
   if not exists (select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='community_likes') then
     execute 'alter publication supabase_realtime add table public.community_likes'; end if;
 end $$;
+
+-- =====================================================================
+-- VIEW PÚBLICA: slots orados (sem expor user_id)
+-- Permite que toda a comunidade veja quais slots já foram orados.
+-- =====================================================================
+create or replace view public.prayed_slots_public as
+select slot_id, prayed_at
+from public.prayer_logs;
+
+alter view public.prayed_slots_public set (security_invoker = off);
+grant select on public.prayed_slots_public to authenticated, anon;
