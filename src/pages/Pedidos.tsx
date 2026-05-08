@@ -201,12 +201,30 @@ const Pedidos = () => {
                 </div>
               </div>
               <p className="text-muted-foreground leading-relaxed mb-4">{r.description}</p>
-              <Button onClick={() => support(r.id)} variant="outline" size="sm" className="glass border-secondary/30">
-                <Heart className="mr-2 h-4 w-4 text-secondary" /> Estou orando ({r.supporters})
-              </Button>
+              {(() => {
+                const prayed = mySupports.has(r.id);
+                const pulse = justPrayed === r.id;
+                return (
+                  <Button
+                    onClick={() => support(r.id)}
+                    variant="outline"
+                    size="sm"
+                    disabled={prayed}
+                    className={cn(
+                      "glass transition-all",
+                      prayed
+                        ? "border-flag-green/40 bg-flag-green/15 text-flag-green hover:text-flag-green disabled:opacity-100 cursor-default"
+                        : "border-secondary/30",
+                      pulse && "animate-scale-in"
+                    )}
+                  >
+                    🙏 {prayed ? "Você orou" : "Orei por você"} · {r.supporters}
+                  </Button>
+                );
+              })()}
               {r.supporterNames.length > 0 && (
                 <div className="mt-3">
-                  <p className="text-[11px] uppercase tracking-wider text-secondary mb-1.5">Orando agora</p>
+                  <p className="text-[11px] uppercase tracking-wider text-secondary mb-1.5">Quem já orou</p>
                   <div className="flex flex-wrap gap-1.5">
                     {r.supporterNames.slice(0, 12).map((n, i) => (
                       <span
