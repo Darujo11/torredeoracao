@@ -25,6 +25,7 @@ const Torre = () => {
   const didScroll = useRef(false);
   const [mySlotIds, setMySlotIds] = useState<Set<string>>(new Set());
   const [flashSlotIds, setFlashSlotIds] = useState<Set<string>>(new Set());
+  const [prayedSlotIds, setPrayedSlotIds] = useState<Set<string>>(new Set());
   const flashTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
 
   const flashSlot = (slotId: string) => {
