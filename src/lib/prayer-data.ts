@@ -258,6 +258,68 @@ export async function fetchRecentAlerts(limit = 10): Promise<MobilizationAlert[]
   }));
 }
 
+// ---------- Passagem do bastão ----------
+export interface BatonInfo {
+  previous: { name: string; slotIndex: number } | null;
+  next: { name: string; slotIndex: number } | null;
+  minutesLeftInCurrentSlot: number;
+}
+
+export async function fetchBatonForUser(userId: string): Promise<BatonInfo | null> {
+  const nowIdx = currentSlotIndex();
+  const prevIdx = (nowIdx + 95) % 96;
+  const nextIdx = (nowIdx + 1) % 96;
+
+  const { data: slots } = await supabase
+    .from("prayer_slots")
+    .select("id, slot_index")
+    .in("slot_index", [prevIdx, nowIdx, nextIdx]);
+  if (!slots || slots.length === 0) return null;
+
+  const idByIdx = new Map<number, string>();
+  slots.forEach((s: any) => idByIdx.set(s.slot_index, s.id));
+  const currentSlotId = idByIdx.get(nowIdx);
+  if (!currentSlotId) return null;
+
+  const slotIds = slots.map((s: any) => s.id);
+  const { data: reservs } = await supabase
+    .from("slot_reservations")
+    .select("slot_id, user_id")
+    .in("slot_id", slotIds);
+  const list = reservs ?? [];
+
+  const isMine = list.some((r: any) => r.slot_id === currentSlotId && r.user_id === userId);
+  if (!isMine) return null;
+
+  const userIds = Array.from(new Set(list.map((r: any) => r.user_id).filter(Boolean)));
+  const nameById = new Map<string, string>();
+  if (userIds.length > 0) {
+    const { data: profiles } = await supabase
+      .from("profiles")
+      .select("id, full_name")
+      .in("id", userIds);
+    (profiles ?? []).forEach((p: any) => nameById.set(p.id, p.full_name ?? "Intercessor(a)"));
+  }
+
+  const pickName = (slotIdx: number) => {
+    const slotId = idByIdx.get(slotIdx);
+    if (!slotId) return null;
+    const others = list.filter((r: any) => r.slot_id === slotId && r.user_id !== userId);
+    const r = others[0] ?? list.find((r: any) => r.slot_id === slotId);
+    if (!r) return null;
+    return { name: nameById.get(r.user_id) ?? "Intercessor(a)", slotIndex: slotIdx };
+  };
+
+  const now = new Date();
+  const minutesLeftInCurrentSlot = 15 - ((now.getHours() * 60 + now.getMinutes()) % 15);
+
+  return {
+    previous: pickName(prevIdx),
+    next: pickName(nextIdx),
+    minutesLeftInCurrentSlot,
+  };
+}
+
 function timeAgo(iso: string) {
   const diff = (Date.now() - new Date(iso).getTime()) / 1000;
   if (diff < 60) return "agora";

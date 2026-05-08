@@ -1,37 +1,72 @@
 ## Objetivo
 
-Na grade de turnos da Torre, o **slot reservado pelo usuário logado** deve ficar com o **verde bandeira** (em vez da borda dourada que está hoje). O verde bandeira sai do estado de "flash temporário" e passa a ser o destaque permanente do "meu turno".
+Quando o usuário abrir o app **dentro do horário em que ele está escalado** para orar, mostrar um aviso celebrativo do tipo:
+
+> 🔥 **Maria acabou de passar o bastão pra você.**
+> Em 15 min, você entrega para **João**.
+
+Isso reforça o senso de revezamento sagrado e responsabilidade.
+
+## Onde aparece
+
+Um **banner** no topo do `Dashboard` (acima do card "Seu próximo turno"), só quando:
+- usuário está logado;
+- o slot atual (`currentSlotIndex()`) pertence a ele (existe uma `slot_reservations` do user para o `prayer_slots.slot_index = atual`);
+- ainda não foi dispensado nesta sessão (botão X).
+
+Se o usuário não estiver no próprio turno agora, o banner não aparece.
+
+## Conteúdo do banner
+
+- Linha 1 (forte): nome do **intercessor anterior** (slot anterior, com wrap 0↔95) + frase "acabou de passar o bastão pra você".
+- Linha 2 (sutil): "Em ~Xmin você entrega para **<próximo>**." onde X = minutos restantes do slot atual.
+- Se o slot anterior estava vago: "Você abre essa vigília. Que privilégio."
+- Se o próximo está vago: "Depois de você, ninguém está escalado — convide alguém após orar."
+- Botão "×" para fechar (estado local na sessão).
+
+Visual: glass card com gradiente sutil (`bg-gradient-gold/10`), ícone `Flame` animado (`animate-flicker`), nome em `text-gold`, animação de entrada `animate-fade-in`.
 
 ## Mudanças
 
-### `src/pages/Torre.tsx`
+### 1. `src/lib/prayer-data.ts` — nova função
 
-No bloco do botão da grade, ajustar a hierarquia visual:
+```ts
+export interface BatonInfo {
+  previous: { name: string; slotIndex: number } | null; // null = slot vago
+  next: { name: string; slotIndex: number } | null;
+  minutesLeftInCurrentSlot: number;
+}
 
-1. **`isMine` (turno do usuário logado)** — destaque permanente em verde bandeira:
-   ```
-   border-flag-green bg-flag-green/15 ring-2 ring-flag-green/70
-   shadow-[0_0_18px_hsl(var(--flag-green)/0.45)]
-   ```
-   Texto do horário em `text-flag-green`. Selo "meu" no canto também em `text-flag-green`.
+export async function fetchBatonForUser(userId: string): Promise<BatonInfo | null>;
+```
 
-2. **`isFlash` (flash ao orar)** — mantém o verde bandeira mais forte/saturado já existente, mas só por ~2.5s:
-   ```
-   border-flag-green bg-flag-green ring-2 ring-flag-green text-flag-green-foreground
-   shadow-[0_0_28px_hsl(var(--flag-green)/0.7)] animate-pulse-glow
-   ```
+Lógica:
+1. `nowIdx = currentSlotIndex()`.
+2. Buscar `prayer_slots` com `slot_index in (prevIdx, nowIdx, nextIdx)` (com wrap 0↔95).
+3. Verificar se `slot_reservations` do user inclui o `id` do slot atual; se não, retorna `null`.
+4. Buscar reservas + profiles dos slots `prev`/`next`, pegar o primeiro `full_name` (ou "Intercessor" como fallback). Se sem reservas → `null` no respectivo lado.
+5. `minutesLeftInCurrentSlot = 15 - (minutosDoDia % 15)`.
 
-3. **Hierarquia (precedência)**: `isFlash` > `isNow` (ouro/secondary do horário atual) > `isMine` > `covered` > vago.
-   - Assim o "agora" continua dourado (sinaliza o turno em andamento globalmente), e "meu" fica verde bandeira nos demais horários do usuário.
-   - Se o slot atual também for meu, prevalece o destaque "agora" (dourado) — para não perder o sinal de "está acontecendo agora".
+### 2. `src/components/BatonBanner.tsx` — novo componente
 
-### Sem mudanças
+- Recebe `BatonInfo` e renderiza as duas linhas + botão fechar.
+- Internamente um `useState` para `dismissed`.
 
-- Token `--flag-green` já existe.
-- `mySlotIds` já é populado no `load()`.
-- Dashboard segue como está (horário em verde bandeira ao marcar como orado).
+### 3. `src/pages/Dashboard.tsx` — integrar
+
+- Novo state `baton: BatonInfo | null` carregado dentro de `loadAll()` via `fetchBatonForUser(user.id)`.
+- Recalcular o banner também quando o slot virar (já existe `setNowIndex` em outras telas; no Dashboard adicionamos um `setInterval` leve de 30s só para rechamar `fetchBatonForUser` se quiser — opcional, MVP só carrega no mount).
+- Renderizar `<BatonBanner info={baton} />` logo abaixo do título "Seu painel de vigília" e acima do card "Seu próximo turno". O componente só renderiza algo se `info` não for null.
+
+## Detalhes técnicos
+
+- Wrap de índice: `prevIdx = (now + 95) % 96`, `nextIdx = (now + 1) % 96`.
+- Privacidade: usar `full_name` do `profiles`; se `is_anonymous`/sem nome, mostrar "Um irmão" / "Uma irmã" (sem detecção de gênero por enquanto — usar "Um(a) intercessor(a)" para ficar neutro).
+- O banner aparece tanto se o usuário já marcou como orado quanto se ainda não — a "passagem do bastão" é sobre o turno em si, não o log.
+- O `dismissed` é só para a sessão (não persiste).
 
 ## Fora do escopo
 
-- Mudar o esquema "coberto/vago" dos demais slots.
-- Aplicar verde bandeira em outras telas.
+- Notificação push / som ao iniciar o turno.
+- Aviso semelhante para o próximo intercessor ("é sua vez em 5min").
+- Animação 3D / confete.
