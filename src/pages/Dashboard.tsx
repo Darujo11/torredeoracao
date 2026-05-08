@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PrayerClock } from "@/components/PrayerClock";
 import { verseOfDay, formatSlotTime, fetchUserStreak, fetchSlotsWithReservations, type PrayerSlot } from "@/lib/prayer-data";
-import { Calendar, Check, Clock, Flame, Heart, Trophy } from "lucide-react";
+import { Calendar, Check, Clock, Flame, Heart, Trophy, Undo2 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useEffect, useState, useCallback } from "react";
 import { useAuth } from "@/hooks/useAuth";
@@ -29,6 +29,8 @@ const Dashboard = () => {
   const [marking, setMarking] = useState(false);
   const [prayedToday, setPrayedToday] = useState(false);
   const [justMarked, setJustMarked] = useState(false);
+  const [lastLog, setLastLog] = useState<{ id: string; slotId: string | null; expiresAt: number } | null>(null);
+  const [undoLeft, setUndoLeft] = useState(0);
   const [allSlots, setAllSlots] = useState<PrayerSlot[]>([]);
   const [selected, setSelected] = useState<PrayerSlot | null>(null);
 
