@@ -91,7 +91,18 @@ const Torre = () => {
   }, [loading, slots]);
 
   const load = async () => {
-    try { setSlots(await fetchSlotsWithReservations()); }
+    try {
+      setSlots(await fetchSlotsWithReservations());
+      if (user) {
+        const { data: mine } = await supabase
+          .from("slot_reservations")
+          .select("slot_id")
+          .eq("user_id", user.id);
+        setMySlotIds(new Set((mine ?? []).map((r: any) => r.slot_id).filter(Boolean)));
+      } else {
+        setMySlotIds(new Set());
+      }
+    }
     catch (e: any) {
       console.error(e);
       toast.error(e.message ?? "Erro ao carregar a Torre");
@@ -122,6 +133,9 @@ const Torre = () => {
           const row = payload.new ?? {};
           const ts = row.prayed_at ? new Date(row.prayed_at).getTime() : Date.now();
           if (ts < mountedAt.current - 5000) return;
+
+          if (row.slot_id) flashSlot(row.slot_id);
+
           if (user && row.user_id === user.id) return;
 
           let name = "Um irmão";
