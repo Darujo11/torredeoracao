@@ -142,6 +142,8 @@ const Admin = () => {
       toast.error(e?.message ?? "Erro");
     }
   };
+
+  return (
     <div className="min-h-screen">
       <Header />
       <div className="container py-12 max-w-6xl">
