@@ -86,6 +86,9 @@ const Dashboard = () => {
 
       try { setBaton(await fetchBatonForUser(user.id)); }
       catch (e) { console.warn("baton:", e); }
+
+      try { setEcho(await fetchPrayerEcho(user.id)); }
+      catch (e) { console.warn("echo:", e); }
     } catch (err: any) {
       console.error("Erro ao carregar painel:", err);
     }
