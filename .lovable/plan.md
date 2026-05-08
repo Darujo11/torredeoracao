@@ -1,41 +1,56 @@
-## Objetivo
+# Mural da Comunidade
 
-Em cada pedido na página `/pedidos`, ao clicar "Estou orando", mostrar uma lista crescente com os nomes das pessoas que clicaram (incluindo o usuário atual ao apoiar).
+Nova área `/comunidade` no app: um feed onde intercessores publicam posts (testemunhos, reflexões, avisos), e os outros podem curtir, comentar e denunciar. Visitantes leem; só logados interagem.
 
-## Plano
+## Experiência
 
-### 1. `src/lib/prayer-data.ts`
+- Nova aba **Comunidade** no header (entre Pedidos e Perfil).
+- Topo: caixa "Compartilhe com a comunidade…" (só aparece logado), com seletor de **categoria** e botão Publicar.
+- Categorias fixas: **Testemunho**, **Reflexão**, **Aviso**, **Versículo**, **Gratidão**, **Outro** (com cores/badges).
+- Filtro por categoria (chips) + ordenação "Mais recentes" / "Mais curtidos".
+- Cada card de post mostra: autor (nome do perfil ou "Anônimo" opcional), categoria, tempo, texto, contagem de curtidas e comentários.
+- Ações no card: ❤️ curtir (toggle, otimista), 💬 abrir comentários, ⋯ menu (Apagar se for autor/admin, Denunciar se for de outro).
+- Comentários inline expansíveis: lista + caixa para escrever (também com curtir e apagar do próprio).
+- Realtime: novos posts/comentários/curtidas aparecem sem precisar recarregar.
+- Painel admin (`/admin`): nova aba **Denúncias** com lista de itens reportados, motivo, link para o post/comentário e botões "Apagar conteúdo" / "Ignorar".
 
-- Estender a interface `PrayerRequest` com `supporterNames: string[]` (lista ordenada do mais recente para o mais antigo).
-- Em `fetchPrayerRequests`:
-  - Trocar o `select("request_id")` em `request_supporters` por `select("request_id, user_id, created_at")` ordenado por `created_at desc`.
-  - Coletar todos os `user_id` dos apoiadores, juntar com os `author_id` já buscados e fazer **uma única** consulta a `profiles(id, full_name)`.
-  - Para cada request, montar `supporterNames` mapeando `user_id → full_name` (fallback "Intercessor" se vazio ou se parecer com telefone — mesma regra usada no Header).
-  - Manter `supporters: number` como `supporterNames.length` para compatibilidade.
+## Detalhes técnicos
 
-### 2. `src/pages/Pedidos.tsx`
+### Banco (Lovable Cloud / Supabase)
 
-- Atualizar otimisticamente ao clicar "Estou orando":
-  - Antes do `await supportRequest`, atualizar o estado local: adicionar o nome do usuário atual (vindo de `profiles.full_name` carregado na página) no início de `supporterNames` e incrementar `supporters`, evitando duplicar se já estiver na lista.
-  - Ao retornar do `supportRequest`, chamar `load()` para reconciliar com o servidor (em vez do `load()` atual já existente).
-- Renderizar abaixo do botão (apenas se `supporterNames.length > 0`):
-  - Texto pequeno: "Orando agora:" seguido de chips/pílulas com cada nome (`glass`, `text-xs`, `rounded-full`, padding pequeno).
-  - Layout `flex flex-wrap gap-1.5 mt-3`.
-  - Truncar cada nome para o primeiro nome + sobrenome inicial (ex: "Maria S."), título completo no `title` do elemento.
-  - Se passar de 12 chips, mostrar os 12 mais recentes + "+N".
-- Buscar `full_name` do usuário atual uma vez no `useEffect` (consulta `profiles` por `user.id`) para usar na atualização otimista.
+Novas tabelas com RLS:
 
-### 3. Realtime (opcional, escopo desta tarefa)
+- `community_posts` — `id, author_id, is_anonymous, category, content (text, max 2000), created_at, deleted_at`.
+- `community_comments` — `id, post_id, author_id, content (text, max 1000), created_at, deleted_at`.
+- `community_likes` — `id, user_id, target_type ('post'|'comment'), target_id, created_at`. Unique (`user_id, target_type, target_id`).
+- `community_reports` — `id, reporter_id, target_type, target_id, reason, status ('open'|'resolved'|'ignored'), created_at, resolved_by, resolved_at`.
 
-- Adicionar uma assinatura `supabase.channel` em `request_supporters` (insert) que dispara `load()` ao receber qualquer evento, para que outros usuários vejam novos nomes aparecendo em tempo real. A tabela já está com RLS de leitura pública; basta garantir que está na publicação `supabase_realtime` (verificar; se não estiver, instruir o usuário a rodar `alter publication supabase_realtime add table public.request_supporters`, mas não bloqueia a feature — sem realtime ela ainda funciona após F5 / após o próprio clique).
+RLS:
+- SELECT público em posts/comments/likes (apenas onde `deleted_at is null`).
+- INSERT: exige `auth.uid() = author_id` (e usuário autenticado).
+- DELETE/soft-delete: autor OR `has_role(auth.uid(),'admin')` — feito via UPDATE setando `deleted_at`.
+- `community_reports`: INSERT autenticado; SELECT/UPDATE só admin (via `has_role`).
 
-### Fora de escopo
+Realtime habilitado nas 3 tabelas de conteúdo via `supabase_realtime` publication.
 
-- Avatares dos apoiadores (apenas nomes em chips).
-- Permitir desfazer ("não estou mais orando").
-- Anonimato dos apoiadores.
+### Frontend
 
-### Detalhes técnicos
+- `src/lib/community-data.ts` — fetch/insert/like/report, com mapeamento de nomes igual ao usado em `prayer-data.ts` (helper `looksLikePhone` reutilizado).
+- `src/pages/Comunidade.tsx` — feed, composer, filtros, realtime subscriptions.
+- `src/components/community/PostCard.tsx`, `CommentList.tsx`, `Composer.tsx`, `ReportDialog.tsx`.
+- `src/pages/Admin.tsx` — adicionar Tab "Denúncias" reutilizando layout existente.
+- Rota nova em `src/App.tsx` (`/comunidade`, pública; ações protegidas pelo `useAuth`).
+- Item de menu no `Header.tsx`.
 
-- Reaproveitar o helper `looksLikePhone` (mesmo critério usado no Header/Perfil) inline em `prayer-data.ts` para sanitizar nomes antes de enviar ao componente.
-- Sem mudança de schema. Apenas SELECT extra de colunas que já existem.
+### Validação e segurança
+
+- Zod nos formulários: `content` 1–2000 (post) / 1–1000 (comentário); categoria do enum; motivo de denúncia 1–300.
+- Curtir é idempotente (unique constraint + upsert / delete).
+- Soft delete preserva histórico para moderação.
+
+## Fora de escopo (podemos fazer depois)
+
+- Anexar imagens aos posts.
+- Notificações push quando alguém comenta/curte seu post.
+- Menções (@usuario) e respostas aninhadas.
+- Bloqueio de usuários.
