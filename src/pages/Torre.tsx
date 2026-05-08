@@ -6,7 +6,7 @@ import { currentSlotIndex, fetchSlotsWithReservations, formatSlotTime, reserveSl
 import { useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-import { Users, Flame } from "lucide-react";
+import { Users, Flame, Check } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -23,6 +23,34 @@ const Torre = () => {
   const mountedAt = useRef<number>(Date.now());
   const currentRef = useRef<HTMLButtonElement | null>(null);
   const didScroll = useRef(false);
+  const [mySlotIds, setMySlotIds] = useState<Set<string>>(new Set());
+  const [flashSlotIds, setFlashSlotIds] = useState<Set<string>>(new Set());
+  const flashTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+
+  const flashSlot = (slotId: string) => {
+    if (!slotId) return;
+    setFlashSlotIds((prev) => {
+      const next = new Set(prev);
+      next.add(slotId);
+      return next;
+    });
+    const existing = flashTimers.current.get(slotId);
+    if (existing) clearTimeout(existing);
+    const t = setTimeout(() => {
+      setFlashSlotIds((prev) => {
+        const next = new Set(prev);
+        next.delete(slotId);
+        return next;
+      });
+      flashTimers.current.delete(slotId);
+    }, 2500);
+    flashTimers.current.set(slotId, t);
+  };
+
+  useEffect(() => () => {
+    flashTimers.current.forEach((t) => clearTimeout(t));
+    flashTimers.current.clear();
+  }, []);
 
   useEffect(() => {
     let cancel = false;
@@ -63,7 +91,18 @@ const Torre = () => {
   }, [loading, slots]);
 
   const load = async () => {
-    try { setSlots(await fetchSlotsWithReservations()); }
+    try {
+      setSlots(await fetchSlotsWithReservations());
+      if (user) {
+        const { data: mine } = await supabase
+          .from("slot_reservations")
+          .select("slot_id")
+          .eq("user_id", user.id);
+        setMySlotIds(new Set((mine ?? []).map((r: any) => r.slot_id).filter(Boolean)));
+      } else {
+        setMySlotIds(new Set());
+      }
+    }
     catch (e: any) {
       console.error(e);
       toast.error(e.message ?? "Erro ao carregar a Torre");
@@ -94,6 +133,9 @@ const Torre = () => {
           const row = payload.new ?? {};
           const ts = row.prayed_at ? new Date(row.prayed_at).getTime() : Date.now();
           if (ts < mountedAt.current - 5000) return;
+
+          if (row.slot_id) flashSlot(row.slot_id);
+
           if (user && row.user_id === user.id) return;
 
           let name = "Um irmão";
@@ -168,24 +210,39 @@ const Torre = () => {
               const covered = s.intercessors.length > 0;
               const firstName = covered ? s.intercessors[0].name.trim().split(" ")[0] : "";
               const extra = s.intercessors.length - 1;
+              const isMine = mySlotIds.has(s.id);
+              const isFlash = flashSlotIds.has(s.id);
               return (
                 <button
                   key={s.index}
                   ref={isNow ? currentRef : undefined}
                   onClick={() => setSelected(s)}
-                  aria-label={`Turno ${formatSlotTime(s.startMinutes)}, ${isNow ? "agora" : covered ? `coberto por ${firstName}` : "vago"}`}
+                  aria-label={`Turno ${formatSlotTime(s.startMinutes)}, ${isNow ? "agora" : covered ? `coberto por ${firstName}` : "vago"}${isMine ? ", seu turno" : ""}`}
                   className={cn(
-                    "rounded-lg p-2 text-left border transition-all hover:scale-[1.03] hover:shadow-glow min-w-0",
-                    isNow
-                      ? "border-secondary bg-gradient-gold/20 ring-2 ring-secondary shadow-glow animate-pulse-glow"
-                      : covered
-                        ? "border-success/30 bg-success/10 hover:border-success/60"
-                        : "border-destructive/30 bg-destructive/5 hover:border-destructive/60",
+                    "relative rounded-lg p-2 text-left border transition-all hover:scale-[1.03] hover:shadow-glow min-w-0 overflow-hidden",
+                    isFlash
+                      ? "border-success bg-success/30 ring-2 ring-success shadow-[0_0_24px_hsl(var(--success)/0.6)] animate-pulse-glow"
+                      : isNow
+                        ? "border-secondary bg-gradient-gold/20 ring-2 ring-secondary shadow-glow animate-pulse-glow"
+                        : covered
+                          ? "border-success/30 bg-success/10 hover:border-success/60"
+                          : "border-destructive/30 bg-destructive/5 hover:border-destructive/60",
+                    isMine && !isFlash && !isNow && "ring-2 ring-secondary/80 border-secondary/60 shadow-[0_0_18px_hsl(var(--secondary)/0.45)]",
                   )}
                 >
+                  {isMine && (
+                    <span className="absolute top-1 right-1 text-[8px] uppercase tracking-wider text-secondary font-medium">
+                      meu
+                    </span>
+                  )}
+                  {isFlash && (
+                    <span className="pointer-events-none absolute inset-0 flex items-center justify-center animate-scale-in">
+                      <Check className="h-7 w-7 text-success drop-shadow-[0_0_6px_hsl(var(--success))]" />
+                    </span>
+                  )}
                   <p className={cn(
                     "font-serif text-sm leading-tight",
-                    isNow ? "text-secondary" : covered ? "text-foreground" : "text-muted-foreground",
+                    isFlash ? "text-success" : isNow ? "text-secondary" : covered ? "text-foreground" : "text-muted-foreground",
                   )}>
                     {formatSlotTime(s.startMinutes)}
                   </p>
