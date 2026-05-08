@@ -244,3 +244,121 @@ do $$ begin
     execute 'alter publication supabase_realtime add table public.prayer_logs';
   end if;
 end $$;
+
+-- =====================================================================
+-- COMUNIDADE (mural de posts, comentários, curtidas, denúncias)
+-- =====================================================================
+do $$ begin
+  create type public.community_category as enum ('Testemunho','Reflexão','Aviso','Versículo','Gratidão','Outro');
+exception when duplicate_object then null; end $$;
+
+do $$ begin
+  create type public.like_target as enum ('post','comment');
+exception when duplicate_object then null; end $$;
+
+do $$ begin
+  create type public.report_status as enum ('open','resolved','ignored');
+exception when duplicate_object then null; end $$;
+
+create table if not exists public.community_posts (
+  id uuid primary key default gen_random_uuid(),
+  author_id uuid references auth.users(id) on delete set null,
+  is_anonymous boolean not null default false,
+  category public.community_category not null default 'Outro',
+  content text not null check (char_length(content) between 1 and 2000),
+  created_at timestamptz not null default now(),
+  deleted_at timestamptz
+);
+alter table public.community_posts enable row level security;
+
+create table if not exists public.community_comments (
+  id uuid primary key default gen_random_uuid(),
+  post_id uuid not null references public.community_posts(id) on delete cascade,
+  author_id uuid references auth.users(id) on delete set null,
+  content text not null check (char_length(content) between 1 and 1000),
+  created_at timestamptz not null default now(),
+  deleted_at timestamptz
+);
+alter table public.community_comments enable row level security;
+create index if not exists community_comments_post_idx on public.community_comments(post_id, created_at);
+
+create table if not exists public.community_likes (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  target_type public.like_target not null,
+  target_id uuid not null,
+  created_at timestamptz not null default now(),
+  unique (user_id, target_type, target_id)
+);
+alter table public.community_likes enable row level security;
+create index if not exists community_likes_target_idx on public.community_likes(target_type, target_id);
+
+create table if not exists public.community_reports (
+  id uuid primary key default gen_random_uuid(),
+  reporter_id uuid references auth.users(id) on delete set null,
+  target_type public.like_target not null,
+  target_id uuid not null,
+  reason text not null check (char_length(reason) between 1 and 300),
+  status public.report_status not null default 'open',
+  created_at timestamptz not null default now(),
+  resolved_by uuid references auth.users(id) on delete set null,
+  resolved_at timestamptz
+);
+alter table public.community_reports enable row level security;
+
+-- POLICIES
+drop policy if exists "cposts read public" on public.community_posts;
+create policy "cposts read public" on public.community_posts for select using (true);
+drop policy if exists "cposts insert auth" on public.community_posts;
+create policy "cposts insert auth" on public.community_posts for insert to authenticated
+  with check ((is_anonymous and author_id is null) or auth.uid() = author_id);
+drop policy if exists "cposts update author or admin" on public.community_posts;
+create policy "cposts update author or admin" on public.community_posts for update to authenticated
+  using (auth.uid() = author_id or public.has_role(auth.uid(), 'admin'));
+drop policy if exists "cposts delete author or admin" on public.community_posts;
+create policy "cposts delete author or admin" on public.community_posts for delete to authenticated
+  using (auth.uid() = author_id or public.has_role(auth.uid(), 'admin'));
+
+drop policy if exists "ccomments read public" on public.community_comments;
+create policy "ccomments read public" on public.community_comments for select using (true);
+drop policy if exists "ccomments insert auth" on public.community_comments;
+create policy "ccomments insert auth" on public.community_comments for insert to authenticated
+  with check (auth.uid() = author_id);
+drop policy if exists "ccomments update author or admin" on public.community_comments;
+create policy "ccomments update author or admin" on public.community_comments for update to authenticated
+  using (auth.uid() = author_id or public.has_role(auth.uid(), 'admin'));
+drop policy if exists "ccomments delete author or admin" on public.community_comments;
+create policy "ccomments delete author or admin" on public.community_comments for delete to authenticated
+  using (auth.uid() = author_id or public.has_role(auth.uid(), 'admin'));
+
+drop policy if exists "clikes read public" on public.community_likes;
+create policy "clikes read public" on public.community_likes for select using (true);
+drop policy if exists "clikes insert own" on public.community_likes;
+create policy "clikes insert own" on public.community_likes for insert to authenticated
+  with check (auth.uid() = user_id);
+drop policy if exists "clikes delete own" on public.community_likes;
+create policy "clikes delete own" on public.community_likes for delete to authenticated
+  using (auth.uid() = user_id);
+
+drop policy if exists "creports insert auth" on public.community_reports;
+create policy "creports insert auth" on public.community_reports for insert to authenticated
+  with check (auth.uid() = reporter_id);
+drop policy if exists "creports read admin" on public.community_reports;
+create policy "creports read admin" on public.community_reports for select to authenticated
+  using (public.has_role(auth.uid(), 'admin'));
+drop policy if exists "creports update admin" on public.community_reports;
+create policy "creports update admin" on public.community_reports for update to authenticated
+  using (public.has_role(auth.uid(), 'admin'));
+
+-- Realtime
+alter table public.community_posts replica identity full;
+alter table public.community_comments replica identity full;
+alter table public.community_likes replica identity full;
+do $$ begin
+  if not exists (select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='community_posts') then
+    execute 'alter publication supabase_realtime add table public.community_posts'; end if;
+  if not exists (select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='community_comments') then
+    execute 'alter publication supabase_realtime add table public.community_comments'; end if;
+  if not exists (select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='community_likes') then
+    execute 'alter publication supabase_realtime add table public.community_likes'; end if;
+end $$;
