@@ -53,6 +53,15 @@ const Torre = () => {
   }, []);
 
   useEffect(() => {
+    const handler = (e: Event) => {
+      const slotId = (e as CustomEvent).detail?.slotId;
+      if (slotId) flashSlot(slotId);
+    };
+    window.addEventListener("prayer:flash-slot", handler);
+    return () => window.removeEventListener("prayer:flash-slot", handler);
+  }, []);
+
+  useEffect(() => {
     let cancel = false;
     const run = async () => {
       if (!user) { if (!cancel) setGender("f"); return; }
