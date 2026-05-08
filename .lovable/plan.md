@@ -1,25 +1,34 @@
-## Objetivo
+## Problema
 
-Mostrar o nome do intercessor responsável dentro de cada bloco da grade de 96 turnos em `/torre`.
+No cadastro (`src/pages/Login.tsx`), enviamos `data: { phone: digits, full_name: digits }` para o Supabase. O trigger `handle_new_user` salva esse `full_name` em `profiles.full_name` — por isso o "nome" que aparece no Perfil e no Header é, na verdade, o número do WhatsApp.
 
-## Mudança
+## Plano
 
-### `src/pages/Torre.tsx` — bloco do slot
-No `<button>` de cada slot, abaixo da linha de horário, substituir o texto atual `"{n} orando"` / `"Vago"` / `"Agora"` por:
+### 1. `src/pages/Login.tsx` — pedir o nome no cadastro
 
-- **Coberto** → primeiro nome do 1º intercessor (ex.: `Maria`), truncado com `truncate`. Se houver mais de um, sufixo discreto `+N` (ex.: `Maria +2`).
-- **Vago** → continua `Vago`.
-- **Agora** → mostra `Agora · Nome` se coberto, senão só `Agora`.
+- Adicionar campo "Nome completo" (`name`) ao `form`, exibido somente quando `mode === "signup"`.
+- Validar: mínimo 2 caracteres, máximo 120, trim.
+- No `signUp`, enviar `data: { phone: digits, full_name: form.name.trim() }` (sem mais usar o telefone como nome).
+- Manter o restante do fluxo igual (pseudo-email a partir do telefone, login automático após signup).
 
-Helper local:
+### 2. `src/pages/Perfil.tsx` — corrigir contas já criadas
+
+- Detectar quando `full_name` está ausente OU é igual a `phone` (somente dígitos) e, nesse caso, deixar o input vazio com placeholder "Como devemos te chamar?" para incentivar o preenchimento.
+- Sem mudança de schema; o usuário simplesmente edita e salva.
+
+### 3. `src/components/Header.tsx` — fallback mais amigável
+
+- Se `full_name` estiver vazio ou for igual ao telefone (apenas dígitos), exibir "Intercessor" no menu em vez do número. Iniciais caem para "IN".
+
+### Fora de escopo
+
+- Migração SQL em massa para limpar `full_name = phone` no banco (usuários existentes corrigem ao editar o perfil).
+- Trigger `handle_new_user` continua igual; ele já respeita o `full_name` enviado nos metadados.
+
+### Detalhes técnicos
+
+Helper compartilhado simples (inline em cada arquivo, sem novo módulo):
 ```ts
-const firstName = (n: string) => n.trim().split(" ")[0];
+const looksLikePhone = (s?: string | null) => !!s && /^\d{10,}$/.test(s.replace(/\D/g, "")) && s.replace(/\D/g, "") === s.replace(/\s/g, "");
 ```
-
-Tipografia: `text-[11px] font-medium truncate` para o nome (linha separada da label de estado, que vira `text-[10px] uppercase tracking-wider opacity-70`). Mantém as cores atuais por estado (secondary/foreground/muted).
-
-Nada muda em dados, realtime, dialog, PrayerClock ou Dashboard.
-
-## Fora de escopo
-- Avatares na grade.
-- Listar todos os nomes (continua só o primeiro + contagem).
+Usado em Perfil e Header para decidir o fallback.

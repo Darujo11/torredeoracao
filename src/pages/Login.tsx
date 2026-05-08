@@ -20,7 +20,7 @@ const Login = () => {
   const navigate = useNavigate();
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [loading, setLoading] = useState(false);
-  const [form, setForm] = useState({ phone: "", password: "" });
+  const [form, setForm] = useState({ name: "", phone: "", password: "" });
 
   const onChange = (k: string) => (e: any) => setForm({ ...form, [k]: e.target.value });
 
@@ -35,6 +35,11 @@ const Login = () => {
       toast.error("A senha precisa ter pelo menos 6 caracteres.");
       return;
     }
+    const fullName = form.name.trim();
+    if (mode === "signup" && fullName.length < 2) {
+      toast.error("Informe seu nome completo.");
+      return;
+    }
     const email = phoneToEmail(form.phone);
     setLoading(true);
     try {
@@ -44,7 +49,7 @@ const Login = () => {
           password: form.password,
           options: {
             emailRedirectTo: `${window.location.origin}/dashboard`,
-            data: { phone: digits, full_name: digits },
+            data: { phone: digits, full_name: fullName },
           },
         });
         if (error) throw error;
@@ -86,6 +91,21 @@ const Login = () => {
           </p>
 
           <form className="space-y-4" onSubmit={submit}>
+            {mode === "signup" && (
+              <div className="space-y-1.5">
+                <Label htmlFor="name">Nome completo</Label>
+                <Input
+                  id="name"
+                  autoComplete="name"
+                  placeholder="Como devemos te chamar?"
+                  value={form.name}
+                  onChange={onChange("name")}
+                  className="glass border-border/60"
+                  maxLength={120}
+                  required
+                />
+              </div>
+            )}
             <div className="space-y-1.5">
               <Label htmlFor="phone">WhatsApp</Label>
               <Input
