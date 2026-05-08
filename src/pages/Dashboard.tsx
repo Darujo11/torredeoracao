@@ -116,6 +116,8 @@ const Dashboard = () => {
       } as any);
       if (error) throw error;
       toast.success("Oração registrada — Deus ouviu sua vigília 🔥");
+      setJustMarked(true);
+      setTimeout(() => setJustMarked(false), 1400);
       await loadAll();
     } catch (err: any) {
       toast.error(err.message ?? "Não foi possível registrar a oração");
