@@ -1,51 +1,30 @@
 ## Objetivo
 
-Após marcar como orado no Dashboard, mostrar um botão **"Desfazer"** por alguns segundos. Se o usuário clicar:
-- o log inserido em `prayer_logs` é deletado;
-- a animação verde do slot na Torre é cancelada (e o flash some imediatamente);
-- contadores (streak, total, "orei hoje") voltam ao estado anterior.
+No Dashboard, quando o usuário marca como orado, o horário do "Seu próximo turno" (`next.startMinutes`) ganha o mesmo destaque verde bandeira do flash da Torre, sinalizando visualmente que aquele turno foi orado hoje.
 
 ## Mudanças
 
-### 1. Migração: política de DELETE em `prayer_logs`
+### `src/pages/Dashboard.tsx`
 
-Hoje só existem policies de SELECT/INSERT "own". Para o desfazer funcionar com RLS, criar:
-
-```sql
-create policy "logs delete own" on public.prayer_logs
-  for delete to authenticated
-  using (user_id = auth.uid());
+No bloco `Seu próximo turno`, onde hoje renderiza:
+```tsx
+<h2 className="font-serif text-5xl text-gold mb-2">{formatSlotTime(next.startMinutes)}</h2>
 ```
 
-### 2. `src/pages/Dashboard.tsx` — fluxo de desfazer
+Trocar por uma versão condicional:
+- Quando `prayedToday === true`:
+  - Cor do horário: `text-flag-green` (token já adicionado).
+  - `drop-shadow-[0_0_18px_hsl(var(--flag-green)/0.55)]` para brilho sutil.
+  - Quando `justMarked === true` adicional: `animate-scale-in` + um pequeno badge `<Check>` em `text-flag-green` ao lado do horário.
+- Quando ainda não orado: mantém `text-gold` atual.
 
-- Em `markAsPrayed`, após o `insert`, capturar o `id` retornado (`.select("id").single()`).
-- Guardar `lastLog: { id: string; slotId: string | null; expiresAt: number } | null` em `useState`.
-- Iniciar timer de **8 segundos** que limpa `lastLog` (janela de desfazer).
-- Renderizar, ao lado/embaixo do botão "Marcar como Orado", um chip/botão **"Desfazer"** com contador regressivo enquanto `lastLog` estiver ativo. Estilo discreto: `variant="outline"` + `text-muted-foreground` + ícone `Undo2`.
-- Handler `undoMarkAsPrayed`:
-  - `supabase.from("prayer_logs").delete().eq("id", lastLog.id)`;
-  - `toast("Marcação desfeita")`;
-  - `window.dispatchEvent(new CustomEvent("prayer:flash-cancel", { detail: { slotId: lastLog.slotId } }))`;
-  - `setLastLog(null)`, `setJustMarked(false)`, `await loadAll()`.
+Também:
+- Substituir o subtítulo "em aproximadamente X minutos" por "Turno orado hoje 🔥" quando `prayedToday`, mantendo `text-flag-green/80`.
+- O botão "Orado hoje" continua como está (ele já tem seu próprio estilo com token `success`); não mexemos para não duplicar verde.
 
-### 3. `src/pages/Torre.tsx` — cancelar flash
-
-Adicionar listener para `"prayer:flash-cancel"` que:
-- Limpa o timer em `flashTimers.current.get(slotId)`;
-- Remove `slotId` de `flashSlotIds`.
-
-### 4. Realtime (opcional, mesma página)
-
-Estender o handler de `prayer_logs` para também escutar `event: "DELETE"` e cancelar o flash do `slot_id` correspondente, para o caso de o desfazer vir de outra aba do mesmo usuário. (Lembrando: `replica identity full` já está ligado, então o `payload.old` traz `slot_id`.)
-
-## Detalhes técnicos
-
-- O contador regressivo no botão usa um `useEffect` com `setInterval(1000)` enquanto `lastLog` existir.
-- A janela é exclusivamente client-side (timer no estado). Se o usuário recarregar a página, o desfazer some — comportamento aceitável e simples.
-- Mantemos o toast de sucesso atual; o "Desfazer" é um botão separado (não dentro do toast) para não depender do tempo de vida do toast.
+Reverter automaticamente quando o usuário clicar em "Desfazer" — como o realce depende de `prayedToday`, e `loadAll()` é chamado no undo, o highlight some sozinho.
 
 ## Fora do escopo
 
-- Desfazer a partir de outras telas (só Dashboard, onde a marcação acontece).
-- Histórico/lista de marcações recentes com desfazer em massa.
+- Mudar a cor do botão "Orado hoje" para verde bandeira.
+- Highlight em outros lugares (lista de turnos reservados, etc.).
