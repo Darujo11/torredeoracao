@@ -252,9 +252,10 @@ const Torre = () => {
                 O bloco em destaque é o horário atual.
               </p>
             </div>
-            <div className="flex items-center gap-4 text-xs">
+            <div className="flex items-center gap-4 text-xs flex-wrap">
               <Legend color="bg-secondary" label="Agora" />
               <Legend color="bg-success" label="Coberto" />
+              <Legend color="bg-flag-green" label="Orado hoje" />
               <Legend color="bg-destructive/60" label="Vago" />
             </div>
           </div>
