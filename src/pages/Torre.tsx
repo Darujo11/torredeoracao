@@ -470,7 +470,7 @@ const TorreHero = ({ gender = "f" }: { gender?: "f" | "m" }) => {
         <p className="text-[11px] md:text-xs uppercase tracking-[0.35em] text-secondary mb-4 drop-shadow-[0_2px_8px_rgba(0,0,0,0.6)]">
           Vigília 24 horas
         </p>
-        <h1 className="font-serif text-5xl md:text-7xl text-foreground drop-shadow-[0_4px_16px_rgba(0,0,0,0.7)]">
+        <h1 className="font-serif text-4xl md:text-7xl text-foreground drop-shadow-[0_4px_16px_rgba(0,0,0,0.7)]">
           A Torre de <span className="text-gold">Oração</span>
         </h1>
         <p className="mt-5 max-w-xl text-sm md:text-base text-foreground/85 drop-shadow-[0_2px_8px_rgba(0,0,0,0.6)]">
