@@ -255,7 +255,7 @@ const Torre = () => {
     <div className="min-h-screen">
       <Header />
       <TorreHero gender={gender} />
-      <div className="container py-12">
+      <div className="container py-6 md:py-12 px-3 sm:px-6">
 
         {loading ? (
           <p className="text-center text-muted-foreground">Carregando a Torre…</p>
@@ -270,14 +270,14 @@ const Torre = () => {
                 O bloco em destaque é o horário atual.
               </p>
             </div>
-            <div className="flex items-center gap-4 text-xs flex-wrap">
+            <div className="flex items-center gap-2 sm:gap-4 text-[10px] sm:text-xs flex-wrap">
               <Legend color="bg-secondary" label="Agora" />
               <Legend color="bg-success" label="Coberto" />
               <Legend color="bg-flag-green" label="Orado hoje" />
               <Legend color="bg-destructive/60" label="Vago" />
             </div>
           </div>
-          <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-12 gap-2">
+          <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-12 gap-1.5 sm:gap-2">
             {slots.map((s) => {
               const isNow = s.index === nowIndex;
               const covered = s.intercessors.length > 0;
@@ -293,7 +293,7 @@ const Torre = () => {
                   onClick={() => setSelected(s)}
                   aria-label={`Turno ${formatSlotTime(s.startMinutes)}, ${isNow ? "agora" : covered ? `coberto por ${firstName}` : "vago"}${isMine ? ", seu turno" : ""}${isPrayed ? ", já orado hoje" : ""}`}
                   className={cn(
-                    "relative rounded-lg p-2 text-left border transition-all hover:scale-[1.03] hover:shadow-glow min-w-0 overflow-hidden",
+                    "relative rounded-lg p-1.5 sm:p-2 text-left border transition-all hover:scale-[1.03] hover:shadow-glow min-w-0 min-h-[56px] overflow-hidden",
                     isFlash
                       ? "border-flag-green bg-flag-green ring-2 ring-flag-green text-flag-green-foreground shadow-[0_0_28px_hsl(var(--flag-green)/0.7)] animate-pulse-glow"
                       : isNow
@@ -324,13 +324,13 @@ const Torre = () => {
                     </span>
                   )}
                   <p className={cn(
-                    "font-serif text-sm leading-tight",
+                    "font-serif text-xs sm:text-sm leading-tight",
                     isFlash ? "text-flag-green-foreground" : isNow ? "text-secondary" : (isPrayed || isMine) ? "text-flag-green" : covered ? "text-foreground" : "text-muted-foreground",
                   )}>
                     {formatSlotTime(s.startMinutes)}
                   </p>
                   {covered ? (
-                    <p className="text-[11px] font-medium mt-1 truncate" title={s.intercessors.map((i) => i.name).join(", ")}>
+                    <p className="text-[10px] sm:text-[11px] font-medium mt-1 truncate" title={s.intercessors.map((i) => i.name).join(", ")}>
                       {isNow ? `Agora · ${firstName}` : firstName}
                       {extra > 0 && <span className="opacity-60"> +{extra}</span>}
                     </p>
