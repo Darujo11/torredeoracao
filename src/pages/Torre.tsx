@@ -2,11 +2,11 @@ import { Header } from "@/components/Header";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { currentSlotIndex, fetchPrayedSlotIdsToday, fetchSlotsWithReservations, formatSlotTime, reserveSlot, type PrayerSlot } from "@/lib/prayer-data";
+import { currentSlotIndex, fetchPrayedSlotIdsToday, fetchPrayedSlotIdsHistory, fetchSlotsWithReservations, formatSlotTime, reserveSlot, type PrayedSlotHistoryEntry, type PrayerSlot } from "@/lib/prayer-data";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-import { Users, Flame, Check } from "lucide-react";
+import { Users, Flame, Check, Sparkle } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -29,6 +29,7 @@ const Torre = () => {
   const [mySlotIds, setMySlotIds] = useState<Set<string>>(new Set());
   const [flashSlotIds, setFlashSlotIds] = useState<Set<string>>(new Set());
   const [prayedSlotIds, setPrayedSlotIds] = useState<Set<string>>(new Set());
+  const [prayedHistory, setPrayedHistory] = useState<Map<string, PrayedSlotHistoryEntry>>(new Map());
   const flashTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
 
   const flashSlot = (slotId: string) => {
