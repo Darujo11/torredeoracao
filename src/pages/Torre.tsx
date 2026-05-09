@@ -8,13 +8,15 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { Users, Flame, Check } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { detectGender } from "@/lib/gender";
+import { OrphanSlotCallout } from "@/components/OrphanSlotCallout";
 
 const Torre = () => {
   const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [slots, setSlots] = useState<PrayerSlot[]>([]);
   const [selected, setSelected] = useState<PrayerSlot | null>(null);
   const [loading, setLoading] = useState(true);
