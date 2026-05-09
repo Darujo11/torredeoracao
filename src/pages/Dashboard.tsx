@@ -179,24 +179,24 @@ const Dashboard = () => {
   return (
     <div className="min-h-screen">
       <Header />
-      <div className="container py-12 max-w-6xl">
-        <div className="mb-10">
+      <div className="container py-6 md:py-12 px-3 sm:px-6 max-w-6xl">
+        <div className="mb-6 md:mb-10">
           <p className="text-xs uppercase tracking-[0.25em] text-secondary mb-2">Shalom, irmão(ã)</p>
-          <h1 className="font-serif text-4xl md:text-5xl">Seu painel de vigília</h1>
+          <h1 className="font-serif text-3xl md:text-5xl">Seu painel de vigília</h1>
         </div>
 
         <PrayerEchoCard data={echo} />
         <BatonBanner info={baton} />
 
         {/* Próximo turno */}
-        <div className="glass rounded-2xl p-8 mb-8 relative overflow-hidden">
+        <div className="glass rounded-2xl p-5 md:p-8 mb-6 md:mb-8 relative overflow-hidden">
           <div className="absolute inset-0 bg-gradient-radial-glow opacity-50 pointer-events-none" />
-          <div className="relative grid md:grid-cols-[1fr_auto] gap-6 items-center">
+          <div className="relative grid md:grid-cols-[1fr_auto] gap-5 md:gap-6 md:items-center">
             <div>
               <p className="text-xs uppercase tracking-wider text-muted-foreground mb-2">Seu próximo turno</p>
               {next ? (
                 <>
-                  <h2 className={`font-serif text-5xl mb-2 inline-flex items-center gap-3 ${prayedToday ? `text-flag-green drop-shadow-[0_0_18px_hsl(var(--flag-green)/0.55)] ${justMarked ? "animate-scale-in" : ""}` : "text-gold"}`}>
+                  <h2 className={`font-serif text-4xl md:text-5xl mb-2 inline-flex items-center gap-3 ${prayedToday ? `text-flag-green drop-shadow-[0_0_18px_hsl(var(--flag-green)/0.55)] ${justMarked ? "animate-scale-in" : ""}` : "text-gold"}`}>
                     {formatSlotTime(next.startMinutes)}
                     {prayedToday && <Check className={`h-7 w-7 text-flag-green ${justMarked ? "animate-pulse" : ""}`} />}
                   </h2>
@@ -206,7 +206,7 @@ const Dashboard = () => {
                 </>
               ) : (
                 <>
-                  <h2 className="font-serif text-3xl text-gold mb-2">Nenhum turno reservado</h2>
+                  <h2 className="font-serif text-2xl md:text-3xl text-gold mb-2">Nenhum turno reservado</h2>
                   <p className="text-muted-foreground">
                     <Link to="/torre" className="underline hover:text-secondary">Reserve seu turno na Torre</Link>
                   </p>
@@ -218,8 +218,8 @@ const Dashboard = () => {
               disabled={marking || !user || prayedToday}
               className={
                 prayedToday
-                  ? `h-12 px-6 bg-success/15 text-success border border-success/40 hover:bg-success/15 cursor-default ${justMarked ? "animate-scale-in shadow-[0_0_24px_hsl(var(--success)/0.45)]" : ""}`
-                  : "h-12 px-6 bg-gradient-gold text-secondary-foreground shadow-glow"
+                  ? `h-14 md:h-12 w-full md:w-auto px-6 bg-success/15 text-success border border-success/40 hover:bg-success/15 cursor-default ${justMarked ? "animate-scale-in shadow-[0_0_24px_hsl(var(--success)/0.45)]" : ""}`
+                  : "h-14 md:h-12 w-full md:w-auto px-6 bg-gradient-gold text-secondary-foreground shadow-glow"
               }
             >
               {prayedToday ? (
@@ -236,7 +236,7 @@ const Dashboard = () => {
             {lastLog && undoLeft > 0 && (
               <button
                 onClick={undoMarkAsPrayed}
-                className="absolute right-6 top-6 md:static md:ml-3 inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-background/60 px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground hover:border-secondary/60 transition-colors animate-fade-in"
+                className="md:absolute md:right-6 md:top-6 inline-flex items-center justify-center gap-1.5 rounded-full border border-border/60 bg-background/60 px-3 py-2 text-xs text-muted-foreground hover:text-foreground hover:border-secondary/60 transition-colors animate-fade-in self-start"
                 aria-label={`Desfazer marcação (${undoLeft}s)`}
               >
                 <Undo2 className="h-3.5 w-3.5" />
@@ -247,23 +247,23 @@ const Dashboard = () => {
         </div>
 
         {/* Stats */}
-        <div className="grid sm:grid-cols-3 gap-4 mb-8">
-          <StatCard icon={Flame} label="Sequência atual" value={`${streak} ${streak === 1 ? "dia" : "dias"}`} />
-          <StatCard icon={Trophy} label="Total de orações" value={String(totalPrayers)} />
-          <StatCard icon={Heart} label="Pedidos apoiados" value={String(supportedCount)} />
+        <div className="grid grid-cols-3 gap-2 sm:gap-4 mb-6 md:mb-8">
+          <StatCard icon={Flame} label="Sequência" value={`${streak}${streak === 1 ? "d" : "d"}`} fullLabel={`Sequência atual`} fullValue={`${streak} ${streak === 1 ? "dia" : "dias"}`} />
+          <StatCard icon={Trophy} label="Orações" value={String(totalPrayers)} fullLabel="Total de orações" fullValue={String(totalPrayers)} />
+          <StatCard icon={Heart} label="Apoiados" value={String(supportedCount)} fullLabel="Pedidos apoiados" fullValue={String(supportedCount)} />
         </div>
 
-        <div className="grid lg:grid-cols-2 gap-6">
+        <div className="grid lg:grid-cols-2 gap-4 md:gap-6">
           {/* Versículo */}
-          <div className="glass rounded-xl p-8">
-            <p className="text-xs uppercase tracking-wider text-secondary mb-4">Versículo do dia</p>
-            <p className="verse text-2xl mb-3 leading-relaxed">"{verse.text}"</p>
+          <div className="glass rounded-xl p-5 md:p-8">
+            <p className="text-xs uppercase tracking-wider text-secondary mb-3 md:mb-4">Versículo do dia</p>
+            <p className="verse text-xl md:text-2xl mb-3 leading-relaxed">"{verse.text}"</p>
             <p className="text-sm text-gold">— {verse.ref}</p>
           </div>
 
           {/* Conquistas */}
-          <div className="glass rounded-xl p-8">
-            <p className="text-xs uppercase tracking-wider text-secondary mb-4">Conquistas</p>
+          <div className="glass rounded-xl p-5 md:p-8">
+            <p className="text-xs uppercase tracking-wider text-secondary mb-3 md:mb-4">Conquistas</p>
             <div className="space-y-3">
               <Badge title="Sentinela da Madrugada" desc="Turnos entre 00h e 05h" earned={mySlots.some((s) => s.startMinutes < 5 * 60)} />
               <Badge title="Atalaia Fiel" desc="30 dias consecutivos" earned={streak >= 30} />
@@ -273,8 +273,8 @@ const Dashboard = () => {
         </div>
 
         {/* Círculo de Oração 24h */}
-        <div className="glass rounded-xl p-8 mt-6">
-          <div className="flex justify-between items-center mb-6 flex-wrap gap-2">
+        <div className="glass rounded-xl p-5 md:p-8 mt-4 md:mt-6">
+          <div className="flex justify-between items-center mb-4 md:mb-6 flex-wrap gap-2">
             <div>
               <p className="text-xs uppercase tracking-wider text-secondary">Círculo de Oração · 24h</p>
               <p className="text-sm text-muted-foreground mt-1">
@@ -285,12 +285,14 @@ const Dashboard = () => {
               <Link to="/torre">Ver Torre</Link>
             </Button>
           </div>
-          <PrayerClock slots={allSlots} onSelect={setSelected} />
+          <div className="max-w-[320px] md:max-w-none mx-auto">
+            <PrayerClock slots={allSlots} onSelect={setSelected} />
+          </div>
         </div>
 
         {/* Meus turnos */}
-        <div className="glass rounded-xl p-8 mt-6">
-          <div className="flex justify-between items-center mb-6">
+        <div className="glass rounded-xl p-5 md:p-8 mt-4 md:mt-6">
+          <div className="flex justify-between items-center mb-4 md:mb-6">
             <p className="text-xs uppercase tracking-wider text-secondary">Meus turnos</p>
             <Button asChild variant="ghost" size="sm">
               <Link to="/torre">Adicionar turno</Link>
@@ -299,13 +301,13 @@ const Dashboard = () => {
           {mySlots.length === 0 ? (
             <p className="text-sm text-muted-foreground">Você ainda não reservou nenhum turno.</p>
           ) : (
-            <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
               {mySlots.map((s) => (
-                <div key={s.id} className="rounded-lg border border-border/60 p-4">
-                  <p className="font-serif text-xl text-gold flex items-center gap-2">
+                <div key={s.id} className="rounded-lg border border-border/60 p-3 md:p-4">
+                  <p className="font-serif text-lg md:text-xl text-gold flex items-center gap-2">
                     <Clock className="h-4 w-4" /> {formatSlotTime(s.startMinutes)}
                   </p>
-                  <p className="text-xs text-muted-foreground mt-1">Recorrência: diária</p>
+                  <p className="text-[10px] md:text-xs text-muted-foreground mt-1">Recorrência: diária</p>
                 </div>
               ))}
             </div>
@@ -353,11 +355,17 @@ const Dashboard = () => {
   );
 };
 
-const StatCard = ({ icon: Icon, label, value }: any) => (
-  <div className="glass rounded-xl p-6">
-    <Icon className="h-5 w-5 text-secondary mb-3" />
-    <p className="font-serif text-3xl">{value}</p>
-    <p className="text-xs uppercase tracking-wider text-muted-foreground mt-1">{label}</p>
+const StatCard = ({ icon: Icon, label, value, fullLabel, fullValue }: any) => (
+  <div className="glass rounded-xl p-3 sm:p-6">
+    <Icon className="h-4 w-4 sm:h-5 sm:w-5 text-secondary mb-2 sm:mb-3" />
+    <p className="font-serif text-xl sm:text-3xl">
+      <span className="sm:hidden">{value}</span>
+      <span className="hidden sm:inline">{fullValue ?? value}</span>
+    </p>
+    <p className="text-[10px] sm:text-xs uppercase tracking-wider text-muted-foreground mt-1">
+      <span className="sm:hidden">{label}</span>
+      <span className="hidden sm:inline">{fullLabel ?? label}</span>
+    </p>
   </div>
 );
 
