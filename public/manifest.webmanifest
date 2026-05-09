@@ -1,0 +1,53 @@
+{
+  "name": "Torre de Oração 24h",
+  "short_name": "Torre 24h",
+  "description": "Vigília de oração contínua — 96 turnos cobrindo 24 horas todos os dias.",
+  "start_url": "/torre?src=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#0d1530",
+  "background_color": "#0d1530",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Acender minha chama",
+      "short_name": "Check-in",
+      "description": "Registrar oração de hoje em um toque",
+      "url": "/checkin?src=shortcut",
+      "icons": [
+        { "src": "/icons/shortcut-checkin.png", "sizes": "512x512", "type": "image/png" }
+      ]
+    },
+    {
+      "name": "Ver Torre 24h",
+      "short_name": "Torre",
+      "url": "/torre?src=shortcut"
+    },
+    {
+      "name": "Pedidos de oração",
+      "short_name": "Pedidos",
+      "url": "/pedidos?src=shortcut"
+    }
+  ]
+}
