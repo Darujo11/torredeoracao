@@ -152,13 +152,15 @@ const Torre = () => {
       setSlots(slotsData);
       setPrayedSlotIds(prayed);
       if (user) {
-        const { data: mine } = await supabase
-          .from("slot_reservations")
-          .select("slot_id")
-          .eq("user_id", user.id);
+        const [{ data: mine }, history] = await Promise.all([
+          supabase.from("slot_reservations").select("slot_id").eq("user_id", user.id),
+          fetchPrayedSlotIdsHistory(user.id, 90).catch(() => new Map()),
+        ]);
         setMySlotIds(new Set((mine ?? []).map((r: any) => r.slot_id).filter(Boolean)));
+        setPrayedHistory(history);
       } else {
         setMySlotIds(new Set());
+        setPrayedHistory(new Map());
       }
     }
     catch (e: any) {
