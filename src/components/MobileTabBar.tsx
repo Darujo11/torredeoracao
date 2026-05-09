@@ -51,10 +51,28 @@ export const MobileTabBar = () => {
     }
     setMarking(true);
     try {
+      // Resolve o slot do horário atual (janela de 15 min) — slot_id é NOT NULL no schema
+      const now = new Date();
+      const nowMin = now.getHours() * 60 + now.getMinutes();
+      const startMin = Math.floor(nowMin / 15) * 15;
+      let slotId: string | null = null;
+      const { data: slotRow } = await supabase
+        .from("prayer_slots")
+        .select("id")
+        .eq("start_minutes", startMin)
+        .maybeSingle();
+      slotId = slotRow?.id ?? null;
+      if (!slotId) {
+        // fallback: pega qualquer slot existente
+        const { data: any1 } = await supabase.from("prayer_slots").select("id").limit(1).maybeSingle();
+        slotId = any1?.id ?? null;
+      }
+      if (!slotId) throw new Error("Nenhum turno disponível para registrar a oração.");
+
       const { data, error } = await supabase.from("prayer_logs").insert({
         user_id: user.id,
-        slot_id: null,
-        prayed_at: new Date().toISOString(),
+        slot_id: slotId,
+        prayed_at: now.toISOString(),
       } as any).select("id").single();
       if (error) throw error;
       setPrayedToday(true);
