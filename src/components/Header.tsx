@@ -58,7 +58,7 @@ export const Header = () => {
 
   return (
     <header className="sticky top-0 z-50 glass">
-      <div className="container flex h-16 items-center justify-between px-3 sm:px-6">
+      <div className="container relative flex h-16 items-center justify-between px-3 sm:px-6">
         <Link to="/" className="flex items-center gap-2 group min-w-0">
           <img
             src={logo}
