@@ -56,11 +56,13 @@ export const Header = () => {
 
   return (
     <header className="sticky top-0 z-50 glass">
-      <div className="container flex h-16 items-center justify-between">
-        <Link to="/" className="flex items-center gap-2 group">
-          <Flame className="h-6 w-6 text-secondary animate-flicker" />
-          <span className="font-serif text-xl font-semibold tracking-wide">
-            Torre de Oração <span className="text-gold">24h</span>
+      <div className="container flex h-16 items-center justify-between px-3 sm:px-6">
+        <Link to="/" className="flex items-center gap-2 group min-w-0">
+          <Flame className="h-6 w-6 text-secondary animate-flicker shrink-0" />
+          <span className="font-serif text-base sm:text-xl font-semibold tracking-wide truncate">
+            <span className="hidden sm:inline">Torre de Oração </span>
+            <span className="sm:hidden">Torre </span>
+            <span className="text-gold">24h</span>
           </span>
         </Link>
         <nav className="hidden md:flex items-center gap-1">
@@ -81,7 +83,7 @@ export const Header = () => {
         </nav>
         {user ? (
           <DropdownMenu>
-            <DropdownMenuTrigger className="outline-none">
+            <DropdownMenuTrigger className="outline-none inline-flex items-center justify-center h-11 w-11 rounded-full">
               <Avatar className="h-9 w-9 border border-border/60">
                 <AvatarImage src={profile?.avatar_url ?? undefined} alt={profile?.full_name ?? "Perfil"} />
                 <AvatarFallback className="bg-gradient-gold text-secondary-foreground text-xs">
