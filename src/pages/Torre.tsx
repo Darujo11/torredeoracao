@@ -366,6 +366,11 @@ const Torre = () => {
                       <Check className="h-3 w-3 text-flag-green" />
                     </span>
                   )}
+                  {wasPrayedBefore && !isFlash && (
+                    <span className="pointer-events-none absolute bottom-1 left-1 opacity-60">
+                      <Sparkle className="h-2.5 w-2.5 text-flag-green fill-flag-green" />
+                    </span>
+                  )}
                   {isFlash && (
                     <span className="pointer-events-none absolute inset-0 flex items-center justify-center animate-scale-in">
                       <Check className="h-7 w-7 text-flag-green-foreground drop-shadow-[0_1px_3px_rgba(0,0,0,0.45)]" />
