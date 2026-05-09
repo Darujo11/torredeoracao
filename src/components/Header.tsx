@@ -1,4 +1,5 @@
-import { Flame, LogOut, User as UserIcon } from "lucide-react";
+import { LogOut, User as UserIcon } from "lucide-react";
+import logo from "@/assets/logo-vida-nova.png";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
@@ -57,16 +58,22 @@ export const Header = () => {
 
   return (
     <header className="sticky top-0 z-50 glass">
-      <div className="container flex h-16 items-center justify-between px-3 sm:px-6">
+      <div className="container relative flex h-16 items-center justify-between px-3 sm:px-6">
         <Link to="/" className="flex items-center gap-2 group min-w-0">
-          <Flame className="h-6 w-6 text-secondary animate-flicker shrink-0" />
+          <img
+            src={logo}
+            alt="Vida Nova Guarus"
+            loading="eager"
+            decoding="async"
+            className="h-9 w-9 object-contain shrink-0 drop-shadow-[0_0_6px_hsl(var(--secondary)/0.35)]"
+          />
           <span className="font-serif text-base sm:text-xl font-semibold tracking-wide truncate">
             <span className="hidden sm:inline">Torre de Oração </span>
             <span className="sm:hidden">Torre </span>
             <span className="text-gold">24h</span>
           </span>
         </Link>
-        <nav className="hidden md:flex items-center gap-1">
+        <nav className="hidden md:flex items-center gap-1 absolute left-1/2 -translate-x-1/2">
           {links.map((l) => (
             <Link
               key={l.to}
