@@ -315,6 +315,7 @@ const Torre = () => {
               <Legend color="bg-secondary" label="Agora" />
               <Legend color="bg-success" label="Coberto" />
               <Legend color="bg-flag-green" label="Orado hoje" />
+              {user && <Legend color="bg-flag-green/40" label="Já orei aqui" />}
               <Legend color="bg-destructive/60" label="Vago" />
             </div>
           </div>
@@ -327,12 +328,18 @@ const Torre = () => {
               const isMine = mySlotIds.has(s.id);
               const isFlash = flashSlotIds.has(s.id);
               const isPrayed = prayedSlotIds.has(s.id);
+              const history = prayedHistory.get(s.id);
+              const wasPrayedBefore = !!history && !isPrayed;
+              const historyTitle = wasPrayedBefore
+                ? `Você já orou neste turno ${history!.count} vez${history!.count === 1 ? "" : "es"} — última em ${new Date(history!.lastAt).toLocaleDateString("pt-BR")}`
+                : undefined;
               return (
                 <button
                   key={s.index}
                   ref={isNow ? currentRef : undefined}
                   onClick={() => setSelected(s)}
-                  aria-label={`Turno ${formatSlotTime(s.startMinutes)}, ${isNow ? "agora" : covered ? `coberto por ${firstName}` : "vago"}${isMine ? ", seu turno" : ""}${isPrayed ? ", já orado hoje" : ""}`}
+                  title={historyTitle}
+                  aria-label={`Turno ${formatSlotTime(s.startMinutes)}, ${isNow ? "agora" : covered ? `coberto por ${firstName}` : "vago"}${isMine ? ", seu turno" : ""}${isPrayed ? ", já orado hoje" : wasPrayedBefore ? ", você já orou aqui antes" : ""}`}
                   className={cn(
                     "relative rounded-lg p-1.5 sm:p-2 text-left border transition-all hover:scale-[1.03] hover:shadow-glow min-w-0 min-h-[56px] overflow-hidden",
                     isFlash
