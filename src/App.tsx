@@ -7,6 +7,7 @@ import { AuthProvider } from "@/hooks/useAuth";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { AdminRoute } from "@/components/AdminRoute";
 import { MobilizationListener } from "@/components/MobilizationListener";
+import { PrayerSupportListener } from "@/components/PrayerSupportListener";
 import { MobileTabBar } from "@/components/MobileTabBar";
 import { Footer } from "@/components/Footer";
 import Admin from "./pages/Admin.tsx";
@@ -29,6 +30,7 @@ const App = () => (
       <BrowserRouter>
         <AuthProvider>
           <MobilizationListener />
+          <PrayerSupportListener />
           <Routes>
             <Route path="/" element={<Navigate to="/torre" replace />} />
             <Route path="/login" element={<Login />} />

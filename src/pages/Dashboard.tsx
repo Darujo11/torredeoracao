@@ -102,6 +102,16 @@ const Dashboard = () => {
     if (user) loadAll();
   }, [user, authLoading, navigate, loadAll]);
 
+  // Refresh do echo quando o listener global avisar
+  useEffect(() => {
+    if (!user) return;
+    const handler = () => {
+      fetchPrayerEcho(user.id).then(setEcho).catch(() => {});
+    };
+    window.addEventListener("prayer:echo-refresh", handler);
+    return () => window.removeEventListener("prayer:echo-refresh", handler);
+  }, [user?.id]);
+
   // Carrega slots para o círculo + realtime
   useEffect(() => {
     if (!user) return;
