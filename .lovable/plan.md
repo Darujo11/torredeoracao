@@ -1,66 +1,72 @@
 ## Objetivo
-Transformar a métrica de cobertura em uma convocação prática e dar à home um devocional diário com gatilho de "lido" ao rolar até o fim.
+Quando um usuário **A** clica "🙏 Orei por você" em um pedido publicado pelo usuário **B**, o **B** recebe uma notificação em tempo real ("Maria está orando agora pelo seu pedido 'Cura do meu pai'"). Reciprocidade emocional → o autor sente o impacto e tende a retribuir.
 
-## 1. Convocação: "Turno órfão mais próximo"
+## 1. Backend (migration)
 
-Criar um novo card **`OrphanSlotCallout`** que aparece logo acima da grade na página `/torre` (e também na seção de stats da home).
+Habilitar realtime na tabela `request_supporters` (hoje não está na publicação `supabase_realtime`):
 
-**Lógica (em `src/lib/prayer-data.ts`)**
-- Nova função utilitária `findNearestOrphanSlot(slots)`:
-  - Calcula o slot atual (`currentSlotIndex()`).
-  - Procura, a partir do próximo slot, o primeiro com `intercessors.length === 0`.
-  - Retorna `{ slot, minutesUntilStart, isCurrent }`. Se o slot atual já está vago, marca `isCurrent: true` com mensagem "está acontecendo agora".
-  - Se nenhum vago nas próximas 6h, retorna `null` (nem todo dia precisa pedir reforço).
+```sql
+alter table public.request_supporters replica identity full;
+alter publication supabase_realtime add table public.request_supporters;
+```
 
-**UI do card**
-- Tom de urgência sutil: borda `border-destructive/40`, ícone `Clock` pulsando, fundo `bg-destructive/5`.
-- Título dinâmico:
-  - "Faltam **12 minutos** para o turno **03:15** começar e ele está vago."
-  - "O turno **03:15** começou agora e está descoberto."
-- Subtítulo curto: "Aceita cobrir? Sua oração de 15 minutos faz diferença."
-- Botão primário **"Cobrir este turno"** → abre o mesmo dialog de reserva já existente (reaproveita `setSelected(slot)` na Torre).
-- Botão secundário **"Ver outros vagos"** → faz scroll para a grade.
-- Auto-atualiza a cada 30s junto com o `nowIndex`.
+Não precisa criar tabela nova de notificações — usamos a própria inserção em `request_supporters` como gatilho. Pedidos anônimos (`author_id is null`) ficam de fora naturalmente.
 
-**Posicionamento**
-- Em `/torre`: acima da `<section id="grade-slots">`, só aparece quando há órfão.
-- Em `/` (home): substitui/realça o bloco de stats — mantém o "% das muralhas cobertas" mas adiciona o callout abaixo, com botão CTA.
+## 2. Componente: `PrayerSupportListener`
 
-## 2. Devocional do dia na home
+Novo arquivo `src/components/PrayerSupportListener.tsx`, montado no `App.tsx` ao lado do `MobilizationListener` (só renderiza se houver `user`).
 
-Criar componente **`DailyDevotional`** exibido na home antes da seção CTA final.
+**Fluxo**
 
-**Conteúdo**
-- Banco local de devocionais em `src/lib/devotionals.ts`: array com `{ verse, reference, title, body }` (5–7 parágrafos cada).
-- Seleção determinística pelo dia do ano: `devotionals[dayOfYear % devotionals.length]` — atualiza diariamente sem backend.
-- Começamos com ~14 devocionais para cobrir duas semanas de variedade.
+1. Ao montar, busca os IDs dos pedidos do usuário logado:
+   ```ts
+   supabase.from("prayer_requests")
+     .select("id, title")
+     .eq("author_id", user.id)
+     .eq("is_anonymous", false)
+   ```
+   Guarda em um `Map<requestId, title>`.
 
-**UI**
-- Card largo com tipografia serifada, versículo em destaque, corpo rolável dentro de um `max-h-[420px] overflow-y-auto`.
-- Cabeçalho mostra a data ("9 de maio · Sábado") e um badge de status: **"Não lido"** (cinza) ou **"Lido hoje ✓"** (verde `flag-green`).
-- Microcopy no rodapé: "Role até o fim para marcar como lido."
+2. Inscreve canal realtime `prayer-support-listener` em `INSERT` na tabela `request_supporters`.
 
-**Gatilho de "lido"**
-- `IntersectionObserver` em uma `<div ref={endRef} />` no fim do conteúdo.
-- Quando visível por ≥1.5s, marca como lido.
-- Persistência: `localStorage` com chave `devotional:read:YYYY-MM-DD`. Ao virar o dia, volta para "não lido" automaticamente.
-- Pequena animação de check + toast discreto: "Devocional de hoje concluído 🙏".
-- Sem dependência de auth, sem chamada ao banco — puramente client-side.
+3. No callback:
+   - Ignora eventos com `created_at < mountedAt - 5s` (igual aos outros listeners).
+   - Ignora se `user_id === user.id` (auto-suporte).
+   - Verifica se `request_id` está no Map; se não, ignora.
+   - Busca o nome do supporter via `profiles` (com mesmo tratamento "looksLikePhone" do `prayer-data.ts` para cair no fallback "Intercessor(a)").
+   - Dispara `toast`:
+     - Título: `"{Nome} está orando agora pelo seu pedido"`
+     - Descrição: `"{título do pedido}"` em itálico
+     - Ícone: `Heart` dourado, `duration: 10000`
+     - Ação opcional "Ver pedido" → `navigate("/pedidos")`
+
+4. Também escuta `INSERT` em `prayer_requests` filtrado por `author_id = user.id` para atualizar o Map dinamicamente quando o usuário publicar um pedido novo na mesma sessão.
+
+5. Cleanup: `supabase.removeChannel(channel)` no unmount e quando `user.id` muda.
+
+## 3. Anti-spam / agrupamento
+
+Para evitar enxurrada quando muitos oram em sequência:
+
+- Debounce por `request_id`: agrega novos supporters em janela de 4s e dispara um único toast quando a janela fecha. Se houver 1 nome → "X está orando agora…"; se houver 2+ → "X e mais N pessoas estão orando pelo seu pedido…".
+- Limite global: no máximo 1 toast a cada 2s (fila simples).
+
+## 4. Reaproveitar para o `PrayerEcho`
+
+O `PrayerEchoCard` já mostra "quem orou pelos meus pedidos hoje". Como agora os eventos chegam em tempo real, o card fica desatualizado. Pequeno ajuste: dispara um `window.dispatchEvent(new CustomEvent("prayer:echo-refresh"))` no listener; o `PrayerEchoCard` escuta e refaz `fetchPrayerEcho`. Mantém UX coerente sem reload manual.
 
 ## Arquivos afetados
 
 ```text
-src/lib/prayer-data.ts          (+ findNearestOrphanSlot)
-src/lib/devotionals.ts          (novo, dataset local)
-src/components/OrphanSlotCallout.tsx   (novo)
-src/components/DailyDevotional.tsx     (novo)
-src/pages/Torre.tsx             (insere callout acima da grade)
-src/pages/Index.tsx             (insere callout no bloco de stats + devocional antes do CTA)
+supabase/migrations/<timestamp>_realtime_request_supporters.sql   (novo)
+src/components/PrayerSupportListener.tsx                          (novo)
+src/App.tsx                                                       (montar listener)
+src/components/PrayerEchoCard.tsx                                 (escutar evento de refresh)
 ```
 
 ## Detalhes técnicos
 
-- O callout reaproveita o estado `selected`/`Dialog` já existente em `Torre.tsx` via uma prop `onCover(slot)`; na home, o botão navega para `/torre?reserve={index}` e a Torre lê o query param para abrir o dialog automaticamente.
-- `formatSlotTime` e `currentSlotIndex` já existem — sem novos utilitários de tempo.
-- Nenhuma migration de banco. Nenhum dado novo persistido server-side.
-- Mantém o design system: tokens semânticos, sem cores hard-coded.
+- Não cria tabela de notificações persistentes; tudo é toast em tempo real durante a sessão. O "histórico" do dia já existe no `PrayerEchoCard`.
+- RLS atual já permite `select` público em `request_supporters`, então qualquer usuário autenticado consegue receber o evento via realtime.
+- Pedidos anônimos não geram notificação porque `author_id` é nulo — comportamento desejado (preserva anonimato do autor).
+- Sem novos secrets, sem edge function — pura assinatura realtime client-side.
