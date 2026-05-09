@@ -8,6 +8,7 @@ import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { AdminRoute } from "@/components/AdminRoute";
 import { MobilizationListener } from "@/components/MobilizationListener";
 import { MobileTabBar } from "@/components/MobileTabBar";
+import { Footer } from "@/components/Footer";
 import Admin from "./pages/Admin.tsx";
 import AdminMembros from "./pages/AdminMembros.tsx";
 import NotFound from "./pages/NotFound.tsx";
@@ -40,6 +41,7 @@ const App = () => (
             <Route path="/admin/membros" element={<AdminRoute><AdminMembros /></AdminRoute>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
+          <Footer />
           <MobileTabBar />
         </AuthProvider>
       </BrowserRouter>
