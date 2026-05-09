@@ -14,6 +14,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { StreakFlame } from "@/components/StreakFlame";
 
 const baseLinks = [
   { to: "/torre", label: "Torre 24h" },
@@ -82,7 +83,9 @@ export const Header = () => {
           ))}
         </nav>
         {user ? (
-          <DropdownMenu>
+          <div className="flex items-center gap-2">
+            <StreakFlame />
+            <DropdownMenu>
             <DropdownMenuTrigger className="outline-none inline-flex items-center justify-center h-11 w-11 rounded-full">
               <Avatar className="h-9 w-9 border border-border/60">
                 <AvatarImage src={profile?.avatar_url ?? undefined} alt={profile?.full_name ?? "Perfil"} />
@@ -109,6 +112,7 @@ export const Header = () => {
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          </div>
         ) : (
           <Link
             to="/login"

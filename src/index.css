@@ -124,6 +124,13 @@
 .animate-flicker { animation: flicker 3s ease-in-out infinite; }
 .animate-pulse-glow { animation: pulse-glow 2.5s ease-in-out infinite; }
 
+@keyframes ignite {
+  0% { transform: scale(0.6) rotate(-8deg); opacity: 0; filter: blur(4px); }
+  60% { transform: scale(1.25) rotate(4deg); opacity: 1; filter: blur(0); }
+  100% { transform: scale(1) rotate(0); opacity: 1; }
+}
+.animate-ignite { animation: ignite 700ms cubic-bezier(.2,.8,.2,1); }
+
 html { -webkit-tap-highlight-color: transparent; }
 @supports (padding: max(0px)) {
   .safe-bottom { padding-bottom: max(env(safe-area-inset-bottom), 0.25rem); }

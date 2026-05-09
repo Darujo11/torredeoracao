@@ -134,6 +134,7 @@ const Dashboard = () => {
       if (slotId) {
         window.dispatchEvent(new CustomEvent("prayer:flash-slot", { detail: { slotId } }));
       }
+      window.dispatchEvent(new CustomEvent("prayer:logged"));
       if (data?.id) {
         setLastLog({ id: data.id, slotId, expiresAt: Date.now() + 8000 });
       }
@@ -156,6 +157,7 @@ const Dashboard = () => {
       if (slotId) {
         window.dispatchEvent(new CustomEvent("prayer:flash-cancel", { detail: { slotId } }));
       }
+      window.dispatchEvent(new CustomEvent("prayer:logged"));
       toast("Marcação desfeita");
       await loadAll();
     } catch (err: any) {
