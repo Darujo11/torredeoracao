@@ -432,7 +432,7 @@ const TorreHero = ({ gender = "f" }: { gender?: "f" | "m" }) => {
   const webm = gender === "m" ? "/torre-hero-m.webm" : "/torre-hero.webm";
   const mp4 = gender === "m" ? "/torre-hero-m.mp4" : "/torre-hero.mp4";
   return (
-    <section className="relative w-full overflow-hidden h-[55vh] min-h-[380px] md:h-[70vh] md:min-h-[520px]">
+    <section className="relative w-full overflow-hidden h-[42vh] min-h-[300px] md:h-[70vh] md:min-h-[520px]">
       {!reduced ? (
         <video
           key={gender}
