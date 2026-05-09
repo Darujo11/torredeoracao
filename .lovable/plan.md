@@ -1,11 +1,11 @@
 ## Objetivo
-A logo atual (`src/assets/logo-vida-nova.png`) tem um halo/fundo escuro ao redor da cruz e do texto. Remover esse fundo deixando apenas a cruz com o pano vermelho e o texto "VIDA NOVA GUARUS" sobre transparência real.
+Substituir a logo atual (`src/assets/logo-vida-nova.png`) pela nova versão enviada (já com fundo removido).
 
 ## Passos
-1. Usar `imagegen--edit_image` na logo original (`/tmp/logo-raw.png`) com prompt para remover completamente o fundo escuro/halo, preservando a cruz, o pano vermelho/laranja e o texto verde, salvando em `/tmp/logo-clean.png` (1:1).
-2. Otimizar com ImageMagick: `-trim`, redimensionar para 256x256, quantizar (~64 cores) e salvar em `src/assets/logo-vida-nova.png` (sobrescreve), mantendo PNG transparente e leve (<25 KB).
-3. Verificar visualmente abrindo a imagem final e conferindo no preview que header e rodapé exibem a logo limpa, sem retângulo/halo.
+1. Copiar `user-uploads://hf_20260509_151454_e0133134-7c8a-4431-8bfc-91ab2cff149f-removebg-preview_1.png` para `/tmp/logo-new.png`.
+2. Otimizar com ImageMagick: `-trim +repage`, redimensionar para 256x256, quantizar (~64 cores), `-strip` e compressão máxima → sobrescrever `src/assets/logo-vida-nova.png` (alvo <25 KB).
+3. Como o caminho do asset não muda, `Header` e `Footer` passam a exibir automaticamente a nova logo. Sem mudança de código.
 
 ## Fora de escopo
-- Recriar/redesenhar a logo.
-- Trocar cores ou tipografia da logo.
+- Alterar tamanho/posição da logo no Header/Footer.
+- Trocar favicon.
