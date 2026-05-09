@@ -1,79 +1,66 @@
-## Objetivo
+## Otimização para celular
 
-Quando alguém clica **"Marcar como orado"**, o slot correspondente fica **verde bandeira na grade da Torre para toda a comunidade** (não só para quem orou) — e permanece visível pelo resto do dia.
+Foco: viewport ~375–414px. Sem mudar regras de negócio — só apresentação e navegação.
 
-Hoje o realce verde só aparece no próprio navegador via `window.dispatchEvent("prayer:flash-slot")` (1,4s) e o estado "meu" verde é local. Não há nada no banco que sinalize "este slot já foi orado hoje" para os demais.
+### 1. Header (mobile)
+- Logo encurtada no mobile: só "Torre 24h" + chama (esconder "de Oração" abaixo de `sm`).
+- Padding container reduzido (`px-3` no mobile, `px-6` ≥md).
+- Avatar: trigger com área de toque 44×44px.
+- Sem menu hambúrguer — navegação principal vai para uma **bottom nav fixa** (próximo item).
 
-## Mudanças
+### 2. Bottom Navigation (novo componente — só mobile)
+- `src/components/MobileTabBar.tsx`: barra fixa no rodapé, visível só `<md`, com 4 ícones+rótulos (Torre, Pedidos, Comunidade, Painel).
+- Item ativo destacado em `text-secondary` com ponto dourado.
+- Adiciona `pb-20 md:pb-0` no `<body>` ou em wrappers das páginas para evitar sobreposição.
+- Render em `App.tsx` ao lado das rotas (oculto em /login).
 
-### 1. Banco — expor slots orados hoje sem vazar `user_id`
+### 3. Torre (`src/pages/Torre.tsx`)
+- Hero: reduzir altura no mobile (`h-[42vh] min-h-[300px]`), título `text-4xl`.
+- Grade de slots: hoje `grid-cols-4` no mobile; manter, mas:
+  - `gap-1.5` em vez de `gap-2`.
+  - `p-1.5` nos botões + `min-h-[56px]` (toque confortável).
+  - Tipografia: hora `text-xs`, nome `text-[10px]`.
+  - Truncar nome com `max-w-full`.
+- Legenda: `text-[10px]` e `gap-2` no mobile, sem quebrar em 2 linhas.
+- Diálogo: `max-w-[95vw]` + padding interno reduzido.
+- Cards "Estado da Torre" / "Legenda": empilhar (já é `md:grid-cols-2`, ok).
 
-A tabela `prayer_logs` tem RLS `logs read own`. Para que a comunidade veja, criar uma **view pública** (segura) com apenas `slot_id` e a data, sem `user_id`:
+### 4. Dashboard (`src/pages/Dashboard.tsx`)
+- Container: `py-6 md:py-12`, `px-4`.
+- Título h1: `text-3xl md:text-5xl`.
+- Card "Próximo turno":
+  - Padding `p-5 md:p-8`.
+  - Hora: `text-4xl md:text-5xl`.
+  - Botão "Marcar como Orado" full-width no mobile (`w-full md:w-auto`), altura `h-14` (toque grande).
+  - Botão "Desfazer" reposicionado abaixo do CTA no mobile (não absolute).
+- Stats: já `sm:grid-cols-3`, mas no mobile mostrar em `grid-cols-3` compacto (3 cards lado a lado em mini) — reduzir padding para `p-4` e ícone+valor menor.
+- "Meus turnos": cards com `grid-cols-2` no mobile (em vez de 1 coluna).
+- Círculo de Oração: garantir que o SVG escala (`max-w-full h-auto`).
 
-```sql
-create or replace view public.prayed_slots_public
-with (security_invoker = true) as
-select slot_id, prayed_at::date as prayed_date
-from public.prayer_logs;
+### 5. Index / Landing (`src/pages/Index.tsx`)
+- Hero: `py-12 md:py-28`, h1 `text-4xl md:text-7xl`, verso `text-base md:text-2xl`.
+- CTAs: já `flex-col sm:flex-row`, mas garantir botões `w-full sm:w-auto`.
+- Seção clock+stats: no mobile, clock primeiro com `max-w-[280px] mx-auto`; stats em `grid-cols-3` compacto.
+- Features: `grid-cols-1` no mobile (já é), reduzir padding card para `p-6`.
+- CTA final: padding `p-6 md:p-12`.
 
-grant select on public.prayed_slots_public to authenticated, anon;
-```
+### 6. Tipografia / tokens globais
+- Adicionar utilitário em `src/index.css`: `html { -webkit-tap-highlight-color: transparent; }` e safe-area:
+  ```css
+  @supports (padding: max(0px)) {
+    .safe-bottom { padding-bottom: max(env(safe-area-inset-bottom), 0.5rem); }
+  }
+  ```
+- Aplicar `safe-bottom` na MobileTabBar.
 
-Como `prayer_logs` tem RLS apenas para o próprio user, a view com `security_invoker` não devolveria dados de outros. Solução: usar `security_invoker = false` (executa como dono) **e** garantir que a view nunca expõe `user_id`. Migração final:
+### 7. Viewport meta
+- Conferir `index.html` tem `<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">` (adicionar `viewport-fit=cover` se faltar).
 
-```sql
-create or replace view public.prayed_slots_public as
-select slot_id, prayed_at
-from public.prayer_logs;
+### Arquivos afetados
+- novo: `src/components/MobileTabBar.tsx`
+- editados: `src/components/Header.tsx`, `src/pages/Torre.tsx`, `src/pages/Dashboard.tsx`, `src/pages/Index.tsx`, `src/index.css`, `src/App.tsx`, `index.html`
 
-alter view public.prayed_slots_public set (security_invoker = off);
-grant select on public.prayed_slots_public to authenticated, anon;
-```
-
-A view só projeta `slot_id` + `prayed_at` — nenhum `user_id` é exposto.
-
-### 2. `src/lib/prayer-data.ts` — nova função
-
-```ts
-export async function fetchPrayedSlotIdsToday(): Promise<Set<string>>;
-```
-
-- Calcula meia-noite local (`startOfDay`) → ISO.
-- `select slot_id from prayed_slots_public where prayed_at >= startOfDay`.
-- Retorna `Set<string>`.
-
-### 3. `src/pages/Torre.tsx` — estado + realtime + render
-
-- Novo state `prayedSlotIds: Set<string>`.
-- Carregar via `fetchPrayedSlotIdsToday()` no mount, junto dos slots.
-- Recarregar via realtime já existente em `prayer_logs` (canal novo, escutando `INSERT` e `DELETE`).
-- Render no botão da grade (linhas 245-261):
-  - Adicionar `const isPrayed = prayedSlotIds.has(s.id);`
-  - Quando `isPrayed && !isNow && !isFlash`: aplicar classes verde-bandeira (mesmo visual hoje aplicado para `isMine`):
-    `border-flag-green bg-flag-green/15 ring-2 ring-flag-green/70 shadow-[0_0_18px_hsl(var(--flag-green)/0.45)]`
-  - Texto do horário em `text-flag-green`.
-  - Pequeno ícone ✓ (Check) discreto no canto inferior direito (não animado, distinto do flash de 1,4s).
-- A label "meu" fica como está; quando o slot é meu **e** já orei, mantém o verde (mesmo tom).
-
-### 4. Legenda da grade
-
-Adicionar item à legenda em Torre (linha 231-235):
-- "Agora" (gold) — já existe
-- "Coberto" (success) — já existe
-- **"Orado hoje" (flag-green)** — novo
-- "Vago" (destructive) — já existe
-
-### 5. Dashboard — desfazer
-
-`prayer:flash-cancel` (Undo2) já remove o flash local. Como o slot agora também fica verde via banco, ao desfazer (`DELETE` do log) o realtime deve atualizar `prayedSlotIds` em todos os clientes — funciona automaticamente.
-
-## Fora do escopo
-
-- Mostrar **quem** orou no slot (poderia listar nomes — mas exigiria expor `user_id` na view, fere privacidade atual).
-- Histórico de dias anteriores (a view tem `prayed_at`, dá pra filtrar; UI fica para depois).
-- Notificação "alguém orou no seu slot".
-
-## Riscos / decisões
-
-- A view executa com privilégios do dono (`security_invoker = off`), então **bypassa RLS de prayer_logs**. Mitigação: a view só seleciona `slot_id` + `prayed_at`, nunca `user_id`. Permissão `select` dada apenas a `authenticated` (posso retirar `anon` se preferir).
-- Uma pessoa pode marcar várias vezes no mesmo slot/dia — a view pode retornar duplicatas; o `Set` no front já desduplica.
+### Fora do escopo
+- PWA / app nativo (Capacitor).
+- Mudanças em Pedidos, Comunidade, Perfil, Admin (posso fazer numa segunda etapa se quiser).
+- Lazy-load do vídeo hero / troca de animações (performance pesada — segunda etapa).

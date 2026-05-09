@@ -123,3 +123,12 @@
 }
 .animate-flicker { animation: flicker 3s ease-in-out infinite; }
 .animate-pulse-glow { animation: pulse-glow 2.5s ease-in-out infinite; }
+
+html { -webkit-tap-highlight-color: transparent; }
+@supports (padding: max(0px)) {
+  .safe-bottom { padding-bottom: max(env(safe-area-inset-bottom), 0.25rem); }
+  .pb-safe-tabbar { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 5rem); }
+}
+@media (max-width: 767px) {
+  body { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 4.5rem); }
+}
