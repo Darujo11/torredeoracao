@@ -168,6 +168,21 @@ const Torre = () => {
 
   useEffect(() => { if (!authLoading) load(); }, [authLoading]);
 
+  // Deep-link: ?reserve=NN abre o dialog do slot correspondente
+  useEffect(() => {
+    if (loading || slots.length === 0) return;
+    const r = searchParams.get("reserve");
+    if (!r) return;
+    const idx = Number(r);
+    const target = slots.find((s) => s.index === idx);
+    if (target) {
+      setSelected(target);
+      const next = new URLSearchParams(searchParams);
+      next.delete("reserve");
+      setSearchParams(next, { replace: true });
+    }
+  }, [loading, slots, searchParams, setSearchParams]);
+
   // Realtime: atualiza grade quando reservas mudam e notifica orações concluídas
   useEffect(() => {
     const reloadDebounced = (() => {
@@ -263,6 +278,14 @@ const Torre = () => {
           <p className="text-center text-muted-foreground">Carregando a Torre…</p>
         ) : (
         <>
+        {/* Convocação: turno órfão mais próximo */}
+        <OrphanSlotCallout
+          slots={slots}
+          onCover={(s) => setSelected(s)}
+          onSeeAll={() => document.getElementById("grade-slots")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+          className="mb-8"
+        />
+
         {/* Grade completa de 96 turnos com slot atual em destaque */}
         <section id="grade-slots" className="mb-16">
           <div className="flex items-end justify-between mb-6 flex-wrap gap-4">
