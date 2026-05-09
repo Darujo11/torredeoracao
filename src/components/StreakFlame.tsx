@@ -72,6 +72,7 @@ export const StreakFlame = () => {
           </>
         )}
         <Flame
+          fill="currentColor"
           className={cn(
             "h-5 w-5 transition-colors",
             prayedToday
