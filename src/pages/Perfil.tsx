@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Camera } from "lucide-react";
+import { PartnerInviteSection } from "@/components/PartnerInviteSection";
 
 interface ProfileRow {
   full_name: string | null;
@@ -198,8 +199,8 @@ const Perfil = () => {
           </div>
         </div>
 
-        <div className="glass rounded-2xl p-8 mb-6 space-y-4">
-          <p className="text-xs uppercase tracking-wider text-secondary">Dados</p>
+        <PartnerInviteSection />
+
           <div className="space-y-1.5">
             <Label htmlFor="full_name">Nome completo</Label>
             <Input
