@@ -2,11 +2,11 @@ import { Header } from "@/components/Header";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { currentSlotIndex, fetchPrayedSlotIdsToday, fetchSlotsWithReservations, formatSlotTime, reserveSlot, type PrayerSlot } from "@/lib/prayer-data";
+import { currentSlotIndex, fetchPrayedSlotIdsToday, fetchPrayedSlotIdsHistory, fetchSlotsWithReservations, formatSlotTime, reserveSlot, type PrayedSlotHistoryEntry, type PrayerSlot } from "@/lib/prayer-data";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-import { Users, Flame, Check } from "lucide-react";
+import { Users, Flame, Check, Sparkle } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -29,6 +29,7 @@ const Torre = () => {
   const [mySlotIds, setMySlotIds] = useState<Set<string>>(new Set());
   const [flashSlotIds, setFlashSlotIds] = useState<Set<string>>(new Set());
   const [prayedSlotIds, setPrayedSlotIds] = useState<Set<string>>(new Set());
+  const [prayedHistory, setPrayedHistory] = useState<Map<string, PrayedSlotHistoryEntry>>(new Map());
   const flashTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
 
   const flashSlot = (slotId: string) => {
@@ -151,13 +152,15 @@ const Torre = () => {
       setSlots(slotsData);
       setPrayedSlotIds(prayed);
       if (user) {
-        const { data: mine } = await supabase
-          .from("slot_reservations")
-          .select("slot_id")
-          .eq("user_id", user.id);
+        const [{ data: mine }, history] = await Promise.all([
+          supabase.from("slot_reservations").select("slot_id").eq("user_id", user.id),
+          fetchPrayedSlotIdsHistory(user.id, 90).catch(() => new Map()),
+        ]);
         setMySlotIds(new Set((mine ?? []).map((r: any) => r.slot_id).filter(Boolean)));
+        setPrayedHistory(history);
       } else {
         setMySlotIds(new Set());
+        setPrayedHistory(new Map());
       }
     }
     catch (e: any) {
@@ -212,6 +215,17 @@ const Torre = () => {
               next.add(row.slot_id);
               return next;
             });
+            if (user && row.user_id === user.id) {
+              setPrayedHistory((prev) => {
+                const next = new Map(prev);
+                const cur = next.get(row.slot_id);
+                next.set(row.slot_id, {
+                  count: (cur?.count ?? 0) + 1,
+                  lastAt: row.prayed_at ?? new Date().toISOString(),
+                });
+                return next;
+              });
+            }
           }
 
           if (ts < mountedAt.current - 5000) return;
@@ -301,6 +315,7 @@ const Torre = () => {
               <Legend color="bg-secondary" label="Agora" />
               <Legend color="bg-success" label="Coberto" />
               <Legend color="bg-flag-green" label="Orado hoje" />
+              {user && <Legend color="bg-flag-green/40" label="Já orei aqui" />}
               <Legend color="bg-destructive/60" label="Vago" />
             </div>
           </div>
@@ -313,12 +328,18 @@ const Torre = () => {
               const isMine = mySlotIds.has(s.id);
               const isFlash = flashSlotIds.has(s.id);
               const isPrayed = prayedSlotIds.has(s.id);
+              const history = prayedHistory.get(s.id);
+              const wasPrayedBefore = !!history && !isPrayed;
+              const historyTitle = wasPrayedBefore
+                ? `Você já orou neste turno ${history!.count} vez${history!.count === 1 ? "" : "es"} — última em ${new Date(history!.lastAt).toLocaleDateString("pt-BR")}`
+                : undefined;
               return (
                 <button
                   key={s.index}
                   ref={isNow ? currentRef : undefined}
                   onClick={() => setSelected(s)}
-                  aria-label={`Turno ${formatSlotTime(s.startMinutes)}, ${isNow ? "agora" : covered ? `coberto por ${firstName}` : "vago"}${isMine ? ", seu turno" : ""}${isPrayed ? ", já orado hoje" : ""}`}
+                  title={historyTitle}
+                  aria-label={`Turno ${formatSlotTime(s.startMinutes)}, ${isNow ? "agora" : covered ? `coberto por ${firstName}` : "vago"}${isMine ? ", seu turno" : ""}${isPrayed ? ", já orado hoje" : wasPrayedBefore ? ", você já orou aqui antes" : ""}`}
                   className={cn(
                     "relative rounded-lg p-1.5 sm:p-2 text-left border transition-all hover:scale-[1.03] hover:shadow-glow min-w-0 min-h-[56px] overflow-hidden",
                     isFlash
@@ -343,6 +364,11 @@ const Torre = () => {
                   {isPrayed && !isFlash && (
                     <span className="pointer-events-none absolute bottom-1 right-1">
                       <Check className="h-3 w-3 text-flag-green" />
+                    </span>
+                  )}
+                  {wasPrayedBefore && !isFlash && (
+                    <span className="pointer-events-none absolute bottom-1 left-1 opacity-60">
+                      <Sparkle className="h-2.5 w-2.5 text-flag-green fill-flag-green" />
                     </span>
                   )}
                   {isFlash && (

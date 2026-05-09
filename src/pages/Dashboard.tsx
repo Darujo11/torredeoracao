@@ -261,7 +261,7 @@ const Dashboard = () => {
         </div>
 
         {/* Stats */}
-        <div className="grid grid-cols-3 gap-2 sm:gap-4 mb-6 md:mb-8">
+        <div id="streak" className="grid grid-cols-3 gap-2 sm:gap-4 mb-6 md:mb-8 scroll-mt-24">
           <StatCard icon={Flame} label="Sequência" value={`${streak}${streak === 1 ? "d" : "d"}`} fullLabel={`Sequência atual`} fullValue={`${streak} ${streak === 1 ? "dia" : "dias"}`} />
           <StatCard icon={Trophy} label="Orações" value={String(totalPrayers)} fullLabel="Total de orações" fullValue={String(totalPrayers)} />
           <StatCard icon={Heart} label="Apoiados" value={String(supportedCount)} fullLabel="Pedidos apoiados" fullValue={String(supportedCount)} />

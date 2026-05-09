@@ -426,3 +426,42 @@ export async function fetchPrayedSlotIdsToday(): Promise<Set<string>> {
   }
   return new Set((data ?? []).map((r: any) => r.slot_id).filter(Boolean));
 }
+
+export interface PrayedSlotHistoryEntry {
+  count: number;
+  lastAt: string;
+}
+
+// Histórico do usuário: turnos onde já orou nos últimos N dias.
+// Usa a tabela prayer_logs (filtra pelo user_id sob RLS).
+export async function fetchPrayedSlotIdsHistory(
+  userId: string,
+  days = 90,
+): Promise<Map<string, PrayedSlotHistoryEntry>> {
+  const since = new Date();
+  since.setDate(since.getDate() - days);
+  since.setHours(0, 0, 0, 0);
+  const { data, error } = await supabase
+    .from("prayer_logs")
+    .select("slot_id, prayed_at")
+    .eq("user_id", userId)
+    .gte("prayed_at", since.toISOString())
+    .order("prayed_at", { ascending: false })
+    .limit(2000);
+  if (error) {
+    console.warn("fetchPrayedSlotIdsHistory:", error.message);
+    return new Map();
+  }
+  const map = new Map<string, PrayedSlotHistoryEntry>();
+  (data ?? []).forEach((r: any) => {
+    if (!r.slot_id) return;
+    const entry = map.get(r.slot_id);
+    if (entry) {
+      entry.count += 1;
+    } else {
+      map.set(r.slot_id, { count: 1, lastAt: r.prayed_at });
+    }
+  });
+  return map;
+}
+
