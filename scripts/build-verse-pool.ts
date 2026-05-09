@@ -134,22 +134,41 @@ async function fetchVerse(version: string, abbrev: string, ch: number, n: number
 }
 
 async function main() {
-  const out: Array<{ key: string; ref: string } & Record<string, string>> = [];
-  let i = 0;
+  // Resume from existing file if present.
+  const existing: Record<string, any> = {};
+  if (existsSync(OUT)) {
+    try {
+      const arr = JSON.parse(readFileSync(OUT, "utf8")) as Array<any>;
+      for (const e of arr) existing[e.key] = e;
+      console.log(`resuming with ${Object.keys(existing).length} cached entries`);
+    } catch {}
+  }
+  const out = Object.values(existing) as Array<any>;
+  let i = 0, added = 0;
   for (const [abbrev, ch, n] of REFS) {
     i++;
+    const key = `${abbrev}/${ch}/${n}`;
+    if (existing[key] && VERSIONS.every((v) => existing[key][v])) continue;
     const name = BOOK_NAMES[abbrev] ?? abbrev;
-    const entry: any = { key: `${abbrev}/${ch}/${n}`, ref: `${name} ${ch}:${n}` };
+    const entry: any = existing[key] ?? { key, ref: `${name} ${ch}:${n}` };
     let ok = true;
     for (const v of VERSIONS) {
+      if (entry[v]) continue;
       const text = await fetchVerse(v, abbrev, ch, n);
-      if (!text) { ok = false; break; }
+      if (!text || text.startsWith("{")) { ok = false; break; }
       entry[v] = text;
-      await sleep(40);
+      await sleep(800); // be very gentle with rate limit
     }
-    if (ok) out.push(entry);
-    else console.warn(`[skip] ${entry.ref}`);
-    if (i % 25 === 0) console.log(`progress: ${i}/${REFS.length}`);
+    if (ok) {
+      if (!existing[key]) out.push(entry);
+      existing[key] = entry;
+      added++;
+      // Write incrementally so a rate-limit interruption doesn't lose progress.
+      writeFileSync(OUT, JSON.stringify(out, null, 0));
+    } else {
+      console.warn(`[skip] ${entry.ref}`);
+    }
+    if (i % 25 === 0) console.log(`progress: ${i}/${REFS.length} (added ${added})`);
   }
   mkdirSync(dirname(OUT), { recursive: true });
   writeFileSync(OUT, JSON.stringify(out, null, 0));
