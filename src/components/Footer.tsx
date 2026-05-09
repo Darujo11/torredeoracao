@@ -14,13 +14,15 @@ export const Footer = () => {
       <div className="container grid gap-8 px-4 py-10 pb-24 md:grid-cols-3 md:pb-10">
         <div className="flex flex-col items-center gap-3 text-center md:items-start md:text-left">
           <div className="flex items-center gap-3">
-            <img
-              src={logo}
-              alt="Vida Nova Guarus"
-              loading="lazy"
-              decoding="async"
-              className="h-12 w-12 object-contain"
-            />
+            <span className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[hsl(40_30%_96%)] ring-1 ring-secondary/40 shadow-[0_0_12px_hsl(var(--secondary)/0.35)]">
+              <img
+                src={logo}
+                alt="Vida Nova Guarus"
+                loading="lazy"
+                decoding="async"
+                className="h-11 w-11 object-contain"
+              />
+            </span>
             <span className="font-serif text-lg font-semibold text-gold">
               Vida Nova Guarus
             </span>
