@@ -1,47 +1,26 @@
-## Objetivo
-Adicionar um botão central destacado (FAB) na barra inferior mobile com atalho rápido para **"Marcar como Orado"**, visível em todas as telas (exceto `/login`).
+## Problema
+`prayer_logs.slot_id` é `NOT NULL` no schema, mas o atalho do FAB (e o botão do Dashboard quando não há turno reservado) inserem `slot_id: null` → erro de constraint.
 
-## Mudanças
+## Solução: tornar `slot_id` opcional + fallback para o slot do horário atual
 
-### 1. `src/components/MobileTabBar.tsx` — reestruturar layout
-- Mudar grid de `grid-cols-4` para `grid-cols-5`, com o slot central reservado ao FAB.
-- Ordem dos itens: **Torre · Pedidos · [FAB] · Comunidade · Painel**.
-- O FAB sai visualmente da barra (~24px acima), circular 56×56px, gradiente `bg-gradient-gold`, ícone `Flame`, sombra `shadow-glow`, ring sutil.
-- Estado pressionado: `animate-scale-in` curto + toast de confirmação.
-- Acessibilidade: `aria-label="Marcar como orado agora"`, foco visível, `min-h-[44px]`.
-
-### 2. Lógica do atalho (no próprio `MobileTabBar.tsx`)
-- Hook `useAuth()` para pegar `user`.
-- Se **não logado** → redireciona para `/login`.
-- Se logado:
-  - Verifica se já existe `prayer_logs` hoje (mesma checagem do `Dashboard`: `gte("prayed_at", startOfDay)`).
-  - Se já orou hoje → estado visual "concluído" (ícone `Check`, cor `flag-green`, glow verde) e toast "Você já orou hoje 🔥".
-  - Senão → `insert` em `prayer_logs` com `slot_id: null` (atalho rápido, sem turno específico) + dispara `CustomEvent("prayer:flash-slot")` se houver slot ativo agora (opcional: detecta slot do horário atual).
-- Toast de sucesso: "Oração registrada — Deus ouviu sua vigília 🔥".
-- Janela de **desfazer 8s** opcional via toast com action button (mesma UX do Dashboard, mas simplificada).
-
-### 3. Sincronização com `/dashboard` e `/torre`
-- O `insert` em `prayer_logs` já é escutado via realtime nas páginas (`dashboard-slots` channel). Nenhuma mudança necessária ali.
-- Disparar `window.dispatchEvent(new CustomEvent("prayer:logged"))` para que `Dashboard` recarregue se estiver montado.
-
-### 4. Ajuste de espaçamento
-- Adicionar `pb-24` (em vez de `pb-20` atual) ao container global mobile no `index.css`, para acomodar o FAB que sobressai.
-
-## Detalhes técnicos
-
-```text
-┌─────────────────────────────────────────┐
-│  Torre   Pedidos   [🔥]   Comun.  Painel│  ← grid-cols-5
-│   ▪        ▪      ╱  ╲      ▪      ▪   │
-└────────────────── │FAB│ ──────────────── │
-                    ╲__╱  ← -translate-y-6, gradient-gold, shadow-glow
+### 1. Migration (schema)
+Tornar `slot_id` nullable em `prayer_logs`:
+```sql
+alter table public.prayer_logs alter column slot_id drop not null;
 ```
+Justificativa: orações rápidas (atalho do FAB, ou usuário sem turno reservado) ainda devem ser registradas para manter sequência/contagem, sem amarrar a um turno.
 
-- FAB visual: `absolute -top-6 left-1/2 -translate-x-1/2 h-14 w-14 rounded-full bg-gradient-gold shadow-glow ring-4 ring-background`.
-- Estado "orado hoje": troca para `bg-success/20 border border-success` + ícone `Check`.
-- Loading: `disabled` + spinner inline.
+### 2. `src/components/MobileTabBar.tsx` — melhorar UX
+Antes de inserir, tentar resolver o slot do horário atual:
+- Calcular `nowMinutes` e arredondar pra baixo no múltiplo de 15.
+- `select id from prayer_slots where start_minutes = X` → usa esse id se existir.
+- Caso contrário, insere com `slot_id: null` (agora permitido).
+
+Isso garante que, quando possível, o log fique vinculado ao turno corrente (alimenta dashboards/echo), e nunca falhe.
+
+### 3. Sem mudanças no Dashboard
+A lógica atual já tolera `slot_id: null` no insert; só precisava do schema permitir.
 
 ## Fora de escopo
-- Selecionar manualmente qual turno marcar (sempre usa "agora").
-- Atalhos para outras ações (criar pedido, etc) — pode entrar numa segunda fase como long-press.
-- Animação de partículas/confete na confirmação.
+- Reescrever `prayer-data.ts` (consultas usam `slot_id` mas todas já filtram por valores válidos).
+- UI para escolher manualmente o turno ao orar fora do turno reservado.
