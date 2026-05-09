@@ -1,12 +1,16 @@
 import { Flame } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchUserStreak } from "@/lib/prayer-data";
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
+import { progressToNext } from "@/lib/streak-milestones";
 
 export const StreakFlame = () => {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [prayedToday, setPrayedToday] = useState(false);
   const [streak, setStreak] = useState(0);
   const [igniting, setIgniting] = useState(false);
@@ -51,17 +55,22 @@ export const StreakFlame = () => {
 
   if (!user) return null;
 
-  return (
-    <div
+  const { next: nextGoal, pct, remaining } = progressToNext(streak);
+
+  const handleClick = () => {
+    navigate("/dashboard#streak");
+  };
+
+  const trigger = (
+    <button
+      type="button"
+      onClick={handleClick}
       aria-label={prayedToday
-        ? `Sequência de ${streak} dia${streak === 1 ? "" : "s"} — orou hoje`
-        : "Marque sua oração para acender a chama"}
-      title={prayedToday
-        ? `🔥 ${streak} dia${streak === 1 ? "" : "s"} de vigília — orou hoje`
-        : "Marque como orado para acender sua chama"}
+        ? `Sequência de ${streak} dia${streak === 1 ? "" : "s"} — orou hoje. Toque para ver sua jornada.`
+        : "Acenda sua chama hoje. Toque para ver sua jornada."}
       className={cn(
-        "relative inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border transition-colors",
-        prayedToday ? "border-secondary/40 bg-secondary/5" : "border-border/40"
+        "relative inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border transition-all hover:scale-105 active:scale-95 cursor-pointer",
+        prayedToday ? "border-secondary/40 bg-secondary/5 hover:border-secondary/70" : "border-border/40 hover:border-border"
       )}
     >
       <span className="relative inline-flex h-5 w-5 items-center justify-center">
@@ -88,6 +97,69 @@ export const StreakFlame = () => {
       )}>
         {streak}<span className="text-[10px] font-normal opacity-70">d</span>
       </span>
-    </div>
+    </button>
+  );
+
+  return (
+    <HoverCard openDelay={120} closeDelay={80}>
+      <HoverCardTrigger asChild>{trigger}</HoverCardTrigger>
+      <HoverCardContent
+        align="end"
+        sideOffset={10}
+        className="hidden md:block w-72 glass border-border/60 p-4"
+      >
+        <div className="flex items-start justify-between gap-3 mb-3">
+          <div>
+            <p className="text-xs uppercase tracking-wider text-secondary">Sua chama</p>
+            <p className="font-serif text-2xl leading-none mt-1">
+              {streak}
+              <span className="text-base font-normal text-muted-foreground"> {streak === 1 ? "dia" : "dias"}</span>
+            </p>
+          </div>
+          <Flame
+            fill="currentColor"
+            className={cn(
+              "h-8 w-8 shrink-0",
+              prayedToday ? "text-secondary drop-shadow-[0_0_10px_hsl(var(--secondary)/0.7)]" : "text-muted-foreground/40"
+            )}
+          />
+        </div>
+
+        <p className={cn(
+          "text-sm mb-3",
+          prayedToday ? "text-flag-green" : "text-muted-foreground"
+        )}>
+          {prayedToday ? "✓ Você já orou hoje" : "Acenda sua chama orando hoje"}
+        </p>
+
+        {nextGoal ? (
+          <div className="space-y-1.5">
+            <div className="flex items-baseline justify-between text-xs">
+              <span className="text-muted-foreground">
+                Próxima meta: <span className="text-foreground font-medium">{nextGoal.title}</span>
+              </span>
+              <span className="text-gold font-medium tabular-nums">{nextGoal.days}d</span>
+            </div>
+            <div className="h-1.5 w-full rounded-full bg-border/40 overflow-hidden">
+              <div
+                className="h-full bg-gradient-gold transition-all duration-500"
+                style={{ width: `${pct}%` }}
+              />
+            </div>
+            <p className="text-[11px] text-muted-foreground">
+              Faltam <span className="text-foreground font-medium">{remaining}</span> {remaining === 1 ? "dia" : "dias"}
+            </p>
+          </div>
+        ) : (
+          <p className="text-sm text-gold">Você alcançou todos os marcos. Glória!</p>
+        )}
+
+        <div className="mt-3 pt-3 border-t border-border/40">
+          <span className="text-xs text-secondary hover:underline cursor-pointer" onClick={handleClick}>
+            Ver minha jornada →
+          </span>
+        </div>
+      </HoverCardContent>
+    </HoverCard>
   );
 };
