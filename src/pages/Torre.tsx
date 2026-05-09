@@ -12,6 +12,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { detectGender } from "@/lib/gender";
 import { OrphanSlotCallout } from "@/components/OrphanSlotCallout";
+import { PrayingNowMural } from "@/components/PrayingNowMural";
 
 const Torre = () => {
   const { user, loading: authLoading } = useAuth();
@@ -279,6 +280,7 @@ const Torre = () => {
         ) : (
         <>
         {/* Convocação: turno órfão mais próximo */}
+        <PrayingNowMural className="mb-4" />
         <OrphanSlotCallout
           slots={slots}
           onCover={(s) => setSelected(s)}
