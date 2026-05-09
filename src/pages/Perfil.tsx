@@ -201,6 +201,8 @@ const Perfil = () => {
 
         <PartnerInviteSection />
 
+        <div className="glass rounded-2xl p-8 mb-6 space-y-4">
+          <p className="text-xs uppercase tracking-wider text-secondary">Dados</p>
           <div className="space-y-1.5">
             <Label htmlFor="full_name">Nome completo</Label>
             <Input

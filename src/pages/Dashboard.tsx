@@ -5,6 +5,7 @@ import { PrayerClock } from "@/components/PrayerClock";
 import { verseOfDay, formatSlotTime, fetchUserStreak, fetchSlotsWithReservations, fetchBatonForUser, fetchPrayerEcho, type PrayerSlot, type BatonInfo, type PrayerEcho } from "@/lib/prayer-data";
 import { BatonBanner } from "@/components/BatonBanner";
 import { PrayerEchoCard } from "@/components/PrayerEchoCard";
+import { PartnerCard } from "@/components/PartnerCard";
 import { Calendar, Check, Clock, Flame, Heart, Trophy, Undo2 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useEffect, useState, useCallback } from "react";
@@ -198,6 +199,7 @@ const Dashboard = () => {
         </div>
 
         <PrayerEchoCard data={echo} />
+        <PartnerCard />
         <BatonBanner info={baton} />
 
         {/* Próximo turno */}
