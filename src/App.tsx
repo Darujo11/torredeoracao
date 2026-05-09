@@ -41,6 +41,7 @@ const App = () => (
             <Route path="/admin/membros" element={<AdminRoute><AdminMembros /></AdminRoute>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
+          <Footer />
           <MobileTabBar />
         </AuthProvider>
       </BrowserRouter>
