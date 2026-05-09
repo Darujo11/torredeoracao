@@ -60,13 +60,15 @@ export const Header = () => {
     <header className="sticky top-0 z-50 glass">
       <div className="container relative flex h-16 items-center justify-between px-3 sm:px-6">
         <Link to="/" className="flex items-center gap-2 group min-w-0">
-          <img
-            src={logo}
-            alt="Vida Nova Guarus"
-            loading="eager"
-            decoding="async"
-            className="h-9 w-9 object-contain shrink-0 drop-shadow-[0_0_6px_hsl(var(--secondary)/0.35)]"
-          />
+          <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[hsl(40_30%_96%)] ring-1 ring-secondary/40 shadow-[0_0_12px_hsl(var(--secondary)/0.35)]">
+            <img
+              src={logo}
+              alt="Vida Nova Guarus"
+              loading="eager"
+              decoding="async"
+              className="h-9 w-9 object-contain"
+            />
+          </span>
           <span className="font-serif text-base sm:text-xl font-semibold tracking-wide truncate">
             <span className="hidden sm:inline">Torre de Oração </span>
             <span className="sm:hidden">Torre </span>
