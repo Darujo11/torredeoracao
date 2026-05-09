@@ -215,6 +215,17 @@ const Torre = () => {
               next.add(row.slot_id);
               return next;
             });
+            if (user && row.user_id === user.id) {
+              setPrayedHistory((prev) => {
+                const next = new Map(prev);
+                const cur = next.get(row.slot_id);
+                next.set(row.slot_id, {
+                  count: (cur?.count ?? 0) + 1,
+                  lastAt: row.prayed_at ?? new Date().toISOString(),
+                });
+                return next;
+              });
+            }
           }
 
           if (ts < mountedAt.current - 5000) return;
