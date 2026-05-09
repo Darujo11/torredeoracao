@@ -91,9 +91,16 @@ export const Header = () => {
             </Link>
           ))}
         </nav>
+        {user && (
+          <div className="md:hidden absolute left-1/2 -translate-x-1/2 top-1/2 -translate-y-1/2 pointer-events-auto">
+            <StreakFlame />
+          </div>
+        )}
         {user ? (
           <div className="flex items-center gap-2">
-            <StreakFlame />
+            <div className="hidden md:block">
+              <StreakFlame />
+            </div>
             <DropdownMenu>
             <DropdownMenuTrigger className="outline-none inline-flex items-center justify-center h-11 w-11 rounded-full">
               <Avatar className="h-9 w-9 border border-border/60">
