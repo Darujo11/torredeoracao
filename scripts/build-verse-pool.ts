@@ -5,7 +5,7 @@
  *
  * The output is consumed by VerseRotator.tsx — no runtime network calls.
  */
-import { writeFileSync, mkdirSync } from "node:fs";
+import { writeFileSync, readFileSync, existsSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 
 const API = "http://167.88.42.134:3000/api";
