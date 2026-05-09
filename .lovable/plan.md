@@ -1,34 +1,35 @@
 ## Objetivo
-Substituir a chama ao lado de "Torre 24h" no `Header` pela logo "Vida Nova Guarus" enviada, e centralizar o título no menu.
+Criar um rodapé global com informações da igreja Vida Nova Guarus, endereço, horários e links para redes sociais.
 
-## Passos
+## Novo componente: `src/components/Footer.tsx`
+Rodapé responsivo, alinhado ao design system (tokens semânticos, sem cores hardcoded), em três blocos:
 
-1. **Otimizar e salvar a logo**
-   - Copiar `user-uploads://hf_...png` para `/tmp/logo-raw.png`.
-   - Usar `imagemagick` (via `nix run nixpkgs#imagemagick`) para:
-     - Recortar transparência extra (`-trim`).
-     - Redimensionar para 256x256 (suficiente para exibir ~40px com retina).
-     - Salvar como PNG otimizado em `src/assets/logo-vida-nova.png` (esperado < 30 KB).
-   - Manter fundo transparente (já é PNG transparente).
+1. **Identidade** — logo (`@/assets/logo-vida-nova.png`, ~h-12) + nome "Vida Nova Guarus" em `font-serif text-gold`, e parágrafo curto:
+   > "Comunidade evangélica em Campos dos Goytacazes-RJ. Cultos focados em Palavra, comunhão e adoração."
 
-2. **Atualizar `src/components/Header.tsx`**
-   - Importar a logo: `import logo from "@/assets/logo-vida-nova.png"`.
-   - Remover o ícone `Flame` do `lucide-react` no import (continua usado em outras partes? não, só no link do logo — remover do import).
-   - Reestruturar o layout do header para 3 colunas, com o título centralizado:
-     ```
-     [logo + Torre 24h]      [nav links]      [streak + avatar]
-     ```
-     Manter `justify-between` mas envolver o `<nav>` com `absolute left-1/2 -translate-x-1/2` para centralizar de fato em telas md+. Em mobile, o nav já está oculto, então o título fica naturalmente à esquerda com a logo.
-   - Substituir `<Flame ... />` por `<img src={logo} alt="Vida Nova Guarus" className="h-9 w-9 object-contain shrink-0" />`.
-   - Manter `loading="eager"` e `decoding="async"`.
+2. **Endereço & Cultos**
+   - Ícone `MapPin` + "Av. Carlos Alberto Chebabe, 566 — Guarus, Campos dos Goytacazes-RJ"
+   - Ícone `Calendar` + "Cultos aos domingos e quartas-feiras"
+   - Ícone `User` + "Pr. Eliab Corrêa"
+   - O endereço vira link para Google Maps (`https://www.google.com/maps/search/?api=1&query=...`).
 
-3. **Verificação**
-   - Rodar `ls -lh src/assets/logo-vida-nova.png` para confirmar tamanho final.
-   - Conferir visualmente no preview (mobile 390px e desktop) que:
-     - A logo aparece nítida ao lado do nome.
-     - "Torre 24h" fica centralizado no desktop entre logo (esquerda) e avatar/streak (direita).
-     - Nada quebra o layout em mobile.
+3. **Redes sociais** — título "Siga-nos" + dois botões circulares (`size-10 rounded-full border border-border/50 hover:bg-secondary/10 hover:text-secondary transition`):
+   - Instagram → `https://www.instagram.com/vng_guarus/` (ícone `Instagram` do lucide-react)
+   - Facebook → `https://www.facebook.com/guarus.vng.9/` (ícone `Facebook`)
+   - Ambos com `target="_blank" rel="noopener noreferrer"` e `aria-label`.
+
+**Barra inferior**: separador + linha pequena com `© {ano} Vida Nova Guarus — Torre de Oração 24h`, em `text-xs text-muted-foreground`.
+
+**Layout**: `<footer class="mt-16 border-t border-border/40 bg-background/60">` com `container py-10 grid gap-8 md:grid-cols-3`. Em mobile vira coluna única, centralizado. Padding inferior extra (`pb-24 md:pb-10`) para não ficar atrás do `MobileTabBar`.
+
+## Integração: `src/App.tsx`
+Importar `Footer` e renderizar uma única vez ao final do layout, depois das rotas e antes do `MobileTabBar`, para aparecer em todas as páginas. (Confirmar a estrutura do App ao implementar — caso o `Header`/`MobileTabBar` estejam em wrapper, colocar o `Footer` no mesmo wrapper.)
+
+## SEO
+- Tag `<address>` semântica em volta do bloco de endereço.
+- `aria-label="Rodapé"` no `<footer>`.
 
 ## Fora de escopo
-- Trocar a chama no rodapé/MobileTabBar ou o ícone do componente `StreakFlame` (esses continuam como chamas).
-- Trocar o favicon ou metadados do site.
+- Formulário de contato/newsletter.
+- Mapa embutido (apenas link).
+- Links para Pedidos/Comunidade no rodapé (já existem no menu).
