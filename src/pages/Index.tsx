@@ -8,9 +8,13 @@ import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
 import heroImg from "@/assets/torre-hero.jpg";
 import { useAuth } from "@/hooks/useAuth";
+import { OrphanSlotCallout } from "@/components/OrphanSlotCallout";
+import { DailyDevotional } from "@/components/DailyDevotional";
+import { useNavigate } from "react-router-dom";
 
 const Index = () => {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [slots, setSlots] = useState<PrayerSlot[]>([]);
   useEffect(() => {
     fetchSlotsWithReservations()
@@ -112,8 +116,20 @@ const Index = () => {
                 Reservar um horário <ArrowRight className="ml-2 h-4 w-4" />
               </Link>
             </Button>
+
+            <OrphanSlotCallout
+              slots={slots}
+              onCover={(s) => navigate(`/torre?reserve=${s.index}`)}
+              onSeeAll={() => navigate("/torre")}
+              className="mt-6"
+            />
           </div>
         </div>
+      </section>
+
+      {/* DEVOCIONAL DO DIA */}
+      <section className="container py-8 md:py-16 px-4">
+        <DailyDevotional />
       </section>
 
       {/* FEATURES */}

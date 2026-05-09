@@ -8,13 +8,15 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { Users, Flame, Check } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { detectGender } from "@/lib/gender";
+import { OrphanSlotCallout } from "@/components/OrphanSlotCallout";
 
 const Torre = () => {
   const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [slots, setSlots] = useState<PrayerSlot[]>([]);
   const [selected, setSelected] = useState<PrayerSlot | null>(null);
   const [loading, setLoading] = useState(true);
@@ -166,6 +168,21 @@ const Torre = () => {
 
   useEffect(() => { if (!authLoading) load(); }, [authLoading]);
 
+  // Deep-link: ?reserve=NN abre o dialog do slot correspondente
+  useEffect(() => {
+    if (loading || slots.length === 0) return;
+    const r = searchParams.get("reserve");
+    if (!r) return;
+    const idx = Number(r);
+    const target = slots.find((s) => s.index === idx);
+    if (target) {
+      setSelected(target);
+      const next = new URLSearchParams(searchParams);
+      next.delete("reserve");
+      setSearchParams(next, { replace: true });
+    }
+  }, [loading, slots, searchParams, setSearchParams]);
+
   // Realtime: atualiza grade quando reservas mudam e notifica orações concluídas
   useEffect(() => {
     const reloadDebounced = (() => {
@@ -261,6 +278,14 @@ const Torre = () => {
           <p className="text-center text-muted-foreground">Carregando a Torre…</p>
         ) : (
         <>
+        {/* Convocação: turno órfão mais próximo */}
+        <OrphanSlotCallout
+          slots={slots}
+          onCover={(s) => setSelected(s)}
+          onSeeAll={() => document.getElementById("grade-slots")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+          className="mb-8"
+        />
+
         {/* Grade completa de 96 turnos com slot atual em destaque */}
         <section id="grade-slots" className="mb-16">
           <div className="flex items-end justify-between mb-6 flex-wrap gap-4">
