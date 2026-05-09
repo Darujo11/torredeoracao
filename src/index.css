@@ -130,5 +130,5 @@ html { -webkit-tap-highlight-color: transparent; }
   .pb-safe-tabbar { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 5rem); }
 }
 @media (max-width: 767px) {
-  body { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 4.5rem); }
+  body { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 5.5rem); }
 }
