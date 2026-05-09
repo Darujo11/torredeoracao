@@ -8,7 +8,7 @@
 import { writeFileSync, readFileSync, existsSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 
-const API = "http://167.88.42.134:3000/api";
+const API = "https://biblia.autozapx.com/api";
 const VERSIONS = ["nvi", "acf", "aa"] as const;
 const OUT = "src/lib/bible/verses-pool.json";
 
@@ -157,7 +157,7 @@ async function main() {
       const text = await fetchVerse(v, abbrev, ch, n);
       if (!text || text.startsWith("{")) { ok = false; break; }
       entry[v] = text;
-      await sleep(800); // be very gentle with rate limit
+      await sleep(200);
     }
     if (ok) {
       if (!existing[key]) out.push(entry);
