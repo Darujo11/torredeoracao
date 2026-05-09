@@ -1,83 +1,122 @@
-# Plano — Chama viva, grade com memória e atalho de check-in
 
-Três frentes pequenas que reforçam identidade e reduzem fricção do hábito.
+# Plano — Versículo do dia + Página de Bíblia (abibliadigital)
 
----
-
-## 1. Tooltip da chama no header (com próxima meta) + tap no mobile
-
-Hoje o `StreakFlame` mostra apenas `5d` sem contexto. Vamos transformá-lo em um micro-painel:
-
-- **Desktop (hover):** popover (Radix `HoverCard`) com:
-  - Título: "Sua chama" + número exato de dias.
-  - Status do dia: "Você já orou hoje" ✅ ou "Acenda sua chama hoje".
-  - **Próxima meta** com barra de progresso, escolhida dinamicamente entre marcos: 3, 7, 14, 21, 30, 60, 100, 180, 365 dias. Texto: "Faltam X dias para *Atalaia Fiel* (30d)".
-  - Link "Ver minha jornada" → `/dashboard#streak`.
-- **Mobile (tap):** o `StreakFlame` vira `<button>` que navega para `/dashboard#streak` (mesmo destino do link). Sem popover no toque para evitar conflito com o navegação.
-- Reaproveita `streak`, `prayedToday` e marcos já listados em `Dashboard.tsx` (Atalaia Fiel etc.) — extrai a lista de marcos para `src/lib/streak-milestones.ts` para fonte única.
-- Em `Dashboard.tsx`, adicionar `id="streak"` na seção de sequência/badges para o scroll-to-anchor.
-
-Sem mudança de schema. Componentes Radix já presentes no shadcn (verificar `src/components/ui/hover-card.tsx`; criar se faltar).
+Integração da API pública do `abibliadigital` para:
+1. Card "Versículo do dia" na **Torre** e **Dashboard** (lista curada de versículos de intercessão).
+2. Página dedicada `/biblia` para leitura livre (livro → capítulo → versículos).
+3. Seletor de tradução (padrão **NVI**, com **ACF**, **ARA/RA**, **NVI**, **AA** disponíveis).
 
 ---
 
-## 2. Marcador histórico "você já orou aqui" na grade da Torre
+## Decisão técnica importante: como lidar com o token
 
-Hoje `prayedSlotIds` (Torre) marca apenas turnos orados **hoje** (zera à meia-noite). Adicionar uma camada de **memória de longo prazo**:
+A API exige `Authorization: Bearer <token>` em quase todos os endpoints. Como o **Lovable Cloud está desativado** neste projeto (não temos edge functions), há duas opções práticas:
 
-- Nova função `fetchPrayedSlotIdsHistory(userId, days = 90)` em `src/lib/prayer-data.ts` que retorna `Map<slot_id, { count: number, lastAt: string }>` consultando `prayed_slots_public` (mesma view já usada) com `gte("prayed_at", now - 90d)` e `eq("user_id", userId)`.
-- Em `Torre.tsx`, novo state `prayedHistory` carregado uma vez por sessão (ou ao logar). Não precisa de realtime — atualiza junto com `fetchPrayedSlotIdsToday()` no INSERT.
-- Renderização discreta no `<button>` do slot:
-  - Ponto pequeno no canto inferior-esquerdo (`absolute bottom-1 left-1`) com `Sparkle`/`Dot` em `text-flag-green/60`, **só** quando `prayedHistory.has(s.id)` e **não** for `isPrayed` de hoje (para não duplicar com o `Check`).
-  - `title` adiciona: "Você já orou neste turno N vez(es) — última em DD/MM".
-  - Adicionar entrada na legenda: "● Já orou aqui antes".
-- Sem custos de migração; só leitura adicional limitada a 90 dias.
+- **(A) Token público no frontend** — o token gratuito é cadastrado em `abibliadigital.com.br`. Como ele é gratuito, descartável e tem rate limit modesto, pode viver em `import.meta.env.VITE_BIBLIA_TOKEN` e ser commitado no `.env`. Risco: token visível no bundle (qualquer um pode usar a sua cota).
+- **(B) Pré-renderizar versículos curados** — buscar uma vez (script local) o texto dos ~60 versículos da lista curada em NVI/ACF/ARA e salvar em `src/lib/bible/curated-verses.json`. Para a leitura livre da página `/biblia`, aí sim usar token público (A) só nessa rota.
+
+**Proposta:** **híbrida (B + A)**. O "Versículo do dia" (que é o principal) **não depende de rede** — vem do JSON bundleado, então funciona offline e nunca quebra. A página `/biblia` (uso ocasional) faz fetch direto com o token público.
+
+Antes de codar, você precisa criar a conta e gerar o token em https://www.abibliadigital.com.br/. Vou pedir via formulário seguro de secret na hora de implementar.
 
 ---
 
-## 3. Atalho PWA de check-in (sem service worker)
+## 1. Lista curada (`src/lib/bible/curated-verses.ts`)
 
-A app ainda não é PWA. Adicionar **apenas instalabilidade** (manifest-only, sem service worker) — abordagem recomendada quando offline não é necessário, evitando os problemas conhecidos de SW em iframes de preview.
+Array de ~60 referências de intercessão/vigília, cada item com `{ book, chapter, number }`. Exemplos:
 
-> **Aviso ao usuário:** widgets reais de lockscreen no Android/iOS exigem app nativo (Capacitor + WidgetKit/AppWidget) e não são possíveis com PWA pura. O que oferecemos aqui é o equivalente prático: **ícone instalável na home + atalho rápido de check-in** (long-press no ícone no Android Pixel/Samsung). No iOS o atalho aparece como item da app na busca; o check-in fica a 1 toque após abrir.
+- Salmo 91:1-2, Isaías 41:10, Isaías 62:6, Filipenses 4:6-7, 1 Tessalonicenses 5:17,
+  Mateus 7:7, Tiago 5:16, Mateus 18:19-20, Efésios 6:18, Hebreus 4:16,
+  Colossenses 4:2, Romanos 8:26-28, 2 Crônicas 7:14, Salmo 5:3, Salmo 27:1,
+  Salmo 46:10, Provérbios 3:5-6, Lamentações 3:22-23, Jeremias 33:3, Mateus 6:33...
 
-Componentes:
+Seleção determinística pelo dia do ano (mesma técnica de `devotionals.ts`, linha 213-217 → reutilizar `todayKey`).
 
-- `public/manifest.webmanifest` com:
-  - `name`, `short_name: "Torre 24h"`, `theme_color`, `background_color` (puxar do design system).
-  - `display: "standalone"`, `start_url: "/torre?src=pwa"`.
-  - **`shortcuts`**:
-    1. `"Check-in agora"` → `/checkin?src=shortcut` (ícone chama).
-    2. `"Ver Torre"` → `/torre`.
-    3. `"Pedidos"` → `/pedidos`.
-  - Ícones 192/512 + maskable. Geração via `imagegen` reaproveitando a chama dourada do logo, salvos em `public/icons/`.
-- `index.html`: `<link rel="manifest" ...>`, `<meta name="theme-color">`, `apple-touch-icon`, `apple-mobile-web-app-capable`.
-- **Nova rota `/checkin`** (`src/pages/Checkin.tsx`):
-  - Tela full-screen com chama grande pulsando, nome do usuário e botão único "🔥 Acendi minha chama hoje".
-  - Se já orou hoje, exibe estado celebrativo "Sua chama já está acesa — Xd" + CTA "Ir para a Torre".
-  - Ao confirmar: insere `prayer_logs` (mesma função usada em Torre — extrair `logPrayer()` para `src/lib/prayer-data.ts` se ainda inline), dispara `window.dispatchEvent(new Event("prayer:logged"))`, mostra confirmação e oferece "Fechar" (`window.close()` em standalone) ou "Ir para Torre".
-  - Disponível também via deep link normal (não só PWA), permitindo widget de homescreen (atalho criado pelo usuário) apontar para essa URL.
-- Rota adicionada em `src/App.tsx` dentro de `<ProtectedRoute>` (redireciona para login com `?next=/checkin` se não autenticado).
-- **Sem `vite-plugin-pwa`, sem `sw.js`** — apenas o manifest. Isso evita os problemas de cache no preview e mantém deploy limpo.
+## 2. Conteúdo dos versículos (`src/lib/bible/verses.json`)
+
+Estrutura:
+```json
+{
+  "is/41/10": {
+    "nvi": { "ref": "Isaías 41:10", "text": "Não tema..." },
+    "acf": { "ref": "Isaías 41:10", "text": "..." },
+    "ara": { "ref": "Isaías 41:10", "text": "..." }
+  }
+}
+```
+
+Geração: script `scripts/fetch-curated-verses.ts` que lê a lista curada, faz fetch para cada `{version}/{book}/{chapter}/{number}` e salva o JSON. Roda **uma vez localmente** (não em runtime); o resultado é commitado.
+
+## 3. Componente `VerseOfDay.tsx`
+
+- `Card` com:
+  - Eyebrow "Versículo do dia" + data por extenso (`pt-BR`).
+  - Texto em destaque (fonte serif, mesma estética do `DailyDevotional`).
+  - Referência abaixo, em dourado.
+  - Seletor de tradução (`Tabs` ou `Select` pequeno) — NVI / ACF / ARA. Persiste em `localStorage` (`bible:version`).
+  - Botões: **Copiar**, **Compartilhar** (Web Share API com fallback para copiar), **Abrir no contexto** → leva para `/biblia?ref=is/41/10`.
+- Sem chamadas de rede para esse card.
+
+Inserção:
+- **Torre.tsx** — acima do `OrphanSlotCallout`, abaixo do `PrayingNowMural`.
+- **Dashboard.tsx** — em uma das colunas iniciais.
+
+## 4. Página `/biblia` (`src/pages/Biblia.tsx`)
+
+UI de leitura livre, layout em duas colunas (mobile = stacked):
+
+- **Sidebar / topo:** seletor de tradução, busca de livro (`Input` com filtro), lista de livros agrupados (Antigo/Novo Testamento) — `GET /books` (cacheado em React Query).
+- **Centro:** ao escolher um livro, mostra grade de capítulos (1..N de `book.chapters`). Ao escolher capítulo, lista dos versículos vindos de `GET /verses/{version}/{book}/{chapter}`.
+- Suporte a deep link `?ref=is/41/10` que abre direto no versículo, com scroll-into-view e highlight.
+- Skeleton loaders enquanto carrega; toast de erro se a API falhar (com botão retry).
+
+## 5. Cliente da API (`src/lib/bible/client.ts`)
+
+```ts
+const BASE = "https://www.abibliadigital.com.br/api";
+const token = import.meta.env.VITE_BIBLIA_TOKEN;
+
+export async function listBooks() { ... }
+export async function getChapter(version: string, abbrev: string, chapter: number) { ... }
+```
+
+Headers: `Authorization: Bearer ${token}`. Tratamento padrão de 401/429.
+
+## 6. Estado global da tradução
+
+Hook simples `useBibleVersion()` em `src/lib/bible/use-version.ts` que lê/escreve `localStorage` e expõe `{ version, setVersion }`. Usado por `VerseOfDay` e `Biblia.tsx`.
+
+## 7. Navegação
+
+- `Header.tsx` e `MobileTabBar.tsx` — adicionar item "Bíblia" → `/biblia` (ícone `BookOpen` do lucide).
+- `App.tsx` — registrar rota `/biblia` dentro de `<ProtectedRoute>` (mesma proteção do resto).
 
 ---
 
 ## Arquivos
 
 **Novos**
-- `src/lib/streak-milestones.ts`
-- `src/components/StreakHoverCard.tsx` (popover desktop)
-- `src/pages/Checkin.tsx`
-- `public/manifest.webmanifest`
-- `public/icons/icon-192.png`, `icon-512.png`, `icon-maskable-512.png` (gerados)
-- (se faltar) `src/components/ui/hover-card.tsx`
+- `src/lib/bible/curated-verses.ts` — lista de 60 referências.
+- `src/lib/bible/verses.json` — texto pré-gerado (NVI/ACF/ARA).
+- `src/lib/bible/client.ts` — cliente da API para a página de leitura.
+- `src/lib/bible/use-version.ts` — hook de seleção de tradução.
+- `src/components/VerseOfDay.tsx` — card do dia.
+- `src/pages/Biblia.tsx` — leitor.
+- `scripts/fetch-curated-verses.ts` — script local one-shot (não roda em produção).
 
 **Modificados**
-- `src/components/StreakFlame.tsx` — wrapper com `HoverCard` (md+) e `onClick`→navigate (mobile).
-- `src/lib/prayer-data.ts` — `fetchPrayedSlotIdsHistory()`, possivelmente `logPrayer()`.
-- `src/pages/Torre.tsx` — usa histórico, marca discreta, legenda, carregamento.
-- `src/pages/Dashboard.tsx` — `id="streak"` na seção; consumir `streak-milestones.ts`.
-- `src/App.tsx` — rota `/checkin`.
-- `index.html` — link manifest, meta theme-color, apple touch icons.
+- `src/pages/Torre.tsx` — insere `<VerseOfDay />`.
+- `src/pages/Dashboard.tsx` — insere `<VerseOfDay variant="compact" />`.
+- `src/App.tsx` — rota `/biblia`.
+- `src/components/Header.tsx`, `src/components/MobileTabBar.tsx` — link "Bíblia".
 
-Sem migrações de banco. Sem novas dependências (HoverCard já é parte do shadcn padrão).
+**Secrets**
+- `VITE_BIBLIA_TOKEN` — solicitado via `add_secret` na hora de implementar (token público gerado em https://www.abibliadigital.com.br/).
+
+Sem dependências novas. Sem migrações. Sem Lovable Cloud.
+
+---
+
+## O que você precisa fazer antes de aprovar
+
+Criar conta gratuita em **https://www.abibliadigital.com.br/** e clicar em "Generate Token" para ter o JWT em mãos. Quando aprovar este plano, vou abrir o formulário de secret para você colar o token com segurança.
