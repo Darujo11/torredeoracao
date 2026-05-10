@@ -629,3 +629,170 @@ export async function userHasAnyReservation(userId: string): Promise<boolean> {
     .eq("user_id", userId);
   return (count ?? 0) > 0;
 }
+
+// ---------- Engajamento (métricas do usuário) ----------
+export interface MetricPeriods {
+  today: number;
+  d7: number;
+  d30: number;
+  total: number;
+}
+
+export interface EngagementSeriesPoint {
+  date: string;
+  label: string;
+  likesReceived: number;
+  likesSent: number;
+  prayersReceived: number;
+  prayersSent: number;
+  commentsReceived: number;
+  commentsSent: number;
+  active: 0 | 1;
+}
+
+export interface EngagementMetrics {
+  kpis: {
+    likes: { received: MetricPeriods; sent: MetricPeriods };
+    prayers: { received: MetricPeriods; sent: MetricPeriods };
+    comments: { received: MetricPeriods; sent: MetricPeriods };
+    requestsPublished: MetricPeriods;
+    activeDays30d: number;
+    streak: number;
+  };
+  series: EngagementSeriesPoint[];
+}
+
+const dayKey = (iso: string | Date) => {
+  const d = typeof iso === "string" ? new Date(iso) : iso;
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const da = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${da}`;
+};
+
+const dayLabel = (key: string) => {
+  const [, m, d] = key.split("-");
+  return `${d}/${m}`;
+};
+
+function aggregate(timestamps: string[], days30Start: Date) {
+  const today = dayKey(new Date());
+  const now = Date.now();
+  const ms7 = 7 * 24 * 60 * 60 * 1000;
+  const ms30 = 30 * 24 * 60 * 60 * 1000;
+  const periods: MetricPeriods = { today: 0, d7: 0, d30: 0, total: timestamps.length };
+  const byDay = new Map<string, number>();
+  timestamps.forEach((iso) => {
+    const t = new Date(iso).getTime();
+    const k = dayKey(iso);
+    if (k === today) periods.today += 1;
+    if (now - t <= ms7) periods.d7 += 1;
+    if (now - t <= ms30) periods.d30 += 1;
+    if (t >= days30Start.getTime()) byDay.set(k, (byDay.get(k) ?? 0) + 1);
+  });
+  return { periods, byDay };
+}
+
+export async function fetchEngagementMetrics(userId: string): Promise<EngagementMetrics> {
+  const days30Start = new Date();
+  days30Start.setDate(days30Start.getDate() - 29);
+  days30Start.setHours(0, 0, 0, 0);
+  const sinceIso = days30Start.toISOString();
+
+  // Pedidos do usuário (para "recebidos")
+  const { data: myReqs } = await supabase
+    .from("prayer_requests")
+    .select("id, created_at")
+    .eq("author_id", userId);
+  const myReqIds = (myReqs ?? []).map((r: any) => r.id as string);
+
+  const empty = { data: [] as any[] };
+  const queries: any[] = [
+    supabase.from("prayer_request_likes" as any).select("created_at").eq("user_id", userId).gte("created_at", sinceIso),
+    supabase.from("request_supporters").select("created_at").eq("user_id", userId).gte("created_at", sinceIso),
+    supabase.from("prayer_request_comments" as any).select("created_at").eq("user_id", userId).gte("created_at", sinceIso),
+    supabase.from("prayer_logs").select("prayed_at").eq("user_id", userId).gte("prayed_at", sinceIso),
+    myReqIds.length
+      ? supabase.from("prayer_request_likes" as any).select("created_at").in("request_id", myReqIds).neq("user_id", userId).gte("created_at", sinceIso)
+      : Promise.resolve(empty),
+    myReqIds.length
+      ? supabase.from("request_supporters").select("created_at").in("request_id", myReqIds).neq("user_id", userId).gte("created_at", sinceIso)
+      : Promise.resolve(empty),
+    myReqIds.length
+      ? supabase.from("prayer_request_comments" as any).select("created_at").in("request_id", myReqIds).neq("user_id", userId).gte("created_at", sinceIso)
+      : Promise.resolve(empty),
+    // totals (count head)
+    supabase.from("prayer_request_likes" as any).select("id", { count: "exact", head: true }).eq("user_id", userId),
+    supabase.from("request_supporters").select("id", { count: "exact", head: true }).eq("user_id", userId),
+    supabase.from("prayer_request_comments" as any).select("id", { count: "exact", head: true }).eq("user_id", userId),
+    myReqIds.length
+      ? supabase.from("prayer_request_likes" as any).select("id", { count: "exact", head: true }).in("request_id", myReqIds).neq("user_id", userId)
+      : Promise.resolve({ count: 0 }),
+    myReqIds.length
+      ? supabase.from("request_supporters").select("id", { count: "exact", head: true }).in("request_id", myReqIds).neq("user_id", userId)
+      : Promise.resolve({ count: 0 }),
+    myReqIds.length
+      ? supabase.from("prayer_request_comments" as any).select("id", { count: "exact", head: true }).in("request_id", myReqIds).neq("user_id", userId)
+      : Promise.resolve({ count: 0 }),
+    fetchUserStreak(userId).catch(() => 0),
+  ];
+  const [
+    likesSent30, supSent30, comSent30, logs30,
+    likesRcv30, supRcv30, comRcv30,
+    likesSentTotal, supSentTotal, comSentTotal,
+    likesRcvTotal, supRcvTotal, comRcvTotal,
+    streak,
+  ] = await Promise.all(queries);
+
+  const ts = (rows: any[], col: string) => (rows ?? []).map((r: any) => r[col] as string);
+
+  const likesSent = aggregate(ts(likesSent30.data, "created_at"), days30Start);
+  const supSent  = aggregate(ts(supSent30.data,  "created_at"), days30Start);
+  const comSent  = aggregate(ts(comSent30.data,  "created_at"), days30Start);
+  const likesRcv = aggregate(ts(likesRcv30.data, "created_at"), days30Start);
+  const supRcv   = aggregate(ts(supRcv30.data,   "created_at"), days30Start);
+  const comRcv   = aggregate(ts(comRcv30.data,   "created_at"), days30Start);
+  const reqsAgg  = aggregate(ts(myReqs ?? [],    "created_at"), days30Start);
+  const logsAgg  = aggregate(ts(logs30.data,     "prayed_at"),  days30Start);
+
+  // Override totals com count exato
+  likesSent.periods.total = likesSentTotal.count ?? likesSent.periods.total;
+  supSent.periods.total   = supSentTotal.count   ?? supSent.periods.total;
+  comSent.periods.total   = comSentTotal.count   ?? comSent.periods.total;
+  likesRcv.periods.total  = likesRcvTotal.count  ?? likesRcv.periods.total;
+  supRcv.periods.total    = supRcvTotal.count    ?? supRcv.periods.total;
+  comRcv.periods.total    = comRcvTotal.count    ?? comRcv.periods.total;
+
+  // Series: 30 dias
+  const series: EngagementSeriesPoint[] = [];
+  const cursor = new Date(days30Start);
+  for (let i = 0; i < 30; i++) {
+    const k = dayKey(cursor);
+    series.push({
+      date: k,
+      label: dayLabel(k),
+      likesReceived: likesRcv.byDay.get(k) ?? 0,
+      likesSent: likesSent.byDay.get(k) ?? 0,
+      prayersReceived: supRcv.byDay.get(k) ?? 0,
+      prayersSent: supSent.byDay.get(k) ?? 0,
+      commentsReceived: comRcv.byDay.get(k) ?? 0,
+      commentsSent: comSent.byDay.get(k) ?? 0,
+      active: (logsAgg.byDay.get(k) ?? 0) > 0 ? 1 : 0,
+    });
+    cursor.setDate(cursor.getDate() + 1);
+  }
+
+  const activeDays30d = series.reduce((acc, p) => acc + p.active, 0);
+
+  return {
+    kpis: {
+      likes:    { received: likesRcv.periods, sent: likesSent.periods },
+      prayers:  { received: supRcv.periods,   sent: supSent.periods },
+      comments: { received: comRcv.periods,   sent: comSent.periods },
+      requestsPublished: reqsAgg.periods,
+      activeDays30d,
+      streak: streak as number,
+    },
+    series,
+  };
+}
