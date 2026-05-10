@@ -261,8 +261,12 @@ export function PedidoCard({
               Ver {r.commentsCount === 1 ? "1 comentário" : `todos os ${r.commentsCount} comentários`}
             </button>
           )}
-        </div>
-      )}
+          {r.likesCount > 0 && (
+            <span>
+              <span className="font-medium text-foreground/90">{r.likesCount}</span>{" "}
+              {r.likesCount === 1 ? "curtida" : "curtidas"}
+            </span>
+          )}
 
       {/* Comments */}
       {visibleComments.length > 0 && (
