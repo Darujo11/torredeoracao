@@ -26,15 +26,19 @@ export const MobileTabBar = () => {
   const [pulse, setPulse] = useState(false);
 
   const checkToday = useCallback(async () => {
-    if (!user) { setPrayedToday(false); return; }
+    if (!user) { setPrayedToday(false); setHasReservation(null); return; }
     const startOfDay = new Date();
     startOfDay.setHours(0, 0, 0, 0);
-    const { count } = await supabase
-      .from("prayer_logs")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", user.id)
-      .gte("prayed_at", startOfDay.toISOString());
+    const [{ count }, hasRes] = await Promise.all([
+      supabase
+        .from("prayer_logs")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", user.id)
+        .gte("prayed_at", startOfDay.toISOString()),
+      userHasAnyReservation(user.id).catch(() => false),
+    ]);
     setPrayedToday((count ?? 0) > 0);
+    setHasReservation(hasRes);
   }, [user]);
 
   useEffect(() => { checkToday(); }, [checkToday, pathname]);
