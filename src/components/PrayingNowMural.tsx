@@ -253,13 +253,17 @@ export const PrayingNowMural = ({ className }: { className?: string }) => {
   const visible = presences.slice(0, 8);
   const isEmpty = total === 0 && !iAmIn;
 
+  const canEnter = !!user && isOwner;
   const ctaButton = !iAmIn ? (
     <Button
       size="sm"
       onClick={enter}
+      title={!user ? "Faça login" : !isOwner ? "Este turno não é seu — reserve na agenda" : undefined}
       className={cn(
         "bg-flag-green text-background hover:bg-flag-green/90",
-        "shadow-[0_0_18px_hsl(var(--flag-green)/0.45)]",
+        canEnter
+          ? "shadow-[0_0_18px_hsl(var(--flag-green)/0.45)]"
+          : "opacity-50 hover:bg-flag-green",
       )}
     >
       <Flame className="h-3.5 w-3.5 mr-1.5" /> Estou orando agora
