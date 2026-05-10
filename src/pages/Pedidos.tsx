@@ -11,6 +11,8 @@ import {
   fetchPrayerRequests,
   fetchMySupportedRequestIds,
   supportRequest,
+  likeRequest,
+  unlikeRequest,
   type PrayerComment,
   type PrayerRequest,
 } from "@/lib/prayer-data";
