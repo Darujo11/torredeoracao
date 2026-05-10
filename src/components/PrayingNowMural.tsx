@@ -237,12 +237,17 @@ export const PrayingNowMural = ({ className }: { className?: string }) => {
     setCommentsOpen(true);
   };
 
-  // Auto-opt-in se já consentiu antes
+  // Auto-opt-in se já consentiu antes E for dono do slot atual
   useEffect(() => {
     try {
-      if (localStorage.getItem(OPT_IN_KEY) === "1" && user && profile) setIAmIn(true);
+      if (localStorage.getItem(OPT_IN_KEY) === "1" && user && profile && isOwner) {
+        setIAmIn(true);
+      } else if (!isOwner && iAmIn) {
+        setIAmIn(false);
+        try { localStorage.removeItem(OPT_IN_KEY); } catch {}
+      }
     } catch {}
-  }, [user?.id, profile?.name]);
+  }, [user?.id, profile?.name, isOwner]);
 
   const time = formatSlotTime(slotIdx * 15);
   const visible = presences.slice(0, 8);
