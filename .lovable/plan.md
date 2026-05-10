@@ -1,28 +1,59 @@
-## Corrigir nota da Bíblia
+## Tema de leitura na Bíblia
 
-### Problema
+Permitir trocar o fundo (e cor do texto) durante a leitura de um capítulo, com 4 opções e persistência.
 
-Em `src/components/bible/HighlightToolbar.tsx`, o contêiner raiz do toolbar tem:
+### Opções de tema
 
-```tsx
-<div role="dialog" ... onMouseDown={(e) => e.preventDefault()}>
-```
+- **Padrão** — segue o app (fundo escuro atual)
+- **Sépia** — bege claro com texto marrom (papel envelhecido, clássico de leitura)
+- **Claro** — branco quente com texto cinza-escuro
+- **Noite** — preto profundo com texto cinza-claro (melhor para ler no escuro)
 
-Esse `preventDefault` no `mousedown` do contêiner inteiro existe para preservar a seleção de texto enquanto o usuário escolhe a cor. Mas como ele é aplicado no **dialog inteiro**, também impede o `<Textarea>` de receber foco — por isso a digitação na nota não funciona. Ao clicar "Salvar", `note.trim()` é vazio e vira `null`, ou seja, nenhuma nota é salva.
+### UX
 
-### Correção (1 arquivo, mudança mínima)
+- Botão com ícone `Palette` (lucide) no header sticky do leitor (`ChapterReaderView`), ao lado das abas NVI/ACF/ARA.
+- Abre um `DropdownMenu` com as 4 opções; a atual fica marcada.
+- Aplica-se **só** à área de leitura (o `<section>` do leitor + header sticky), não à página inteira nem à lista de livros — assim o app mantém sua identidade.
+- Preferência salva em `localStorage` (`bible:reader-theme`), recuperada na próxima visita.
+- Respeita destaques coloridos da Bíblia (gold/blue/green/rose) — nas variantes claras eles ficam um pouco mais saturados via tokens já existentes.
 
-`src/components/bible/HighlightToolbar.tsx`:
+### Implementação
 
-1. Remover o `onMouseDown` do `<div role="dialog">` raiz.
-2. Aplicar `onMouseDown={(e) => e.preventDefault()}` **apenas nos botões de cor** (`<button>` das bolinhas) e no botão "📝 Nota" — esses são os controles que precisam preservar a seleção do texto antes de salvar.
-3. O `<Textarea>` e os botões "Salvar/Cancelar/Remover" ficam livres para receber foco e funcionar normalmente. Quando o modo de nota está ativo, a seleção original do navegador já não é necessária (o `pendingRange` foi capturado no estado do componente pai no momento da seleção).
+**Novo arquivo `src/lib/bible/use-reader-theme.ts`**
+- Hook leve `useReaderTheme()` retornando `{ theme, setTheme }`, com tipo `ReaderTheme = "default" | "sepia" | "light" | "night"`.
+- Lê/grava em `localStorage` e dispara um `storage`-like event interno para múltiplas instâncias.
+
+**Tokens em `src/index.css`**
+- Adicionar 3 escopos de classe (default = sem classe):
+  - `.reader-sepia { --reader-bg: 40 35% 92%; --reader-fg: 28 25% 18%; --reader-muted: 28 15% 38%; --reader-verse-num: 28 70% 40%; }`
+  - `.reader-light { --reader-bg: 40 20% 98%; --reader-fg: 220 15% 15%; --reader-muted: 220 10% 40%; --reader-verse-num: 35 80% 45%; }`
+  - `.reader-night { --reader-bg: 222 30% 6%; --reader-fg: 30 15% 88%; --reader-muted: 30 8% 60%; --reader-verse-num: 43 80% 60%; }`
+- Quando nenhuma classe estiver presente, as variáveis caem em `transparent`/herança (ou seja, segue o tema do app).
+
+**Edição em `src/pages/Biblia.tsx` (ChapterReaderView)**
+- `const { theme, setTheme } = useReaderTheme();`
+- Envolver o `<section>` com `className={cn("reader-scope", theme !== "default" && `reader-${theme}`)}`.
+- No CSS adicionar:
+  ```css
+  .reader-scope[class*="reader-"] {
+    background: hsl(var(--reader-bg));
+    color: hsl(var(--reader-fg));
+    border-radius: 12px;
+    padding: 8px 16px 24px;
+    transition: background-color .25s, color .25s;
+  }
+  .reader-scope[class*="reader-"] .text-foreground\/95,
+  .reader-scope[class*="reader-"] .prose-bible { color: hsl(var(--reader-fg)); }
+  .reader-scope[class*="reader-"] .text-secondary { color: hsl(var(--reader-verse-num)); }
+  .reader-scope[class*="reader-"] .text-muted-foreground { color: hsl(var(--reader-muted)); }
+  .reader-scope[class*="reader-"] .glass { background: hsl(var(--reader-bg) / 0.85); }
+  ```
+- Adicionar o `DropdownMenu` no header sticky com 4 itens (ícone + label + check da opção ativa).
 
 ### Validação
 
-- Selecionar trecho → escolher cor: continua funcionando (seleção preservada via `preventDefault` nos botões de cor).
-- Selecionar trecho → "📝 Nota" → digitar → Salvar: nota é persistida com o texto digitado.
-- Editar destaque existente clicando no `<mark>`: abrir nota, editar texto, salvar.
-- Indicador 📝 ao lado do versículo aparece e a aba "Notas" do perfil lista o conteúdo.
-
-Sem mudanças em banco, hook `use-highlights`, `HighlightedVerse`, ou em `Biblia.tsx`.
+- Trocar entre as 4 opções aplica imediatamente o fundo e a cor do texto na área de leitura.
+- Preferência persiste após F5.
+- Header (top do site) e nav inferior continuam com o tema do app.
+- Destaques coloridos (gold/blue/green/rose) e o `<mark>` continuam legíveis em cada tema.
+- Trocar de capítulo ou versão mantém o tema escolhido.
