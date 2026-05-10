@@ -316,7 +316,7 @@ export function PedidoCard({
                 <span className="text-foreground/85 break-words">{c.content}</span>
                 <div className="text-[10px] text-muted-foreground mt-0.5">há {c.createdAt}</div>
               </div>
-              {currentUser?.id === c.userId && (
+              {(currentUser?.id === c.userId || isAdmin) && (
                 <button
                   onClick={() => removeComment(c)}
                   className="opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-destructive p-1"
