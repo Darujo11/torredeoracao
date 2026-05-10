@@ -16,19 +16,18 @@ import {
 } from "@/lib/prayer-data";
 import { Plus } from "lucide-react";
 import { useEffect, useState } from "react";
-import { cn } from "@/lib/utils";
+
 import { useAuth } from "@/hooks/useAuth";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { PedidoCard } from "@/components/pedidos/PedidoCard";
 
-const CATS = ["Todos", "Saúde", "Família", "Trabalho", "Espiritual", "Gratidão", "Outro"] as const;
+
 
 const Pedidos = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [filter, setFilter] = useState<(typeof CATS)[number]>("Todos");
   const [requests, setRequests] = useState<PrayerRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
@@ -120,7 +119,6 @@ const Pedidos = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
 
-  const list = filter === "Todos" ? requests : requests.filter((r) => r.category === filter);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -199,23 +197,7 @@ const Pedidos = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 mb-5">
-          <div className="flex-1 flex gap-2 overflow-x-auto pb-1 -mx-1 px-1 scrollbar-none">
-            {CATS.map((c) => (
-              <button
-                key={c}
-                onClick={() => setFilter(c)}
-                className={cn(
-                  "px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap transition-all",
-                  filter === c
-                    ? "bg-gradient-gold text-secondary-foreground shadow-glow font-medium"
-                    : "glass text-muted-foreground hover:text-foreground border border-border/40",
-                )}
-              >
-                {c}
-              </button>
-            ))}
-          </div>
+        <div className="flex justify-end mb-5">
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
               <Button className="hidden md:inline-flex bg-gradient-gold text-secondary-foreground shadow-glow shrink-0">
@@ -256,11 +238,11 @@ const Pedidos = () => {
 
         {loading ? (
           <p className="text-center text-muted-foreground py-12">Carregando…</p>
-        ) : list.length === 0 ? (
-          <p className="text-center text-muted-foreground py-12">Nenhum pedido nesta categoria ainda.</p>
+        ) : requests.length === 0 ? (
+          <p className="text-center text-muted-foreground py-12">Nenhum pedido ainda.</p>
         ) : (
           <div className="space-y-5">
-            {list.map((r) => (
+            {requests.map((r) => (
               <PedidoCard
                 key={r.id}
                 request={r}
