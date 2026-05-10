@@ -6,6 +6,7 @@ import { verseOfDay, formatSlotTime, fetchUserStreak, fetchSlotsWithReservations
 import { BatonBanner } from "@/components/BatonBanner";
 import { PrayerEchoCard } from "@/components/PrayerEchoCard";
 import { PartnerCard } from "@/components/PartnerCard";
+import { FavoritesSection } from "@/components/bible/FavoritesSection";
 import { Calendar, Check, Clock, Flame, Heart, Trophy, Undo2 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useEffect, useState, useCallback } from "react";
@@ -285,6 +286,8 @@ const Dashboard = () => {
             </div>
           </div>
         </div>
+
+        <FavoritesSection className="mt-4 md:mt-6" />
 
         {/* Círculo de Oração 24h */}
         <div className="glass rounded-xl p-5 md:p-8 mt-4 md:mt-6">
