@@ -100,7 +100,7 @@ export const VerseRotator = ({ className }: Props) => {
       </div>
 
       <div className="flex items-center justify-between gap-2 mt-5">
-        <Button asChild variant="ghost" size="sm" className="h-8 px-2 text-xs text-muted-foreground hover:text-secondary">
+        <Button asChild variant="outline" size="sm" className="h-8 px-3 text-xs border-secondary/40 text-secondary hover:bg-secondary hover:text-secondary-foreground hover:border-secondary transition-colors">
           <Link to="/biblia">
             <BookOpen className="h-3.5 w-3.5 mr-1.5" /> Bíblia completa
           </Link>
