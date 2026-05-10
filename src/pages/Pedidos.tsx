@@ -37,6 +37,7 @@ const Pedidos = () => {
   const [me, setMe] = useState<{ name: string; avatar: string | null }>({ name: "Intercessor", avatar: null });
   const [mySupports, setMySupports] = useState<Set<string>>(new Set());
   const [justPrayed, setJustPrayed] = useState<string | null>(null);
+  const [justLiked, setJustLiked] = useState<string | null>(null);
 
   useEffect(() => {
     if (!user) return;
