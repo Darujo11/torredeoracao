@@ -13,6 +13,7 @@ const Checkin = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [prayedToday, setPrayedToday] = useState<boolean | null>(null);
+  const [hasReservation, setHasReservation] = useState<boolean | null>(null);
   const [streak, setStreak] = useState(0);
   const [marking, setMarking] = useState(false);
   const [justMarked, setJustMarked] = useState(false);
