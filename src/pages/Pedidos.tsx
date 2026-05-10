@@ -254,11 +254,11 @@ const Pedidos = () => {
 
         {loading ? (
           <p className="text-center text-muted-foreground py-12">Carregando…</p>
-        ) : list.length === 0 ? (
-          <p className="text-center text-muted-foreground py-12">Nenhum pedido nesta categoria ainda.</p>
+        ) : requests.length === 0 ? (
+          <p className="text-center text-muted-foreground py-12">Nenhum pedido ainda.</p>
         ) : (
           <div className="space-y-5">
-            {list.map((r) => (
+            {requests.map((r) => (
               <PedidoCard
                 key={r.id}
                 request={r}
