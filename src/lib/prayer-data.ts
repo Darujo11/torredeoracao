@@ -354,6 +354,14 @@ export async function deleteComment(commentId: string) {
   if (error) throw error;
 }
 
+export async function deletePrayerRequest(requestId: string) {
+  const { error } = await supabase
+    .from("prayer_requests")
+    .delete()
+    .eq("id", requestId);
+  if (error) throw error;
+}
+
 // ---------- Eco de oração: quem orou pelos meus pedidos hoje ----------
 export interface PrayerEchoItem {
   requestId: string;
