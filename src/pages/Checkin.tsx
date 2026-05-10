@@ -184,7 +184,7 @@ const Checkin = () => {
               className="bg-gradient-gold text-secondary-foreground shadow-glow text-base px-8 h-14 rounded-full"
             >
               <Flame className="mr-2 h-5 w-5" fill="currentColor" />
-              {marking ? "Acendendo…" : "Acendi minha chama hoje"}
+              {marking ? "Acendendo…" : hasReservation === false ? "Ir à agenda" : "Acendi minha chama hoje"}
             </Button>
             {nextGoal && (
               <p className="text-xs text-muted-foreground mt-6">
