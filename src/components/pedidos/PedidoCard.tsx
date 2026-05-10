@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Pin, MessageCircle, Share2, Trash2, HandHeart, Heart } from "lucide-react";
+import { Pin, MessageCircle, Share2, Trash2, HandHeart, Heart, Shield } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   addComment,
   deleteComment,
+  deletePrayerRequest,
   fetchCommentsForRequest,
   type PrayerComment,
   type PrayerRequest,
@@ -34,11 +35,13 @@ interface Props {
   pulse: boolean;
   likePulse: boolean;
   currentUser: { id: string; name: string; avatar: string | null } | null;
+  isAdmin?: boolean;
   onPray: (id: string) => void;
   onToggleLike: (id: string) => void;
   onCommentAdded: (c: PrayerComment) => void;
   onCommentDeleted: (commentId: string, requestId: string) => void;
   onRequireLogin: () => void;
+  onRequestDeleted?: (id: string) => void;
 }
 
 export function PedidoCard({
