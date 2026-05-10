@@ -1,18 +1,24 @@
 ## Mudança
 
-Adicionar a seção **"Meus favoritos"** também no `/dashboard` (Meu Painel), reutilizando o mesmo componente já usado em `/perfil`.
+Aplicar um efeito de **brilho dourado pulsante** na palavra "Oração" do título `A Torre de Oração` na página `/torre` (componente `TorreHero` em `src/pages/Torre.tsx`, linha 529).
 
-## Refator
+## Implementação
 
-- Extrair o `FavoritesSection` que hoje vive dentro de `src/pages/Perfil.tsx` para um componente próprio: `src/components/bible/FavoritesSection.tsx`.
-- Importar e renderizar em:
-  - `src/pages/Perfil.tsx` (onde já está hoje, sem mudança visual).
-  - `src/pages/Dashboard.tsx`, inserido como um novo card `glass` logo **abaixo** do bloco "Nenhum turno reservado / sequência de oração" e **acima** dos próximos cards (linha ~290), para ficar visível sem rolar muito.
+1. Em `tailwind.config.ts`, adicionar uma keyframe nova `gold-glow` que faz o `text-shadow` pulsar entre dois estados (sutil → intenso) usando `hsl(var(--secondary))`. Período ~3s, `ease-in-out infinite`. Registrar como `animation: { "gold-glow": "gold-glow 3s ease-in-out infinite" }`.
 
-## Comportamento
+2. Em `src/pages/Torre.tsx`, trocar:
+   ```
+   <span className="text-gold">Oração</span>
+   ```
+   por:
+   ```
+   <span className="text-gold animate-gold-glow bg-clip-text">Oração</span>
+   ```
+   (mantém `text-gold` que já é o gradiente dourado existente; o `text-shadow` do keyframe gera o halo).
 
-- O hook `useFavorites` já tem cache em memória compartilhado entre componentes; abrir o Dashboard usa o mesmo cache do Perfil/Bíblia (sem fetch duplicado).
-- Estado vazio mantém a mesma mensagem ("Toque na ⭐ ao ler a Bíblia").
-- Botões "Abrir" (deep-link) e "Remover" funcionam igual.
+3. Sem mexer em mais nada (drop-shadow do `<h1>` continua para legibilidade sobre a imagem).
 
-Sem mudança de banco. Apenas refator + import no Dashboard.
+## Visual esperado
+
+- Halo dourado quente em torno das letras, intensificando e diminuindo lentamente — efeito "vela/candeeiro" combinando com o tema da Torre.
+- Não distrai (3s de ciclo, opacidade controlada), mas chama o olhar para a palavra-chave.
