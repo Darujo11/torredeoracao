@@ -20,6 +20,7 @@ import { Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { useAuth } from "@/hooks/useAuth";
+import { useUserRole } from "@/hooks/useUserRole";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -29,6 +30,7 @@ import { PedidoCard } from "@/components/pedidos/PedidoCard";
 
 const Pedidos = () => {
   const { user } = useAuth();
+  const { isAdmin } = useUserRole();
   const navigate = useNavigate();
   const [requests, setRequests] = useState<PrayerRequest[]>([]);
   const [loading, setLoading] = useState(true);
@@ -293,11 +295,13 @@ const Pedidos = () => {
                 pulse={justPrayed === r.id}
                 likePulse={justLiked === r.id}
                 currentUser={currentUser}
+                isAdmin={isAdmin}
                 onPray={support}
                 onToggleLike={toggleLike}
                 onCommentAdded={handleCommentAdded}
                 onCommentDeleted={handleCommentDeleted}
                 onRequireLogin={() => navigate("/login")}
+                onRequestDeleted={(id) => setRequests((prev) => prev.filter((x) => x.id !== id))}
               />
             ))}
           </div>
