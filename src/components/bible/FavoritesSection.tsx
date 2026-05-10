@@ -30,6 +30,7 @@ export const FavoritesSection = ({ className }: Props) => {
         <TabsList>
           <TabsTrigger value="verses">Versículos {verses.length > 0 && `(${verses.length})`}</TabsTrigger>
           <TabsTrigger value="chapters">Capítulos {chapters.length > 0 && `(${chapters.length})`}</TabsTrigger>
+          <TabsTrigger value="notes">Notas {notes.length > 0 && `(${notes.length})`}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="verses" className="mt-4 space-y-3">
