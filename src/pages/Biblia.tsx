@@ -5,7 +5,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ArrowLeft, ChevronLeft, ChevronRight, Copy, BookOpen, Search } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Copy, BookOpen, Search, Palette, Check } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { useReaderTheme, READER_THEMES } from "@/lib/bible/use-reader-theme";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useBibleVersion, type BibleVersion } from "@/lib/bible/use-version";
