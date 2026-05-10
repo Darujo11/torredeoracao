@@ -50,11 +50,13 @@ export function PedidoCard({
   pulse,
   likePulse,
   currentUser,
+  isAdmin,
   onPray,
   onToggleLike,
   onCommentAdded,
   onCommentDeleted,
   onRequireLogin,
+  onRequestDeleted,
 }: Props) {
   const [expanded, setExpanded] = useState(false);
   const [showAllComments, setShowAllComments] = useState(false);
@@ -121,6 +123,17 @@ export function PedidoCard({
       await deleteComment(c.id);
       onCommentDeleted(c.id, r.id);
       setAllComments((prev) => prev?.filter((x) => x.id !== c.id) ?? null);
+    } catch (e: any) {
+      toast.error(e?.message ?? "Não foi possível apagar");
+    }
+  };
+
+  const removeRequest = async () => {
+    if (!confirm("Apagar este pedido de oração? Esta ação não pode ser desfeita.")) return;
+    try {
+      await deletePrayerRequest(r.id);
+      toast.success("Pedido removido.");
+      onRequestDeleted?.(r.id);
     } catch (e: any) {
       toast.error(e?.message ?? "Não foi possível apagar");
     }
