@@ -1,24 +1,37 @@
-# Corrigir broadcast de likes/comentários do mural
+# Permitir marcar oração a qualquer hora, exigindo ≥1 slot reservado
 
-## Causa
-Em `PrayingNowMural.tsx`, `broadcastRef.current?.send(...)` é chamado sem aguardar o canal atingir o estado `SUBSCRIBED`. O remetente vê suas próprias mensagens porque `broadcast.self = true` ecoa localmente, mas os outros clientes só recebem se o `send` foi de fato roteado pelo servidor Realtime — o que exige canal já assinado e retorna `"ok" | "timed out" | "error"`.
+## Situação atual
+`Checkin.checkin()` e `MobileTabBar.handleQuickPray()` já registram a oração a qualquer momento (anexam ao slot do horário atual ou um fallback). **Não há regra de tempo a remover.** Falta apenas exigir que o usuário tenha reservado pelo menos 1 turno antes.
 
-## Mudanças (`src/components/PrayingNowMural.tsx`)
+## Mudanças
 
-1. **Estado `broadcastReady`** (`useState(false)`), resetado em cada troca de `slotIdx`.
-2. No `useEffect` do canal `mural:slot:{slotIdx}`:
-   - Trocar `channel.subscribe()` por `channel.subscribe((status) => { if (status === "SUBSCRIBED") setBroadcastReady(true); })`.
-   - Limpar `setBroadcastReady(false)` no cleanup.
-3. Tornar `toggleLike` e `sendComment` `async` e:
-   - Bloquear se `!broadcastReady` com toast `"Conectando ao mural… tente de novo em instantes."`
-   - Usar `await broadcastRef.current.send({...})` e checar retorno; se diferente de `"ok"`, `toast.error("Falha ao enviar, verifique sua conexão.")` e (no comment) reverter `setDraft`/cooldown.
-4. Desabilitar visualmente o botão de enviar comentário e o coração enquanto `!broadcastReady` (com `disabled` + opacity).
-5. Pequeno log `console.warn` quando `send` falhar, para facilitar debug futuro.
+### 1. Helper compartilhado em `src/lib/prayer-data.ts`
+```ts
+export async function userHasAnyReservation(userId: string): Promise<boolean> {
+  const { count } = await supabase
+    .from("slot_reservations")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userId);
+  return (count ?? 0) > 0;
+}
+```
+
+### 2. `src/components/MobileTabBar.tsx`
+- Em `handleQuickPray`, antes do insert em `prayer_logs`:
+  - Chamar `userHasAnyReservation(user.id)`.
+  - Se `false`: `toast.info("Reserve um turno antes de marcar sua oração", { description: "Escolha pelo menos 1 horário na agenda da Torre.", action: { label: "Ir à agenda", onClick: () => navigate("/torre#agenda") } })` e `setMarking(false); return;`.
+- Cache leve por sessão: `useState<boolean | null>(null)` chamado `hasReservation`, populado junto com `checkToday()`. Botão FAB fica com `opacity-60` e abre o mesmo toast quando `hasReservation === false`.
+
+### 3. `src/pages/Checkin.tsx`
+- Mesmo helper na função `checkin()`. Se `false`, toast com ação "Ir à agenda" → `navigate("/torre#agenda")`.
+- Em `load()`, popular `hasReservation` para desabilitar o botão "Acendi minha chama hoje" e mostrar mensagem alternativa: "Reserve pelo menos 1 turno na agenda antes de marcar sua oração."
+
+### 4. Mensagem do mural (já implementado) continua igual — não muda.
 
 ## Não muda
-- Schema, tabelas, escopo (segue efêmero por slot).
-- Regra de dono do slot, presença, perfil.
-- UI fora desses controles.
+- Schema, RLS, presença, mural, lógica de horário do log.
+- Marcação continua permitida em qualquer horário; apenas adiciona a precondição de ter reservado.
 
 ## Verificação
-Após aplicar, abrir duas abas (uma logada como dono do slot atual, outra como outro usuário logado) e confirmar que likes e comentários aparecem em ambas em tempo real.
+- Usuário sem reservas: FAB e botão de check-in mostram toast pedindo reserva.
+- Usuário com ≥1 reserva: registra normalmente em qualquer horário.
