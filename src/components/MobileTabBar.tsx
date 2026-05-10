@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback } from "react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
+import { userHasAnyReservation } from "@/lib/prayer-data";
 import { toast } from "sonner";
 
 const leftTabs = [
