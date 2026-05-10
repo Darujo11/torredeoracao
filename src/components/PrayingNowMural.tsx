@@ -286,7 +286,9 @@ export const PrayingNowMural = ({ className }: { className?: string }) => {
       {isEmpty ? (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <p className="text-sm text-muted-foreground">
-            Ninguém está marcando presença agora. Quer ser o primeiro?
+            {user && !isOwner
+              ? "Este turno é de outro intercessor. Reserve seu horário na agenda."
+              : "Ninguém está marcando presença agora. Quer ser o primeiro?"}
           </p>
           <div className="sm:shrink-0">{ctaButton}</div>
         </div>
