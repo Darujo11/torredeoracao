@@ -176,6 +176,32 @@ const Pedidos = () => {
     }
   };
 
+  const toggleLike = async (id: string) => {
+    if (!user) { navigate("/login"); return; }
+    const target = requests.find((r) => r.id === id);
+    if (!target) return;
+    const wasLiked = target.likedByMe;
+    setJustLiked(id);
+    setTimeout(() => setJustLiked((cur) => (cur === id ? null : cur)), 600);
+    setRequests((prev) => prev.map((r) =>
+      r.id === id
+        ? { ...r, likedByMe: !wasLiked, likesCount: Math.max(0, r.likesCount + (wasLiked ? -1 : 1)) }
+        : r,
+    ));
+    try {
+      if (wasLiked) await unlikeRequest(id, user.id);
+      else await likeRequest(id, user.id);
+    } catch (e: any) {
+      console.error("toggleLike:", e);
+      toast.error(e?.message ?? "Não foi possível curtir");
+      setRequests((prev) => prev.map((r) =>
+        r.id === id
+          ? { ...r, likedByMe: wasLiked, likesCount: Math.max(0, r.likesCount + (wasLiked ? 1 : -1)) }
+          : r,
+      ));
+    }
+  };
+
   const handleCommentAdded = (c: PrayerComment) => {
     setRequests((prev) => prev.map((r) => {
       if (r.id !== c.requestId) return r;
