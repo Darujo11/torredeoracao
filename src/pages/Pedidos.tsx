@@ -291,8 +291,10 @@ const Pedidos = () => {
                 request={r}
                 prayed={mySupports.has(r.id)}
                 pulse={justPrayed === r.id}
+                likePulse={justLiked === r.id}
                 currentUser={currentUser}
                 onPray={support}
+                onToggleLike={toggleLike}
                 onCommentAdded={handleCommentAdded}
                 onCommentDeleted={handleCommentDeleted}
                 onRequireLogin={() => navigate("/login")}
