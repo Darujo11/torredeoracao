@@ -185,6 +185,20 @@ export const PrayingNowMural = ({ className }: { className?: string }) => {
       toast.info("Faça login para entrar no mural ao vivo.");
       return;
     }
+    if (!isOwner) {
+      toast.info("Este turno não é seu.", {
+        description: "Reserve este horário na agenda para marcar presença.",
+        action: {
+          label: "Ver agenda",
+          onClick: () => {
+            const el = document.getElementById("agenda");
+            if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+            else window.location.href = "/torre#agenda";
+          },
+        },
+      });
+      return;
+    }
     try { localStorage.setItem(OPT_IN_KEY, "1"); } catch {}
     setIAmIn(true);
   };
