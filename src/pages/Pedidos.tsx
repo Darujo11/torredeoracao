@@ -6,14 +6,22 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { createPrayerRequest, fetchPrayerRequests, fetchMySupportedRequestIds, supportRequest, type PrayerRequest } from "@/lib/prayer-data";
-import { Pin } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import {
+  createPrayerRequest,
+  fetchPrayerRequests,
+  fetchMySupportedRequestIds,
+  supportRequest,
+  type PrayerComment,
+  type PrayerRequest,
+} from "@/lib/prayer-data";
+import { Plus } from "lucide-react";
+import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { PedidoCard } from "@/components/pedidos/PedidoCard";
 
 const CATS = ["Todos", "Saúde", "Família", "Trabalho", "Espiritual", "Gratidão", "Outro"] as const;
 
@@ -25,7 +33,7 @@ const Pedidos = () => {
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState({ title: "", description: "", category: "Outro" as PrayerRequest["category"], isAnonymous: false });
-  const [myName, setMyName] = useState<string>("Intercessor");
+  const [me, setMe] = useState<{ name: string; avatar: string | null }>({ name: "Intercessor", avatar: null });
   const [mySupports, setMySupports] = useState<Set<string>>(new Set());
   const [justPrayed, setJustPrayed] = useState<string | null>(null);
 
@@ -33,7 +41,7 @@ const Pedidos = () => {
     if (!user) return;
     supabase
       .from("profiles")
-      .select("full_name, phone")
+      .select("full_name, phone, avatar_url")
       .eq("id", user.id)
       .maybeSingle()
       .then(({ data }) => {
@@ -41,23 +49,12 @@ const Pedidos = () => {
         if (!d) return;
         const digits = (d.phone ?? "").replace(/\D/g, "");
         const looksLikePhone = d.full_name && digits && d.full_name.replace(/\D/g, "") === digits;
-        setMyName(!d.full_name || looksLikePhone ? "Intercessor" : d.full_name);
+        setMe({
+          name: !d.full_name || looksLikePhone ? "Intercessor" : d.full_name,
+          avatar: d.avatar_url ?? null,
+        });
       });
   }, [user]);
-
-  useEffect(() => {
-    const channel = supabase
-      .channel("request_supporters_changes")
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "request_supporters" }, () => load())
-      .subscribe();
-    return () => { supabase.removeChannel(channel); };
-  }, []);
-
-  const shortName = (full: string) => {
-    const parts = full.trim().split(/\s+/);
-    if (parts.length === 1) return parts[0];
-    return `${parts[0]} ${parts[parts.length - 1][0]}.`;
-  };
 
   const load = async () => {
     setLoading(true);
@@ -72,6 +69,56 @@ const Pedidos = () => {
     }
   };
   useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [user?.id]);
+
+  // Realtime: comments + supporters
+  useEffect(() => {
+    const ch = supabase
+      .channel("pedidos_feed_changes")
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "request_supporters" }, () => load())
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "prayer_request_comments" }, (payload) => {
+        const c: any = payload.new;
+        if (!c) return;
+        // Skip our own optimistic updates
+        if (c.user_id === user?.id) return;
+        setRequests((prev) => prev.map((r) => {
+          if (r.id !== c.request_id) return r;
+          if (r.recentComments.some((x) => x.id === c.id)) return r;
+          return {
+            ...r,
+            commentsCount: r.commentsCount + 1,
+            recentComments: [
+              ...r.recentComments.slice(-1), // keep newest of previous as context
+              {
+                id: c.id,
+                requestId: c.request_id,
+                userId: c.user_id,
+                authorName: "Intercessor",
+                authorAvatar: null,
+                content: c.content,
+                createdAt: "agora",
+                createdAtIso: c.created_at,
+              },
+            ],
+          };
+        }));
+      })
+      .on("postgres_changes", { event: "DELETE", schema: "public", table: "prayer_request_comments" }, (payload) => {
+        const c: any = payload.old;
+        if (!c) return;
+        setRequests((prev) => prev.map((r) => {
+          if (r.id !== c.request_id) return r;
+          if (!r.recentComments.some((x) => x.id === c.id) && r.commentsCount === 0) return r;
+          return {
+            ...r,
+            commentsCount: Math.max(0, r.commentsCount - 1),
+            recentComments: r.recentComments.filter((x) => x.id !== c.id),
+          };
+        }));
+      })
+      .subscribe();
+    return () => { supabase.removeChannel(ch); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
 
   const list = filter === "Todos" ? requests : requests.filter((r) => r.category === filter);
 
@@ -102,12 +149,11 @@ const Pedidos = () => {
     setTimeout(() => setJustPrayed((cur) => (cur === id ? null : cur)), 1200);
     setRequests((prev) => prev.map((r) => {
       if (r.id !== id) return r;
-      if (r.supporterNames.includes(myName)) return r;
-      return { ...r, supporterNames: [myName, ...r.supporterNames], supporters: r.supporters + 1 };
+      if (r.supporterNames.includes(me.name)) return r;
+      return { ...r, supporterNames: [me.name, ...r.supporterNames], supporters: r.supporters + 1 };
     }));
     try {
       await supportRequest(id, user.id);
-      load();
     } catch (e: any) {
       console.error("supportRequest:", e);
       toast.error(e?.message ?? "Não foi possível registrar seu apoio");
@@ -115,39 +161,66 @@ const Pedidos = () => {
     }
   };
 
+  const handleCommentAdded = (c: PrayerComment) => {
+    setRequests((prev) => prev.map((r) => {
+      if (r.id !== c.requestId) return r;
+      const next = [...r.recentComments.filter((x) => x.id !== c.id), c];
+      return {
+        ...r,
+        commentsCount: r.commentsCount + 1,
+        recentComments: next.slice(-2),
+      };
+    }));
+  };
+
+  const handleCommentDeleted = (commentId: string, requestId: string) => {
+    setRequests((prev) => prev.map((r) => {
+      if (r.id !== requestId) return r;
+      const had = r.recentComments.some((x) => x.id === commentId);
+      return {
+        ...r,
+        commentsCount: Math.max(0, r.commentsCount - 1),
+        recentComments: had ? r.recentComments.filter((x) => x.id !== commentId) : r.recentComments,
+      };
+    }));
+  };
+
+  const currentUser = user ? { id: user.id, name: me.name, avatar: me.avatar } : null;
+
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen pb-24">
       <Header />
-      <div className="container py-12 max-w-4xl">
-        <div className="text-center mb-10">
+      <div className="container py-10 max-w-2xl">
+        <div className="text-center mb-8">
           <p className="text-xs uppercase tracking-[0.25em] text-secondary mb-2">Mural</p>
-          <h1 className="font-serif text-4xl md:text-5xl mb-3">Pedidos de oração</h1>
-          <p className="verse text-muted-foreground">
+          <h1 className="font-serif text-3xl md:text-4xl mb-2">Pedidos de oração</h1>
+          <p className="verse text-muted-foreground text-sm">
             "Levai as cargas uns dos outros e cumprireis assim a lei de Cristo." — Gálatas 6:2
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2 justify-center mb-8">
-          {CATS.map((c) => (
-            <button
-              key={c}
-              onClick={() => setFilter(c)}
-              className={cn(
-                "px-4 py-1.5 rounded-full text-sm transition-all",
-                filter === c
-                  ? "bg-gradient-gold text-secondary-foreground shadow-glow"
-                  : "glass text-muted-foreground hover:text-foreground"
-              )}
-            >
-              {c}
-            </button>
-          ))}
-        </div>
-
-        <div className="flex justify-end mb-4">
+        <div className="flex items-center gap-2 mb-5">
+          <div className="flex-1 flex gap-2 overflow-x-auto pb-1 -mx-1 px-1 scrollbar-none">
+            {CATS.map((c) => (
+              <button
+                key={c}
+                onClick={() => setFilter(c)}
+                className={cn(
+                  "px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap transition-all",
+                  filter === c
+                    ? "bg-gradient-gold text-secondary-foreground shadow-glow font-medium"
+                    : "glass text-muted-foreground hover:text-foreground border border-border/40",
+                )}
+              >
+                {c}
+              </button>
+            ))}
+          </div>
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
-              <Button className="bg-gradient-gold text-secondary-foreground shadow-glow">+ Novo pedido</Button>
+              <Button className="hidden md:inline-flex bg-gradient-gold text-secondary-foreground shadow-glow shrink-0">
+                <Plus className="h-4 w-4 mr-1" /> Novo pedido
+              </Button>
             </DialogTrigger>
             <DialogContent className="glass border-secondary/30">
               <DialogHeader><DialogTitle className="font-serif text-2xl">Compartilhe um pedido</DialogTitle></DialogHeader>
@@ -182,72 +255,36 @@ const Pedidos = () => {
         </div>
 
         {loading ? (
-          <p className="text-center text-muted-foreground">Carregando…</p>
+          <p className="text-center text-muted-foreground py-12">Carregando…</p>
         ) : list.length === 0 ? (
-          <p className="text-center text-muted-foreground">Nenhum pedido nesta categoria ainda.</p>
+          <p className="text-center text-muted-foreground py-12">Nenhum pedido nesta categoria ainda.</p>
         ) : (
-        <div className="space-y-4">
-          {list.map((r) => (
-            <article key={r.id} className="glass rounded-xl p-6">
-              <div className="flex items-start justify-between gap-4 mb-3">
-                <div>
-                  <div className="flex items-center gap-2 mb-1">
-                    {r.isPinned && <Pin className="h-3.5 w-3.5 text-secondary" />}
-                    <span className="text-xs uppercase tracking-wider text-secondary">{r.category}</span>
-                    <span className="text-xs text-muted-foreground">• há {r.createdAt}</span>
-                  </div>
-                  <h3 className="font-serif text-2xl">{r.title}</h3>
-                  <p className="text-xs text-muted-foreground mt-1">por {r.author}</p>
-                </div>
-              </div>
-              <p className="text-muted-foreground leading-relaxed mb-4">{r.description}</p>
-              {(() => {
-                const prayed = mySupports.has(r.id);
-                const pulse = justPrayed === r.id;
-                return (
-                  <Button
-                    onClick={() => support(r.id)}
-                    variant="outline"
-                    size="sm"
-                    disabled={prayed}
-                    className={cn(
-                      "glass transition-all",
-                      prayed
-                        ? "border-flag-green/40 bg-flag-green/15 text-flag-green hover:text-flag-green disabled:opacity-100 cursor-default"
-                        : "border-secondary/30",
-                      pulse && "animate-scale-in"
-                    )}
-                  >
-                    🙏 {prayed ? "Você orou" : "Orei por você"} · {r.supporters}
-                  </Button>
-                );
-              })()}
-              {r.supporterNames.length > 0 && (
-                <div className="mt-3">
-                  <p className="text-[11px] uppercase tracking-wider text-secondary mb-1.5">Quem já orou</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {r.supporterNames.slice(0, 12).map((n, i) => (
-                      <span
-                        key={i}
-                        title={n}
-                        className="glass rounded-full px-2.5 py-0.5 text-xs text-foreground/80 border border-secondary/20"
-                      >
-                        {shortName(n)}
-                      </span>
-                    ))}
-                    {r.supporterNames.length > 12 && (
-                      <span className="rounded-full px-2.5 py-0.5 text-xs text-muted-foreground">
-                        +{r.supporterNames.length - 12}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              )}
-            </article>
-          ))}
-        </div>
+          <div className="space-y-5">
+            {list.map((r) => (
+              <PedidoCard
+                key={r.id}
+                request={r}
+                prayed={mySupports.has(r.id)}
+                pulse={justPrayed === r.id}
+                currentUser={currentUser}
+                onPray={support}
+                onCommentAdded={handleCommentAdded}
+                onCommentDeleted={handleCommentDeleted}
+                onRequireLogin={() => navigate("/login")}
+              />
+            ))}
+          </div>
         )}
       </div>
+
+      {/* Mobile FAB */}
+      <button
+        onClick={() => setOpen(true)}
+        className="md:hidden fixed bottom-24 right-5 z-40 h-14 w-14 rounded-full bg-gradient-gold text-secondary-foreground shadow-glow flex items-center justify-center active:scale-95 transition-transform"
+        aria-label="Novo pedido"
+      >
+        <Plus className="h-6 w-6" />
+      </button>
     </div>
   );
 };

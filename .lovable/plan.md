@@ -1,68 +1,77 @@
-## Buscar trechos na Bíblia
+## Pedidos como feed estilo Instagram
 
-Hoje o campo de busca da Bíblia procura **só nomes de livros**. Vamos adicionar busca **dentro do texto** dos versículos, em qualquer livro/capítulo, com snippet e link direto.
-
-### Limitação técnica e solução
-
-A API atual (`biblia.autozapx.com`) não tem endpoint de busca e tem limite de 20 req/h. Não dá para varrer ~1.189 capítulos online.
-
-**Solução**: carregar **sob demanda** o JSON completo da versão escolhida do projeto open-source `thiagobodruk/bible` (Creative Commons BY-NC, mesmas versões: NVI, ACF, AA — ~1.2 MB cada) via CDN jsDelivr, e indexar em memória.
-
-- URL: `https://cdn.jsdelivr.net/gh/thiagobodruk/bible@master/json/pt_<version>.json`
-- Carregamento assíncrono na primeira busca daquela versão; cache em memória + persistência via `Cache Storage API` (chave `bible-fts-<version>-v1`) para próximas sessões.
-- Estrutura: `[{ abbrev, book, chapters: [["v1", "v2", ...], ...] }]`.
+Redesenhar a página `/pedidos` como um feed social: card com avatar/nome/tempo, texto, ações (orar/comentar/compartilhar), contadores e thread de comentários inline com input para adicionar — tudo com realtime.
 
 ### UX
 
-**Onde aparece**:
-- Na tela inicial da Bíblia (`/biblia` sem livro selecionado), abaixo do campo de busca atual, um botão pequeno: **"🔎 Buscar nos textos da Bíblia"**. Quando o usuário digita algo, esse botão também aparece como sugestão: *"Buscar '<termo>' em todo o texto"*.
-- Quando ativado, abre uma nova view `BibleSearchView` (sem mudar de rota — controlada por param `?q=...&v=nvi`).
+**Layout**
+- Coluna única, `max-w-2xl`, espaçamento generoso entre cards.
+- Header da página: título compacto + chips de categoria + botão "+ Novo pedido" (no desktop) ou FAB flutuante no canto inferior direito (no mobile).
 
-**A view `BibleSearchView`**:
-- Cabeçalho com botão Voltar, campo de busca (focado), seletor de versão (NVI/ACF/ARA), opção *"palavra inteira"*.
-- Estado: carregando dataset (com barra de progresso "Preparando NVI… 1.2 MB"), digitando, resultados.
-- Resultados agrupados pelo livro: `Gênesis (3)`, `Salmos (12)`, etc., colapsáveis.
-- Cada item: `Gn 1:3 — "E disse Deus: Haja **luz**; e houve luz."` — termo em negrito (`<mark>`), 2 linhas máximas, click navega para `/biblia?livro=gn&cap=1#v3`.
-- Limite inicial: 200 resultados; botão "Carregar mais".
-- Vazio: "Nenhum versículo contém '<termo>'."
-- Atalho `Esc` limpa busca; `Enter` força refetch.
+**Card de pedido**
+1. **Header**: `Avatar` (fallback iniciais) · `Nome` (negrito) · `· tempo relativo` · chip da categoria à direita · pin se fixado.
+2. **Corpo**: título serif + descrição. Descrição com `line-clamp-3` + "ver mais" para abrir tudo.
+3. **Barra de ações** (estilo Instagram): três ícones grandes lado a lado:
+   - 🙏 **Orei por você** (`Hand` ou emoji) — toggle, dourado quando ativo, anima ao tocar (já existe `animate-scale-in`).
+   - 💬 **Comentar** — abre/foca o input de comentário.
+   - 📤 **Compartilhar** — `navigator.share` ou copiar link `/pedidos#<id>`.
+4. **Resumo de orações**: `"Maria, João e mais 12 oraram por este pedido"`. Click abre lista completa em `Sheet` (drawer).
+5. **Comentários**:
+   - Mostra os **2 mais recentes** (avatar pequeno · nome · texto · tempo).
+   - "Ver todos os 8 comentários" abre a thread completa inline (não modal).
+   - Input ancorado na base do card: avatar do usuário + `Input` "Adicionar comentário…" + botão `Enviar` (envia em Enter; Shift+Enter quebra linha).
+   - Comentário próprio: ícone de lixeira para apagar (RLS: só o autor).
+6. **Realtime**: assinar `INSERT` em `prayer_request_comments` e `request_supporters` para atualizar contadores e listas sem reload.
 
-### Implementação
+**Filtros**: chips no topo continuam (Todos/Saúde/...), mas em estilo mais limpo (pílulas com dourado quando ativo).
 
-**Novo `src/lib/bible/full-text.ts`**
-- `async function loadFullBible(version: BibleVersion): Promise<FullBible>` — fetch do CDN com `Cache Storage API`, retorna estrutura normalizada com abbrev em minúsculo (mapear caso necessário pelos books já carregados).
-- `function searchVerses(bible, query, opts): SearchResult[]` — normalização Unicode (NFD + remover diacríticos), regex `\b<termo>\b` se "palavra inteira", senão `includes`, com snippet contendo o texto bruto + offset do match.
-- Limite `maxResults` configurável (default 500), `signal` (`AbortController`) para permitir cancelar buscas longas.
+### Banco
 
-**Novo `src/components/bible/BibleSearchView.tsx`**
-- Recebe `version`, `setVersion`, `onClose`, `initialQuery`.
-- Usa hook `useEffect` para carregar o JSON da versão atual; mostra Skeleton com tamanho ~1.2 MB e progresso pelo `Content-Length` do fetch (ou estado `idle/loading/ready/error`).
-- Faz busca debounced (250 ms) usando `useDeferredValue`.
-- Renderiza resultados com `<mark>` no termo.
+Nova tabela `prayer_request_comments`:
 
-**Edição em `src/pages/Biblia.tsx`**
-- Adicionar estado `searchOpen` (ou ler `?q=` da URL).
-- Em `BookListView`, mostrar o botão "Buscar nos textos da Bíblia" ao lado/abaixo do `Input` existente; passar o que foi digitado como `initialQuery`.
-- Renderizar `<BibleSearchView>` quando ativo, em vez da grade de livros.
+```sql
+create table public.prayer_request_comments (
+  id uuid primary key default gen_random_uuid(),
+  request_id uuid not null references public.prayer_requests(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  content text not null check (char_length(content) between 1 and 2000),
+  created_at timestamptz not null default now()
+);
+create index on public.prayer_request_comments (request_id, created_at desc);
+alter table public.prayer_request_comments enable row level security;
+create policy "read all" on public.prayer_request_comments for select using (true);
+create policy "insert own" on public.prayer_request_comments for insert with check (auth.uid() = user_id);
+create policy "delete own" on public.prayer_request_comments for delete using (auth.uid() = user_id);
+```
 
-**Versões e CDN**
-- NVI → `pt_nvi.json`, ACF → `pt_acf.json`, AA → `pt_aa.json`.
-- Mapear `abbrev` da API (`"gn"`) — `thiagobodruk` usa o mesmo formato em minúsculas.
+Habilitar realtime: `alter publication supabase_realtime add table public.prayer_request_comments;`.
 
-**Performance**
-- Carrega só a versão ativa (não pré-carrega as 3).
-- Indexa lazy: na primeira busca, monta um array linear `{abbrev, book, c, v, text}` (~31k entradas) — varredura simples ainda fica abaixo de 50 ms em desktop e ~150 ms em mobile.
-- Para buscas vazias (`q.length < 2`), não roda.
+### Camada de dados (`src/lib/prayer-data.ts`)
 
-### Fora do escopo (próximos passos possíveis)
+Adicionar:
+- Tipo `PrayerComment { id, requestId, userId, name, avatar_url, text, createdAt }`.
+- `fetchCommentsForRequests(requestIds)`: traz **todos** os comentários dos pedidos da página de uma vez (1 query) + nomes/avatares via `profiles`.
+- Estender `PrayerRequest` com `authorAvatar?: string | null`, `comments: PrayerComment[]`, `commentsCount: number`.
+- Em `fetchPrayerRequests`, buscar `profiles.avatar_url` (já lê `phone`/`full_name`) e fazer um count de comentários por pedido.
+- `addComment(requestId, userId, text)`, `deleteComment(id)`.
+- (Opcional) `unsupportRequest(requestId, userId)` para permitir desfazer "Orei" — *fora deste escopo, manter só toggle one-way como hoje*.
 
-- Histórico de buscas recentes.
-- Filtros por testamento, livro específico, ou intervalo de capítulos.
-- Operadores avançados (AND/OR/aspas).
+### Componentes
+
+- **`src/components/pedidos/PedidoCard.tsx`** (novo) — card completo (header, corpo, ações, resumo, comentários inline, input).
+- **`src/components/pedidos/CommentList.tsx`** + **`CommentItem.tsx`** + **`CommentComposer.tsx`** — pequenos, focados.
+- **`src/components/pedidos/SupportersSheet.tsx`** — drawer com a lista completa de quem orou.
+
+### `src/pages/Pedidos.tsx`
+
+- Refatorar para usar `<PedidoCard>` por item.
+- Subscrição realtime única no nível da página: `prayer_request_comments` + `request_supporters` → atualiza estado sem `load()` brusco.
+- `+ Novo pedido` permanece em `Dialog`; visualmente como FAB no mobile (`fixed bottom-24 right-5`) e botão no header no desktop.
 
 ### Validação
 
-- Buscar "amor" carrega o JSON, mostra ~500+ resultados agrupados, click leva ao versículo.
-- Trocar versão recarrega o índice (com cache na 2ª vez).
-- Buscar "no princípio" com aspas/sem aspas: o resultado contém a expressão completa.
-- Sem internet ou CDN fora do ar: mostra erro com botão "Tentar novamente".
+- Curtir (orar) atualiza visual e contador imediatamente; estado persiste após refresh.
+- Comentar com Enter publica; aparece no card próprio e em outros usuários em tempo real.
+- "Ver todos os comentários" expande a lista; lixeira aparece só nos próprios comentários e remove instantaneamente.
+- Compartilhar copia/abre share nativo; lista completa de quem orou abre no Sheet.
+- Mobile: FAB flutuante visível acima da `MobileTabBar`; cards legíveis e ações tocáveis (>=44px).

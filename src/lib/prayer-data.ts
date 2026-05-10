@@ -17,7 +17,9 @@ export interface PrayerSlot {
 
 export interface PrayerRequest {
   id: string;
+  authorId: string | null;
   author: string;
+  authorAvatar: string | null;
   isAnonymous: boolean;
   title: string;
   description: string;
@@ -26,6 +28,20 @@ export interface PrayerRequest {
   supporterNames: string[];
   isPinned?: boolean;
   createdAt: string;
+  createdAtIso: string;
+  commentsCount: number;
+  recentComments: PrayerComment[];
+}
+
+export interface PrayerComment {
+  id: string;
+  requestId: string;
+  userId: string;
+  authorName: string;
+  authorAvatar: string | null;
+  content: string;
+  createdAt: string;
+  createdAtIso: string;
 }
 
 // ---------- Utilitários locais ----------
@@ -129,16 +145,18 @@ export async function fetchPrayerRequests(): Promise<PrayerRequest[]> {
   const allUserIds = Array.from(new Set([...authorIds, ...supporterIds]));
 
   const nameById = new Map<string, string>();
+  const avatarById = new Map<string, string | null>();
   if (allUserIds.length > 0) {
     const { data: profiles } = await supabase
       .from("profiles")
-      .select("id, full_name, phone")
+      .select("id, full_name, phone, avatar_url")
       .in("id", allUserIds);
     (profiles ?? []).forEach((p: any) => {
       const digits = (p.phone ?? "").replace(/\D/g, "");
       const looksLikePhone =
         p.full_name && digits && p.full_name.replace(/\D/g, "") === digits;
       nameById.set(p.id, !p.full_name || looksLikePhone ? "Intercessor" : p.full_name);
+      avatarById.set(p.id, p.avatar_url ?? null);
     });
   }
 
@@ -149,19 +167,66 @@ export async function fetchPrayerRequests(): Promise<PrayerRequest[]> {
     namesByRequest.set(s.request_id, arr);
   });
 
+  // Comments: fetch all (we'll keep recent 2 + count). Cap to keep payload small.
+  const { data: commentRows } = await supabase
+    .from("prayer_request_comments" as any)
+    .select("id, request_id, user_id, content, created_at")
+    .in("request_id", ids)
+    .order("created_at", { ascending: false });
+
+  const commentUserIds = Array.from(
+    new Set((commentRows ?? []).map((c: any) => c.user_id as string)),
+  );
+  const newCommentUsers = commentUserIds.filter((id) => !nameById.has(id));
+  if (newCommentUsers.length > 0) {
+    const { data: profiles } = await supabase
+      .from("profiles")
+      .select("id, full_name, phone, avatar_url")
+      .in("id", newCommentUsers);
+    (profiles ?? []).forEach((p: any) => {
+      const digits = (p.phone ?? "").replace(/\D/g, "");
+      const looksLikePhone =
+        p.full_name && digits && p.full_name.replace(/\D/g, "") === digits;
+      nameById.set(p.id, !p.full_name || looksLikePhone ? "Intercessor" : p.full_name);
+      avatarById.set(p.id, p.avatar_url ?? null);
+    });
+  }
+
+  const commentsByRequest = new Map<string, PrayerComment[]>();
+  (commentRows ?? []).forEach((c: any) => {
+    const arr = commentsByRequest.get(c.request_id) ?? [];
+    arr.push({
+      id: c.id,
+      requestId: c.request_id,
+      userId: c.user_id,
+      authorName: nameById.get(c.user_id) ?? "Intercessor",
+      authorAvatar: avatarById.get(c.user_id) ?? null,
+      content: c.content,
+      createdAt: timeAgo(c.created_at),
+      createdAtIso: c.created_at,
+    });
+    commentsByRequest.set(c.request_id, arr);
+  });
+
   return list.map((r: any) => {
     const names = namesByRequest.get(r.id) ?? [];
+    const allComments = commentsByRequest.get(r.id) ?? [];
     return {
       id: r.id,
+      authorId: r.author_id ?? null,
       title: r.title,
       description: r.description,
       category: r.category,
       isAnonymous: r.is_anonymous,
       isPinned: r.is_pinned,
       author: r.is_anonymous ? "Anônimo" : (nameById.get(r.author_id) ?? "Intercessor"),
+      authorAvatar: r.is_anonymous ? null : (avatarById.get(r.author_id) ?? null),
       supporters: names.length,
       supporterNames: names,
       createdAt: timeAgo(r.created_at),
+      createdAtIso: r.created_at,
+      commentsCount: allComments.length,
+      recentComments: allComments.slice(0, 2).reverse(), // oldest of the 2 first
     };
   });
 }
@@ -197,6 +262,63 @@ export async function fetchMySupportedRequestIds(userId: string): Promise<string
     .eq("user_id", userId);
   if (error) { console.warn("fetchMySupportedRequestIds:", error); return []; }
   return (data ?? []).map((r: any) => r.request_id);
+}
+
+// ---------- Comentários ----------
+export async function fetchCommentsForRequest(requestId: string): Promise<PrayerComment[]> {
+  const { data, error } = await supabase
+    .from("prayer_request_comments" as any)
+    .select("id, request_id, user_id, content, created_at")
+    .eq("request_id", requestId)
+    .order("created_at", { ascending: true });
+  if (error) { console.warn("fetchCommentsForRequest:", error); return []; }
+  const rows = (data ?? []) as any[];
+  if (rows.length === 0) return [];
+  const userIds = Array.from(new Set(rows.map((r) => r.user_id)));
+  const nameById = new Map<string, string>();
+  const avatarById = new Map<string, string | null>();
+  const { data: profiles } = await supabase
+    .from("profiles")
+    .select("id, full_name, phone, avatar_url")
+    .in("id", userIds);
+  (profiles ?? []).forEach((p: any) => {
+    const digits = (p.phone ?? "").replace(/\D/g, "");
+    const looksLikePhone =
+      p.full_name && digits && p.full_name.replace(/\D/g, "") === digits;
+    nameById.set(p.id, !p.full_name || looksLikePhone ? "Intercessor" : p.full_name);
+    avatarById.set(p.id, p.avatar_url ?? null);
+  });
+  return rows.map((c) => ({
+    id: c.id,
+    requestId: c.request_id,
+    userId: c.user_id,
+    authorName: nameById.get(c.user_id) ?? "Intercessor",
+    authorAvatar: avatarById.get(c.user_id) ?? null,
+    content: c.content,
+    createdAt: timeAgo(c.created_at),
+    createdAtIso: c.created_at,
+  }));
+}
+
+export async function addComment(requestId: string, userId: string, content: string) {
+  const text = content.trim();
+  if (!text) throw new Error("Comentário vazio");
+  if (text.length > 2000) throw new Error("Comentário muito longo (máx. 2000)");
+  const { data, error } = await supabase
+    .from("prayer_request_comments" as any)
+    .insert({ request_id: requestId, user_id: userId, content: text } as any)
+    .select("id, created_at")
+    .maybeSingle();
+  if (error) throw error;
+  return data as { id: string; created_at: string } | null;
+}
+
+export async function deleteComment(commentId: string) {
+  const { error } = await supabase
+    .from("prayer_request_comments" as any)
+    .delete()
+    .eq("id", commentId);
+  if (error) throw error;
 }
 
 // ---------- Eco de oração: quem orou pelos meus pedidos hoje ----------
