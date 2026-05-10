@@ -1,29 +1,24 @@
-# Restringir mural ao dono do slot atual
+# Corrigir broadcast de likes/comentários do mural
 
-## Objetivo
-"Estou orando agora" só pode ser clicado pelo intercessor que reservou o slot de 15min vigente.
+## Causa
+Em `PrayingNowMural.tsx`, `broadcastRef.current?.send(...)` é chamado sem aguardar o canal atingir o estado `SUBSCRIBED`. O remetente vê suas próprias mensagens porque `broadcast.self = true` ecoa localmente, mas os outros clientes só recebem se o `send` foi de fato roteado pelo servidor Realtime — o que exige canal já assinado e retorna `"ok" | "timed out" | "error"`.
 
-## Mudanças em `src/components/PrayingNowMural.tsx`
+## Mudanças (`src/components/PrayingNowMural.tsx`)
 
-1. **Buscar se sou dono do slot atual** sempre que `user.id` ou `slotIdx` mudar:
-   ```ts
-   supabase.from("prayer_slots").select("id").eq("slot_index", slotIdx).maybeSingle()
-   // depois
-   supabase.from("slot_reservations").select("id")
-     .eq("slot_id", slot.id).eq("user_id", user.id).maybeSingle()
-   ```
-   Guardar em `isOwner: boolean`.
+1. **Estado `broadcastReady`** (`useState(false)`), resetado em cada troca de `slotIdx`.
+2. No `useEffect` do canal `mural:slot:{slotIdx}`:
+   - Trocar `channel.subscribe()` por `channel.subscribe((status) => { if (status === "SUBSCRIBED") setBroadcastReady(true); })`.
+   - Limpar `setBroadcastReady(false)` no cleanup.
+3. Tornar `toggleLike` e `sendComment` `async` e:
+   - Bloquear se `!broadcastReady` com toast `"Conectando ao mural… tente de novo em instantes."`
+   - Usar `await broadcastRef.current.send({...})` e checar retorno; se diferente de `"ok"`, `toast.error("Falha ao enviar, verifique sua conexão.")` e (no comment) reverter `setDraft`/cooldown.
+4. Desabilitar visualmente o botão de enviar comentário e o coração enquanto `!broadcastReady` (com `disabled` + opacity).
+5. Pequeno log `console.warn` quando `send` falhar, para facilitar debug futuro.
 
-2. **Comportamento do CTA "Estou orando agora"**:
-   - Se `!user`: toast pede login (igual hoje).
-   - Se logado mas `!isOwner`: botão fica `disabled` com aparência atenuada e tooltip "Este horário não é seu. Reserve um slot na agenda."; ao tentar clicar (via toast trigger separado para acessibilidade), exibir toast informativo com ação "Ver agenda" que navega para `#agenda` da Torre.
-   - Se `isOwner`: comportamento atual (entra direto).
+## Não muda
+- Schema, tabelas, escopo (segue efêmero por slot).
+- Regra de dono do slot, presença, perfil.
+- UI fora desses controles.
 
-3. **Auto opt-in**: só aplicar `setIAmIn(true)` automaticamente do `OPT_IN_KEY` se `isOwner === true`. Caso contrário, força `setIAmIn(false)` e remove a chave.
-
-4. **Curtidas e comentários** continuam disponíveis para qualquer usuário logado (não muda).
-
-## Detalhes
-- Sem alteração de schema, sem nova dependência.
-- A query de ownership roda 1x por mudança de slot/user — leve.
-- Mensagem do estado vazio também muda quando o usuário logado não é dono: "Este turno é de outro intercessor. Reserve seu horário na agenda."
+## Verificação
+Após aplicar, abrir duas abas (uma logada como dono do slot atual, outra como outro usuário logado) e confirmar que likes e comentários aparecem em ambas em tempo real.

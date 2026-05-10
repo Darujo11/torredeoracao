@@ -57,6 +57,7 @@ export const PrayingNowMural = ({ className }: { className?: string }) => {
   const [comments, setComments] = useState<MuralComment[]>([]);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [draft, setDraft] = useState("");
+  const [broadcastReady, setBroadcastReady] = useState(false);
   const [, forceTick] = useState(0);
   const broadcastRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const lastSentRef = useRef(0);
