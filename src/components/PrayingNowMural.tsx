@@ -49,6 +49,7 @@ export const PrayingNowMural = ({ className }: { className?: string }) => {
   const [slotIdx, setSlotIdx] = useState(currentSlotIndex());
   const [presences, setPresences] = useState<Presence[]>([]);
   const [iAmIn, setIAmIn] = useState(false);
+  const [isOwner, setIsOwner] = useState(false);
   const [profile, setProfile] = useState<{ name: string; avatar_url: string | null } | null>(null);
 
   // Estado efêmero do slot
@@ -89,6 +90,24 @@ export const PrayingNowMural = ({ className }: { className?: string }) => {
         });
       });
   }, [user?.id]);
+
+  // Verifica se sou dono do slot atual
+  useEffect(() => {
+    let cancelled = false;
+    if (!user) { setIsOwner(false); return; }
+    (async () => {
+      const { data: slot } = await supabase
+        .from("prayer_slots").select("id").eq("slot_index", slotIdx).maybeSingle();
+      if (cancelled) return;
+      if (!slot?.id) { setIsOwner(false); return; }
+      const { data: res } = await supabase
+        .from("slot_reservations").select("id")
+        .eq("slot_id", slot.id).eq("user_id", user.id).maybeSingle();
+      if (cancelled) return;
+      setIsOwner(!!res?.id);
+    })();
+    return () => { cancelled = true; };
+  }, [user?.id, slotIdx]);
 
   // Subscribe ao canal de PRESENÇA do slot atual
   useEffect(() => {
@@ -166,6 +185,20 @@ export const PrayingNowMural = ({ className }: { className?: string }) => {
       toast.info("Faça login para entrar no mural ao vivo.");
       return;
     }
+    if (!isOwner) {
+      toast.info("Este turno não é seu.", {
+        description: "Reserve este horário na agenda para marcar presença.",
+        action: {
+          label: "Ver agenda",
+          onClick: () => {
+            const el = document.getElementById("agenda");
+            if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+            else window.location.href = "/torre#agenda";
+          },
+        },
+      });
+      return;
+    }
     try { localStorage.setItem(OPT_IN_KEY, "1"); } catch {}
     setIAmIn(true);
   };
@@ -204,24 +237,33 @@ export const PrayingNowMural = ({ className }: { className?: string }) => {
     setCommentsOpen(true);
   };
 
-  // Auto-opt-in se já consentiu antes
+  // Auto-opt-in se já consentiu antes E for dono do slot atual
   useEffect(() => {
     try {
-      if (localStorage.getItem(OPT_IN_KEY) === "1" && user && profile) setIAmIn(true);
+      if (localStorage.getItem(OPT_IN_KEY) === "1" && user && profile && isOwner) {
+        setIAmIn(true);
+      } else if (!isOwner && iAmIn) {
+        setIAmIn(false);
+        try { localStorage.removeItem(OPT_IN_KEY); } catch {}
+      }
     } catch {}
-  }, [user?.id, profile?.name]);
+  }, [user?.id, profile?.name, isOwner]);
 
   const time = formatSlotTime(slotIdx * 15);
   const visible = presences.slice(0, 8);
   const isEmpty = total === 0 && !iAmIn;
 
+  const canEnter = !!user && isOwner;
   const ctaButton = !iAmIn ? (
     <Button
       size="sm"
       onClick={enter}
+      title={!user ? "Faça login" : !isOwner ? "Este turno não é seu — reserve na agenda" : undefined}
       className={cn(
         "bg-flag-green text-background hover:bg-flag-green/90",
-        "shadow-[0_0_18px_hsl(var(--flag-green)/0.45)]",
+        canEnter
+          ? "shadow-[0_0_18px_hsl(var(--flag-green)/0.45)]"
+          : "opacity-50 hover:bg-flag-green",
       )}
     >
       <Flame className="h-3.5 w-3.5 mr-1.5" /> Estou orando agora
@@ -244,7 +286,9 @@ export const PrayingNowMural = ({ className }: { className?: string }) => {
       {isEmpty ? (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <p className="text-sm text-muted-foreground">
-            Ninguém está marcando presença agora. Quer ser o primeiro?
+            {user && !isOwner
+              ? "Este turno é de outro intercessor. Reserve seu horário na agenda."
+              : "Ninguém está marcando presença agora. Quer ser o primeiro?"}
           </p>
           <div className="sm:shrink-0">{ctaButton}</div>
         </div>
