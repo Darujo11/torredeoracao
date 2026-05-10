@@ -1,24 +1,49 @@
-## Mudança
+## Objetivo
 
-Aplicar um efeito de **brilho dourado pulsante** na palavra "Oração" do título `A Torre de Oração` na página `/torre` (componente `TorreHero` em `src/pages/Torre.tsx`, linha 529).
+Adicionar uma animação sutil de "energia fluindo" no fundo de todo o app — orbes dourados/azulados que se movem lentamente atrás do conteúdo, sem distrair da leitura.
 
 ## Implementação
 
-1. Em `tailwind.config.ts`, adicionar uma keyframe nova `gold-glow` que faz o `text-shadow` pulsar entre dois estados (sutil → intenso) usando `hsl(var(--secondary))`. Período ~3s, `ease-in-out infinite`. Registrar como `animation: { "gold-glow": "gold-glow 3s ease-in-out infinite" }`.
+**1. Componente novo `src/components/AuroraBackground.tsx`**
 
-2. Em `src/pages/Torre.tsx`, trocar:
-   ```
-   <span className="text-gold">Oração</span>
-   ```
-   por:
-   ```
-   <span className="text-gold animate-gold-glow bg-clip-text">Oração</span>
-   ```
-   (mantém `text-gold` que já é o gradiente dourado existente; o `text-shadow` do keyframe gera o halo).
+- Renderiza um `<div>` `fixed inset-0 -z-10 pointer-events-none overflow-hidden` que fica atrás de tudo (o `body` já tem `bg-gradient-night` por baixo).
+- Dentro, 3 "blobs" `absolute` com:
+  - Cores: `hsl(var(--secondary) / 0.18)` (dourado), `hsl(222 60% 40% / 0.18)` (azul aurora), `hsl(43 60% 60% / 0.12)` (dourado claro).
+  - Tamanho grande (`w-[40rem] h-[40rem]`), `rounded-full`, `blur-3xl`, `mix-blend-screen`.
+  - Cada um com posição inicial diferente (top-left, bottom-right, center).
+- Um overlay `noise`/grão opcional via `bg-[radial-gradient(...)]` muito fraco para textura.
+- `prefers-reduced-motion: reduce` desliga as animações (orbes ficam estáticos).
 
-3. Sem mexer em mais nada (drop-shadow do `<h1>` continua para legibilidade sobre a imagem).
+**2. Keyframes em `tailwind.config.ts`**
 
-## Visual esperado
+Adicionar 3 animações longas (20–35s) `ease-in-out infinite alternate`:
+- `aurora-drift-1`: translate (-10%,-5%) → (12%, 8%) + scale 1 → 1.15.
+- `aurora-drift-2`: translate (8%, 10%) → (-12%, -6%) + scale 1.1 → 0.95.
+- `aurora-drift-3`: translate (0%, -8%) → (6%, 10%) + scale 1 → 1.2.
 
-- Halo dourado quente em torno das letras, intensificando e diminuindo lentamente — efeito "vela/candeeiro" combinando com o tema da Torre.
-- Não distrai (3s de ciclo, opacidade controlada), mas chama o olhar para a palavra-chave.
+Períodos diferentes (24s/30s/36s) para criar efeito orgânico não-repetitivo.
+
+**3. Montagem global**
+
+Em `src/App.tsx`, dentro do `<TooltipProvider>` antes das rotas, renderizar `<AuroraBackground />` uma vez. Como é `fixed -z-10`, fica atrás de todo conteúdo de todas as rotas.
+
+## Cuidados
+
+- `pointer-events-none` para não interceptar cliques.
+- `-z-10` + `position: fixed` para nunca aparecer acima de modais (que usam z alto).
+- Opacidade total controlada (~0.18) para ficar "sentido, não visto".
+- Respeita `prefers-reduced-motion` via classe `motion-reduce:animate-none`.
+- Não muda o fundo base (`--gradient-night`) — apenas sobrepõe.
+
+## Arquivos
+
+- Novo: `src/components/AuroraBackground.tsx`.
+- Editar: `tailwind.config.ts` (3 keyframes + 3 animations).
+- Editar: `src/App.tsx` (montagem do componente).
+
+## Verificação
+
+- Em qualquer rota (`/torre`, `/biblia`, `/perfil`): ao olhar fixo, percebe orbes dourados/azuis se movendo devagar.
+- Conteúdo legível, sem flicker.
+- Cliques e seleção de texto funcionam normalmente.
+- DevTools → Rendering → Emulate `prefers-reduced-motion`: orbes ficam parados.
