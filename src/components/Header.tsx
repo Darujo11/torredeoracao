@@ -21,6 +21,7 @@ const baseLinks = [
   { to: "/torre", label: "Torre 24h" },
   { to: "/pedidos", label: "Pedidos" },
   { to: "/comunidade", label: "Comunidade" },
+  { to: "/biblia", label: "Bíblia" },
   { to: "/dashboard", label: "Meu Painel" },
 ];
 
