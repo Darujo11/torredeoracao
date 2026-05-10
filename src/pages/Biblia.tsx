@@ -38,6 +38,8 @@ const Biblia = () => {
   const livro = params.get("livro");
   const cap = params.get("cap");
   const capNum = cap ? Number(cap) : null;
+  const fullSearch = params.get("buscar");
+  const fullSearchActive = fullSearch !== null;
 
   const { version, setVersion } = useBibleVersion();
   const [books, setBooks] = useState<BibleBook[] | null>(() => getCachedBooks());
