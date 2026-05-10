@@ -61,7 +61,7 @@ const Pedidos = () => {
   const load = async () => {
     setLoading(true);
     try {
-      setRequests(await fetchPrayerRequests());
+      setRequests(await fetchPrayerRequests(user?.id));
       if (user) setMySupports(new Set(await fetchMySupportedRequestIds(user.id)));
     } catch (e: any) {
       console.error("fetchPrayerRequests:", e);
@@ -116,6 +116,20 @@ const Pedidos = () => {
             recentComments: r.recentComments.filter((x) => x.id !== c.id),
           };
         }));
+      })
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "prayer_request_likes" }, (payload) => {
+        const l: any = payload.new;
+        if (!l || l.user_id === user?.id) return;
+        setRequests((prev) => prev.map((r) =>
+          r.id === l.request_id ? { ...r, likesCount: r.likesCount + 1 } : r,
+        ));
+      })
+      .on("postgres_changes", { event: "DELETE", schema: "public", table: "prayer_request_likes" }, (payload) => {
+        const l: any = payload.old;
+        if (!l || l.user_id === user?.id) return;
+        setRequests((prev) => prev.map((r) =>
+          r.id === l.request_id ? { ...r, likesCount: Math.max(0, r.likesCount - 1) } : r,
+        ));
       })
       .subscribe();
     return () => { supabase.removeChannel(ch); };
