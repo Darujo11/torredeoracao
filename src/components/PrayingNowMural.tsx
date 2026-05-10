@@ -392,7 +392,7 @@ export const PrayingNowMural = ({ className }: { className?: string }) => {
         const preview = sorted.slice(0, 3);
         const hasMore = sorted.length > 3;
         const renderItem = (c: MuralComment) => (
-          <div key={c.id} className="flex items-start gap-2">
+          <div key={c.id} className="flex items-start gap-2 group">
             <Avatar className="h-7 w-7 shrink-0 border border-flag-green/20">
               <AvatarImage src={c.avatar_url ?? undefined} />
               <AvatarFallback className="bg-gradient-gold text-secondary-foreground text-[10px]">
@@ -408,6 +408,16 @@ export const PrayingNowMural = ({ className }: { className?: string }) => {
               </div>
               <p className="text-sm break-words whitespace-pre-wrap">{c.text}</p>
             </div>
+            {isAdmin && (
+              <button
+                onClick={() => adminDeleteComment(c.id)}
+                className="opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-destructive p-1"
+                aria-label="Apagar mensagem (admin)"
+                title="Apagar mensagem (admin)"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
         );
 
