@@ -28,6 +28,7 @@ import type { BibleBook, ChapterPayload } from "@/lib/bible/api";
 import { FavoriteButton } from "@/components/bible/FavoriteButton";
 import { HighlightedVerse } from "@/components/bible/HighlightedVerse";
 import { HighlightToolbar } from "@/components/bible/HighlightToolbar";
+import { BibleSearchView } from "@/components/bible/BibleSearchView";
 import { useHighlights, type BibleHighlight, type HighlightColor } from "@/lib/bible/use-highlights";
 
 const VERSION_LABEL: Record<BibleVersion, string> = { nvi: "NVI", acf: "ACF", aa: "ARA" };
@@ -37,6 +38,8 @@ const Biblia = () => {
   const livro = params.get("livro");
   const cap = params.get("cap");
   const capNum = cap ? Number(cap) : null;
+  const fullSearch = params.get("buscar");
+  const fullSearchActive = fullSearch !== null;
 
   const { version, setVersion } = useBibleVersion();
   const [books, setBooks] = useState<BibleBook[] | null>(() => getCachedBooks());
@@ -77,13 +80,23 @@ const Biblia = () => {
     <div className="min-h-screen bg-background">
       <Header />
       <main className="container px-4 sm:px-6 py-6 md:py-10 pb-24 md:pb-10 max-w-4xl">
-        {!livro && (
+        {!livro && fullSearchActive && (
+          <BibleSearchView
+            version={version}
+            setVersion={setVersion}
+            initialQuery={fullSearch ?? ""}
+            onClose={() => setParams({})}
+          />
+        )}
+
+        {!livro && !fullSearchActive && (
           <BookListView
             books={books}
             error={booksError}
             search={search}
             onSearch={setSearch}
             onOpen={openBook}
+            onSearchText={(q) => setParams({ buscar: q })}
             onRetry={() => {
               setBooksError(null);
               loadBooks().then(setBooks).catch((e) => setBooksError(e?.message ?? "Erro"));
@@ -132,7 +145,7 @@ export default Biblia;
 /* ---------------- subviews ---------------- */
 
 function BookListView({
-  books, error, search, onSearch, onOpen, onRetry,
+  books, error, search, onSearch, onOpen, onRetry, onSearchText,
 }: {
   books: BibleBook[] | null;
   error: string | null;
@@ -140,6 +153,7 @@ function BookListView({
   onSearch: (s: string) => void;
   onOpen: (abbrev: string) => void;
   onRetry: () => void;
+  onSearchText: (q: string) => void;
 }) {
   const filtered = useMemo(() => {
     if (!books) return null;
@@ -177,14 +191,33 @@ function BookListView({
         </p>
       </header>
 
-      <div className="relative mb-6">
+      <div className="relative mb-3">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <Input
           value={search}
           onChange={(e) => onSearch(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && search.trim().length >= 2) {
+              onSearchText(search.trim());
+            }
+          }}
           placeholder="Buscar livro (ex.: Salmos, Jo, Romanos)"
           className="pl-9"
         />
+      </div>
+
+      <div className="mb-6">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => onSearchText(search.trim())}
+          className="w-full sm:w-auto gap-2"
+        >
+          <Search className="h-3.5 w-3.5" />
+          {search.trim().length >= 2
+            ? <>Buscar "<span className="text-secondary font-semibold">{search.trim()}</span>" no texto da Bíblia</>
+            : "Buscar trecho no texto da Bíblia"}
+        </Button>
       </div>
 
       {error && !books && (
