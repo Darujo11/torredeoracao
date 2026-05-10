@@ -18,12 +18,7 @@ interface Props { className?: string }
 
 export const VerseRotator = ({ className }: Props) => {
   const { version, setVersion } = useBibleVersion();
-  const { verse, slot, nextChangeAt, poolSize } = useCurrentVerse();
-
-  const text = useMemo(() => {
-    if (!verse) return null;
-    return verse[version] ?? verse.nvi ?? verse.acf ?? verse.aa ?? null;
-  }, [verse, version]);
+  const { verse, text, slot, nextChangeAt, poolSize } = useCurrentVerse();
 
   const nextLabel = useMemo(
     () => new Date(nextChangeAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
