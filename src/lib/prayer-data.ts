@@ -17,7 +17,9 @@ export interface PrayerSlot {
 
 export interface PrayerRequest {
   id: string;
+  authorId: string | null;
   author: string;
+  authorAvatar: string | null;
   isAnonymous: boolean;
   title: string;
   description: string;
@@ -26,6 +28,20 @@ export interface PrayerRequest {
   supporterNames: string[];
   isPinned?: boolean;
   createdAt: string;
+  createdAtIso: string;
+  commentsCount: number;
+  recentComments: PrayerComment[];
+}
+
+export interface PrayerComment {
+  id: string;
+  requestId: string;
+  userId: string;
+  authorName: string;
+  authorAvatar: string | null;
+  content: string;
+  createdAt: string;
+  createdAtIso: string;
 }
 
 // ---------- Utilitários locais ----------
