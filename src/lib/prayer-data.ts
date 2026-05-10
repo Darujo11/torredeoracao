@@ -707,7 +707,7 @@ export async function fetchEngagementMetrics(userId: string): Promise<Engagement
   const myReqIds = (myReqs ?? []).map((r: any) => r.id as string);
 
   const empty = { data: [] as any[] };
-  const queries: Promise<any>[] = [
+  const queries: any[] = [
     supabase.from("prayer_request_likes" as any).select("created_at").eq("user_id", userId).gte("created_at", sinceIso),
     supabase.from("request_supporters").select("created_at").eq("user_id", userId).gte("created_at", sinceIso),
     supabase.from("prayer_request_comments" as any).select("created_at").eq("user_id", userId).gte("created_at", sinceIso),
