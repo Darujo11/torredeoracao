@@ -4,7 +4,7 @@ import { Flame, ArrowRight, Check } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
-import { fetchUserStreak, currentSlotIndex } from "@/lib/prayer-data";
+import { fetchUserStreak, currentSlotIndex, userHasAnyReservation } from "@/lib/prayer-data";
 import { progressToNext } from "@/lib/streak-milestones";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
