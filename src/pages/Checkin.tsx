@@ -4,7 +4,7 @@ import { Flame, ArrowRight, Check } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
-import { fetchUserStreak, currentSlotIndex } from "@/lib/prayer-data";
+import { fetchUserStreak, currentSlotIndex, userHasAnyReservation } from "@/lib/prayer-data";
 import { progressToNext } from "@/lib/streak-milestones";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -13,6 +13,7 @@ const Checkin = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [prayedToday, setPrayedToday] = useState<boolean | null>(null);
+  const [hasReservation, setHasReservation] = useState<boolean | null>(null);
   const [streak, setStreak] = useState(0);
   const [marking, setMarking] = useState(false);
   const [justMarked, setJustMarked] = useState(false);
@@ -27,16 +28,18 @@ const Checkin = () => {
     if (!user) return;
     const startOfDay = new Date();
     startOfDay.setHours(0, 0, 0, 0);
-    const [{ count }, s] = await Promise.all([
+    const [{ count }, s, hasRes] = await Promise.all([
       supabase
         .from("prayer_logs")
         .select("id", { count: "exact", head: true })
         .eq("user_id", user.id)
         .gte("prayed_at", startOfDay.toISOString()),
       fetchUserStreak(user.id).catch(() => 0),
+      userHasAnyReservation(user.id).catch(() => false),
     ]);
     setPrayedToday((count ?? 0) > 0);
     setStreak(s);
+    setHasReservation(hasRes);
   };
 
   useEffect(() => {
@@ -49,6 +52,18 @@ const Checkin = () => {
 
   const checkin = async () => {
     if (!user || marking) return;
+    let allowed = hasReservation;
+    if (allowed === null) {
+      allowed = await userHasAnyReservation(user.id).catch(() => false);
+      setHasReservation(allowed);
+    }
+    if (!allowed) {
+      toast.info("Reserve um turno antes de marcar sua oração", {
+        description: "Escolha pelo menos 1 horário na agenda da Torre.",
+        action: { label: "Ir à agenda", onClick: () => navigate("/torre#agenda") },
+      });
+      return;
+    }
     setMarking(true);
     try {
       const idx = currentSlotIndex();
@@ -158,16 +173,18 @@ const Checkin = () => {
         ) : (
           <>
             <p className="text-muted-foreground text-base mt-4 mb-8 max-w-sm">
-              Acenda sua chama hoje. Um toque é suficiente para registrar sua vigília.
+              {hasReservation === false
+                ? "Reserve pelo menos 1 turno na agenda da Torre antes de marcar sua oração."
+                : "Acenda sua chama hoje. Um toque é suficiente para registrar sua vigília."}
             </p>
             <Button
-              onClick={checkin}
+              onClick={hasReservation === false ? () => navigate("/torre#agenda") : checkin}
               disabled={marking}
               size="lg"
               className="bg-gradient-gold text-secondary-foreground shadow-glow text-base px-8 h-14 rounded-full"
             >
               <Flame className="mr-2 h-5 w-5" fill="currentColor" />
-              {marking ? "Acendendo…" : "Acendi minha chama hoje"}
+              {marking ? "Acendendo…" : hasReservation === false ? "Ir à agenda" : "Acendi minha chama hoje"}
             </Button>
             {nextGoal && (
               <p className="text-xs text-muted-foreground mt-6">

@@ -465,3 +465,12 @@ export async function fetchPrayedSlotIdsHistory(
   return map;
 }
 
+
+// Verifica se o usuário tem ao menos 1 slot reservado.
+export async function userHasAnyReservation(userId: string): Promise<boolean> {
+  const { count } = await supabase
+    .from("slot_reservations")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userId);
+  return (count ?? 0) > 0;
+}
