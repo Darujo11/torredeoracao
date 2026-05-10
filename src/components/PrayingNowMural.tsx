@@ -171,9 +171,15 @@ export const PrayingNowMural = ({ className }: { className?: string }) => {
         if (el) el.scrollTop = el.scrollHeight;
       });
     });
-    channel.subscribe();
+    channel.subscribe((status) => {
+      if (status === "SUBSCRIBED") setBroadcastReady(true);
+    });
     broadcastRef.current = channel;
-    return () => { supabase.removeChannel(channel); broadcastRef.current = null; };
+    return () => {
+      setBroadcastReady(false);
+      supabase.removeChannel(channel);
+      broadcastRef.current = null;
+    };
   }, [slotIdx]);
 
   const others = useMemo(() => presences.filter((p) => p.user_id !== user?.id), [presences, user?.id]);
