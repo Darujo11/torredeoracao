@@ -296,6 +296,7 @@ function ChapterReaderView({
   onNext: () => void;
 }) {
   const abbrev = book.abbrev.pt;
+  const { theme, setTheme } = useReaderTheme();
   const [data, setData] = useState<ChapterPayload | null>(() =>
     getCachedChapter(version, abbrev, chapter),
   );
