@@ -454,7 +454,7 @@ export const PrayingNowMural = ({ className }: { className?: string }) => {
                   <Button
                     type="submit"
                     size="sm"
-                    disabled={!draft.trim()}
+                    disabled={!draft.trim() || !broadcastReady}
                     className="h-9 bg-flag-green text-background hover:bg-flag-green/90"
                   >
                     <Send className="h-3.5 w-3.5" />
