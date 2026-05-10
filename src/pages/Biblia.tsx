@@ -28,6 +28,7 @@ import type { BibleBook, ChapterPayload } from "@/lib/bible/api";
 import { FavoriteButton } from "@/components/bible/FavoriteButton";
 import { HighlightedVerse } from "@/components/bible/HighlightedVerse";
 import { HighlightToolbar } from "@/components/bible/HighlightToolbar";
+import { BibleSearchView } from "@/components/bible/BibleSearchView";
 import { useHighlights, type BibleHighlight, type HighlightColor } from "@/lib/bible/use-highlights";
 
 const VERSION_LABEL: Record<BibleVersion, string> = { nvi: "NVI", acf: "ACF", aa: "ARA" };
