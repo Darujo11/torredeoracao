@@ -319,36 +319,31 @@ export const PrayingNowMural = ({ className }: { className?: string }) => {
   return (
     <aside
       className={cn(
-        "rounded-xl border bg-flag-green/8 px-4 py-3 md:px-5 md:py-4",
-        isEmpty ? "border-flag-green/25 bg-flag-green/5" : "border-flag-green/40 shadow-[0_0_24px_hsl(var(--flag-green)/0.15)]",
+        "rounded-xl border border-flag-green/40 bg-flag-green/8 px-4 py-3 md:px-5 md:py-4 shadow-[0_0_24px_hsl(var(--flag-green)/0.15)]",
         className,
       )}
       aria-label="Mural de quem está orando agora"
     >
-      {isEmpty ? (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <p className="text-sm text-muted-foreground">
-            {user && !isOwner
-              ? "Este turno é de outro intercessor. Reserve seu horário na agenda."
-              : "Ninguém está marcando presença agora. Quer ser o primeiro?"}
-          </p>
-          <div className="sm:shrink-0">{ctaButton}</div>
-        </div>
-      ) : (
-        <>
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <span className="relative flex h-2.5 w-2.5 shrink-0">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-flag-green opacity-60" />
-                <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-flag-green" />
-              </span>
-              <p className="text-sm font-medium" aria-live="polite">
-                <span className="text-flag-green">{total}</span>{" "}
-                {total === 1 ? "intercessor orando agora" : "intercessores orando agora"}
-                <span className="text-muted-foreground"> · {time}</span>
-              </p>
-            </div>
-            <div className="flex items-center gap-2 w-full sm:w-auto">
+      <>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className={cn("relative flex h-2.5 w-2.5 shrink-0", total === 0 && "opacity-40")}>
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-flag-green opacity-60" />
+              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-flag-green" />
+            </span>
+            <p className="text-sm font-medium" aria-live="polite">
+              {total === 0 ? (
+                <span className="text-muted-foreground">Ninguém marcando presença agora</span>
+              ) : (
+                <>
+                  <span className="text-flag-green">{total}</span>{" "}
+                  {total === 1 ? "intercessor orando agora" : "intercessores orando agora"}
+                </>
+              )}
+              <span className="text-muted-foreground"> · {time}</span>
+            </p>
+          </div>
+          <div className="flex items-center gap-2 w-full sm:w-auto">
               <Button
                 size="sm"
                 variant="ghost"
@@ -471,8 +466,7 @@ export const PrayingNowMural = ({ className }: { className?: string }) => {
           <p className="mt-2 text-[11px] uppercase tracking-wider text-flag-green/80 inline-flex items-center gap-1.5">
             <Sparkles className="h-3 w-3" /> Estamos juntos sobre os muros
           </p>
-        </>
-      )}
+      </>
     </aside>
   );
 };

@@ -1,37 +1,25 @@
-# Permitir marcar oração a qualquer hora, exigindo ≥1 slot reservado
+# Mural sempre visível, com curtidas e comentários abertos
 
-## Situação atual
-`Checkin.checkin()` e `MobileTabBar.handleQuickPray()` já registram a oração a qualquer momento (anexam ao slot do horário atual ou um fallback). **Não há regra de tempo a remover.** Falta apenas exigir que o usuário tenha reservado pelo menos 1 turno antes.
+## Problema
+Hoje, quando ninguém marcou presença ainda (`total === 0 && !iAmIn`), o `PrayingNowMural` renderiza só uma faixa enxuta com a mensagem "Ninguém está marcando presença agora". Nesse estado, o coração de amém e o toggle de "Conversas deste turno" não aparecem — então quem ainda não orou (ou ainda não tem presença no mural) não vê nem curte nem lê comentários.
 
-## Mudanças
+## Mudança em `src/components/PrayingNowMural.tsx`
 
-### 1. Helper compartilhado em `src/lib/prayer-data.ts`
-```ts
-export async function userHasAnyReservation(userId: string): Promise<boolean> {
-  const { count } = await supabase
-    .from("slot_reservations")
-    .select("id", { count: "exact", head: true })
-    .eq("user_id", userId);
-  return (count ?? 0) > 0;
-}
-```
-
-### 2. `src/components/MobileTabBar.tsx`
-- Em `handleQuickPray`, antes do insert em `prayer_logs`:
-  - Chamar `userHasAnyReservation(user.id)`.
-  - Se `false`: `toast.info("Reserve um turno antes de marcar sua oração", { description: "Escolha pelo menos 1 horário na agenda da Torre.", action: { label: "Ir à agenda", onClick: () => navigate("/torre#agenda") } })` e `setMarking(false); return;`.
-- Cache leve por sessão: `useState<boolean | null>(null)` chamado `hasReservation`, populado junto com `checkToday()`. Botão FAB fica com `opacity-60` e abre o mesmo toast quando `hasReservation === false`.
-
-### 3. `src/pages/Checkin.tsx`
-- Mesmo helper na função `checkin()`. Se `false`, toast com ação "Ir à agenda" → `navigate("/torre#agenda")`.
-- Em `load()`, popular `hasReservation` para desabilitar o botão "Acendi minha chama hoje" e mostrar mensagem alternativa: "Reserve pelo menos 1 turno na agenda antes de marcar sua oração."
-
-### 4. Mensagem do mural (já implementado) continua igual — não muda.
+1. **Remover o branch `isEmpty`** que retorna a UI reduzida. O componente sempre renderiza o layout completo (contador, likes, avatares, toggle de conversas, lista de comentários, input).
+2. **Quando `total === 0`**, ajustar:
+   - O texto do contador vira "Ninguém marcando presença agora" (em vez de "0 intercessor orando agora").
+   - A faixa de avatares é omitida (já é hoje quando `total > 0`).
+   - O ponto verde animado fica em opacidade reduzida para sinalizar "aguardando".
+3. **Likes e comentários** continuam abertos a qualquer usuário logado, sem mudar regra (sem login → toast pedindo login).
+4. **CTA "Estou orando agora"** continua igual: visível pra todos, exige login + ser dono do slot atual.
+5. **Estilo do card**: usar a borda/sombra cheias mesmo quando `total === 0`, para o card não "encolher" visualmente.
 
 ## Não muda
-- Schema, RLS, presença, mural, lógica de horário do log.
-- Marcação continua permitida em qualquer horário; apenas adiciona a precondição de ter reservado.
+- Regra de quem entra no mural (dono do slot atual).
+- Restrição de marcar oração (≥1 reserva).
+- Schema, RLS, broadcast, presença.
 
 ## Verificação
-- Usuário sem reservas: FAB e botão de check-in mostram toast pedindo reserva.
-- Usuário com ≥1 reserva: registra normalmente em qualquer horário.
+- Usuário deslogado: vê contador, likes (clicável → toast pede login), abre conversas e lê comentários, vê mensagem "Faça login para curtir e comentar".
+- Usuário logado sem ter orado: igual acima, mas pode curtir e comentar.
+- Quando alguém entra no mural: avatares aparecem normalmente.
