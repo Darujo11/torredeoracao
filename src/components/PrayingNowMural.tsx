@@ -354,11 +354,13 @@ export const PrayingNowMural = ({ className }: { className?: string }) => {
                 variant="ghost"
                 onClick={toggleLike}
                 aria-pressed={likedByMe}
+                disabled={!broadcastReady}
                 className={cn(
                   "h-8 px-2 gap-1.5",
                   likedByMe ? "text-flag-green" : "text-muted-foreground hover:text-flag-green",
+                  !broadcastReady && "opacity-60",
                 )}
-                title="Dar um amém"
+                title={broadcastReady ? "Dar um amém" : "Conectando…"}
               >
                 <Heart className={cn("h-4 w-4", likedByMe && "fill-current")} />
                 <span className="text-xs tabular-nums">{likeCount}</span>
