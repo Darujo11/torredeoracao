@@ -277,6 +277,19 @@ export const PrayingNowMural = ({ className }: { className?: string }) => {
     }
   };
 
+  const adminDeleteComment = async (id: string) => {
+    if (!isAdmin) return;
+    if (!confirm("Apagar esta mensagem do mural?")) return;
+    const prev = comments;
+    setComments((cur) => cur.filter((x) => x.id !== id));
+    const { error } = await supabase.from("mural_messages" as any).delete().eq("id", id);
+    if (error) {
+      console.warn("[mural] admin delete error:", error);
+      toast.error("Falha ao apagar.");
+      setComments(prev);
+    }
+  };
+
   // Auto-opt-in se já consentiu antes
   useEffect(() => {
     try {
