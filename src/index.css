@@ -145,3 +145,43 @@ html { -webkit-tap-highlight-color: transparent; }
 @media (max-width: 767px) {
   body { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 5.5rem); }
 }
+
+/* ============= Tema de leitura da Bíblia ============= */
+.reader-sepia { --reader-bg: 40 35% 92%; --reader-fg: 28 25% 18%; --reader-muted: 28 15% 38%; --reader-accent: 28 70% 40%; }
+.reader-light { --reader-bg: 40 20% 98%; --reader-fg: 220 15% 15%; --reader-muted: 220 10% 40%; --reader-accent: 35 85% 42%; }
+.reader-night { --reader-bg: 222 30% 6%; --reader-fg: 30 15% 88%; --reader-muted: 30 8% 60%; --reader-accent: 43 80% 60%; }
+
+.reader-scope.reader-sepia,
+.reader-scope.reader-light,
+.reader-scope.reader-night {
+  background: hsl(var(--reader-bg));
+  color: hsl(var(--reader-fg));
+  border-radius: 14px;
+  padding: 4px 14px 24px;
+  margin: -4px -10px 0;
+  transition: background-color .25s ease, color .25s ease;
+}
+.reader-scope.reader-sepia .text-foreground\/95,
+.reader-scope.reader-light  .text-foreground\/95,
+.reader-scope.reader-night  .text-foreground\/95,
+.reader-scope.reader-sepia .prose-bible,
+.reader-scope.reader-light  .prose-bible,
+.reader-scope.reader-night  .prose-bible {
+  color: hsl(var(--reader-fg));
+}
+.reader-scope.reader-sepia .text-secondary,
+.reader-scope.reader-light  .text-secondary,
+.reader-scope.reader-night  .text-secondary {
+  color: hsl(var(--reader-accent));
+}
+.reader-scope.reader-sepia .text-muted-foreground,
+.reader-scope.reader-light  .text-muted-foreground,
+.reader-scope.reader-night  .text-muted-foreground {
+  color: hsl(var(--reader-muted));
+}
+.reader-scope.reader-sepia .glass,
+.reader-scope.reader-light  .glass,
+.reader-scope.reader-night  .glass {
+  background: hsl(var(--reader-bg) / 0.92);
+  backdrop-filter: blur(8px);
+}
