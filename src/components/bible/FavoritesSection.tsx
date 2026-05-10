@@ -91,42 +91,6 @@ export const FavoritesSection = ({ className }: Props) => {
             </div>
           ))}
         </TabsContent>
-
-        <TabsContent value="notes" className="mt-4 space-y-3">
-          {hlLoading && <p className="text-sm text-muted-foreground">Carregando…</p>}
-          {!hlLoading && notes.length === 0 && (
-            <EmptyState text="Nenhuma nota ainda. Selecione um trecho e adicione uma reflexão." />
-          )}
-          {notes.map((h) => (
-            <div key={h.id} className="rounded-lg border border-border/40 p-3 bg-background/30">
-              <div className="flex items-start justify-between gap-2 mb-1">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className={cn("h-2.5 w-2.5 rounded-full shrink-0", HIGHLIGHT_DOT_CLASS[h.color])} />
-                  <p className="text-sm font-medium truncate">
-                    {h.book_name} {h.chapter}:{h.verse_number}{" "}
-                    <span className="text-[10px] text-muted-foreground/80">· {VERSION_LABEL[h.version] ?? h.version.toUpperCase()}</span>
-                  </p>
-                </div>
-                <div className="flex items-center gap-1 shrink-0">
-                  <Button asChild variant="ghost" size="sm" className="h-7 px-2" aria-label="Abrir">
-                    <Link to={`/biblia?livro=${h.abbrev}&cap=${h.chapter}#v${h.verse_number}`}>
-                      <ExternalLink className="h-3.5 w-3.5" />
-                    </Link>
-                  </Button>
-                  <Button
-                    variant="ghost" size="sm" className="h-7 px-2 text-muted-foreground hover:text-destructive"
-                    onClick={() => removeHighlight(h.id)}
-                    aria-label="Remover"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
-                </div>
-              </div>
-              <p className="text-xs text-foreground/70 italic font-serif line-clamp-2 mb-1">"{h.selected_text}"</p>
-              <p className="text-sm text-foreground/90 whitespace-pre-wrap">{h.note}</p>
-            </div>
-          ))}
-        </TabsContent>
       </Tabs>
     </div>
   );
