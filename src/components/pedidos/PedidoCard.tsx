@@ -267,6 +267,8 @@ export function PedidoCard({
               {r.likesCount === 1 ? "curtida" : "curtidas"}
             </span>
           )}
+        </div>
+      )}
 
       {/* Comments */}
       {visibleComments.length > 0 && (
