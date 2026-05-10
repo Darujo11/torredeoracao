@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams, Link } from "react-router-dom";
 import { Header } from "@/components/Header";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,9 @@ import {
 } from "@/lib/bible/chapter-cache";
 import type { BibleBook, ChapterPayload } from "@/lib/bible/api";
 import { FavoriteButton } from "@/components/bible/FavoriteButton";
+import { HighlightedVerse } from "@/components/bible/HighlightedVerse";
+import { HighlightToolbar } from "@/components/bible/HighlightToolbar";
+import { useHighlights, type BibleHighlight, type HighlightColor } from "@/lib/bible/use-highlights";
 
 const VERSION_LABEL: Record<BibleVersion, string> = { nvi: "NVI", acf: "ACF", aa: "ARA" };
 
@@ -392,37 +395,12 @@ function ChapterReaderView({
       )}
 
       {data && (
-        <article className="prose-bible">
-          <ol className="space-y-3">
-            {data.verses.map((v) => (
-              <li
-                key={v.number}
-                id={`v${v.number}`}
-                className="group font-serif text-base md:text-lg leading-relaxed text-foreground/95 scroll-mt-32 flex items-start gap-1"
-              >
-                <span className="flex-1">
-                  <sup className="text-secondary text-xs font-sans font-semibold mr-1.5 align-super">
-                    {v.number}
-                  </sup>
-                  {v.text}
-                </span>
-                <FavoriteButton
-                  className="opacity-60 md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 -mt-1 shrink-0"
-                  payload={{
-                    kind: "verse",
-                    version,
-                    abbrev: book.abbrev.pt,
-                    book_name: book.name,
-                    chapter,
-                    number: v.number,
-                    text_snippet: v.text,
-                  }}
-                  ariaLabel={`Favoritar versículo ${v.number}`}
-                />
-              </li>
-            ))}
-          </ol>
-        </article>
+        <ChapterArticle
+          data={data}
+          book={book}
+          chapter={chapter}
+          version={version}
+        />
       )}
 
       <div className="flex items-center justify-between gap-2 mt-8">
@@ -451,4 +429,244 @@ function ChapterReaderView({
       </p>
     </section>
   );
+}
+
+/* ---------------- ChapterArticle (versículos + highlights) ---------------- */
+
+interface ToolbarState {
+  x: number;
+  y: number;
+  // Para criação:
+  pendingRange?: {
+    verse_number: number;
+    start_offset: number;
+    end_offset: number;
+    selected_text: string;
+  };
+  // Para edição:
+  editing?: BibleHighlight;
+}
+
+function ChapterArticle({
+  data, book, chapter, version,
+}: {
+  data: ChapterPayload;
+  book: BibleBook;
+  chapter: number;
+  version: BibleVersion;
+}) {
+  const { getForVerse, create, update, remove } = useHighlights();
+  const [toolbar, setToolbar] = useState<ToolbarState | null>(null);
+  const articleRef = useRef<HTMLElement>(null);
+
+  // Detecta seleção de texto dentro de um único versículo
+  useEffect(() => {
+    const onUp = () => {
+      setTimeout(() => {
+        const sel = window.getSelection();
+        if (!sel || sel.isCollapsed || !sel.rangeCount) return;
+        const range = sel.getRangeAt(0);
+        const article = articleRef.current;
+        if (!article || !article.contains(range.commonAncestorContainer)) return;
+
+        // Encontra o <li> pai
+        let node: Node | null = range.commonAncestorContainer;
+        while (node && node.nodeType !== 1) node = node.parentNode;
+        const li = (node as Element | null)?.closest("li[data-verse]") as HTMLElement | null;
+        if (!li) return;
+
+        // Confere que ambos os endpoints estão no mesmo li
+        const startLi = (range.startContainer.nodeType === 1
+          ? (range.startContainer as Element)
+          : range.startContainer.parentElement)?.closest("li[data-verse]");
+        const endLi = (range.endContainer.nodeType === 1
+          ? (range.endContainer as Element)
+          : range.endContainer.parentElement)?.closest("li[data-verse]");
+        if (startLi !== li || endLi !== li) return;
+
+        const verseSpan = li.querySelector('[data-verse-text="true"]') as HTMLElement | null;
+        if (!verseSpan) return;
+        const fullText = verseSpan.textContent ?? "";
+        const selectedText = range.toString();
+        if (selectedText.trim().length < 2) return;
+
+        // Calcula offset varrendo textNodes do verseSpan
+        const start = computeOffset(verseSpan, range.startContainer, range.startOffset);
+        const end = computeOffset(verseSpan, range.endContainer, range.endOffset);
+        if (start == null || end == null) return;
+        const [s, e] = start <= end ? [start, end] : [end, start];
+        if (e - s < 2) return;
+
+        const rect = range.getBoundingClientRect();
+        setToolbar({
+          x: rect.left + rect.width / 2,
+          y: rect.top - 12,
+          pendingRange: {
+            verse_number: Number(li.getAttribute("data-verse") ?? "0"),
+            start_offset: s,
+            end_offset: e,
+            selected_text: fullText.slice(s, e),
+          },
+        });
+      }, 10);
+    };
+    document.addEventListener("mouseup", onUp);
+    document.addEventListener("touchend", onUp);
+    return () => {
+      document.removeEventListener("mouseup", onUp);
+      document.removeEventListener("touchend", onUp);
+    };
+  }, []);
+
+  // Fechar toolbar ao clicar fora
+  useEffect(() => {
+    if (!toolbar) return;
+    const onClick = (e: MouseEvent) => {
+      const t = e.target as Element;
+      if (t.closest('[role="dialog"]')) return;
+      if (t.closest('mark[data-hl-id]')) return;
+      setToolbar(null);
+      window.getSelection()?.removeAllRanges();
+    };
+    setTimeout(() => document.addEventListener("mousedown", onClick), 0);
+    return () => document.removeEventListener("mousedown", onClick);
+  }, [toolbar]);
+
+  const handleClickHighlight = (h: BibleHighlight, anchor: HTMLElement) => {
+    const rect = anchor.getBoundingClientRect();
+    setToolbar({
+      x: rect.left + rect.width / 2,
+      y: rect.bottom + 8,
+      editing: h,
+    });
+  };
+
+  const handlePick = async (color: HighlightColor, note: string | null) => {
+    if (!toolbar) return;
+    if (toolbar.editing) {
+      await update(toolbar.editing.id, { color, note });
+      toast("Destaque atualizado");
+    } else if (toolbar.pendingRange) {
+      const r = toolbar.pendingRange;
+      const created = await create({
+        version,
+        abbrev: book.abbrev.pt,
+        book_name: book.name,
+        chapter,
+        verse_number: r.verse_number,
+        start_offset: r.start_offset,
+        end_offset: r.end_offset,
+        selected_text: r.selected_text,
+        color,
+        note,
+      });
+      if (created) toast.success("Destaque adicionado ⭐");
+    }
+    setToolbar(null);
+    window.getSelection()?.removeAllRanges();
+  };
+
+  const handleRemove = async () => {
+    if (toolbar?.editing) {
+      await remove(toolbar.editing.id);
+      toast("Destaque removido");
+    }
+    setToolbar(null);
+  };
+
+  return (
+    <>
+      <article ref={articleRef} className="prose-bible">
+        <ol className="space-y-3">
+          {data.verses.map((v) => {
+            const hs = getForVerse(version, book.abbrev.pt, chapter, v.number);
+            return (
+              <li
+                key={v.number}
+                id={`v${v.number}`}
+                data-verse={v.number}
+                className="group font-serif text-base md:text-lg leading-relaxed text-foreground/95 scroll-mt-32 flex items-start gap-1"
+              >
+                <span data-verse-text="true" className="flex-1">
+                  <sup className="text-secondary text-xs font-sans font-semibold mr-1.5 align-super select-none">
+                    {v.number}
+                  </sup>
+                  <HighlightedVerse text={v.text} highlights={hs} onClickHighlight={handleClickHighlight} />
+                </span>
+                <FavoriteButton
+                  className="opacity-60 md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 -mt-1 shrink-0"
+                  payload={{
+                    kind: "verse",
+                    version,
+                    abbrev: book.abbrev.pt,
+                    book_name: book.name,
+                    chapter,
+                    number: v.number,
+                    text_snippet: v.text,
+                  }}
+                  ariaLabel={`Favoritar versículo ${v.number}`}
+                />
+              </li>
+            );
+          })}
+        </ol>
+      </article>
+
+      {toolbar && (
+        <HighlightToolbar
+          x={toolbar.x}
+          y={toolbar.y}
+          initialColor={toolbar.editing?.color}
+          initialNote={toolbar.editing?.note ?? ""}
+          showRemove={!!toolbar.editing}
+          onPick={handlePick}
+          onRemove={handleRemove}
+          onClose={() => { setToolbar(null); window.getSelection()?.removeAllRanges(); }}
+        />
+      )}
+    </>
+  );
+}
+
+/**
+ * Calcula o offset de um nó+offset relativo ao textContent total do container.
+ * O `data-verse-text` span pode conter <sup>, <mark>, etc — todos contam pelo seu textContent.
+ * O <sup> é excluído do offset porque o highlight se refere ao texto puro do versículo
+ * (sem o número). Para isso, ignoramos elementos com [data-no-offset].
+ */
+function computeOffset(container: HTMLElement, node: Node, offset: number): number | null {
+  // Andamos no DOM pré-ordem somando textContent até chegar em `node`.
+  // Pulamos qualquer subárvore marcada como [data-no-offset] (não usado hoje, mas reservado)
+  // e o <sup> (número do versículo).
+  let total = 0;
+  let found = false;
+  const walk = (n: Node): boolean => {
+    if (n === node) {
+      if (n.nodeType === 3) {
+        total += offset;
+      } else {
+        // Se for elemento, pega text antes do offset-th filho
+        const el = n as Element;
+        for (let i = 0; i < offset && i < el.childNodes.length; i++) {
+          total += (el.childNodes[i].textContent ?? "").length;
+        }
+      }
+      found = true;
+      return true;
+    }
+    if (n.nodeType === 1) {
+      const el = n as Element;
+      if (el.tagName === "SUP") return false; // ignora número do versículo
+    }
+    if (n.nodeType === 3) {
+      total += (n.textContent ?? "").length;
+      return false;
+    }
+    for (const child of Array.from(n.childNodes)) {
+      if (walk(child)) return true;
+    }
+    return false;
+  };
+  walk(container);
+  return found ? total : null;
 }
