@@ -353,7 +353,7 @@ function ChapterReaderView({
   };
 
   return (
-    <section>
+    <section className={cn("reader-scope", theme !== "default" && `reader-${theme}`)}>
       <div className="sticky top-16 z-30 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3 mb-5 glass border-b border-border/40">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div className="flex items-center gap-2 min-w-0">
