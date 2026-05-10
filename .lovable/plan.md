@@ -1,72 +1,64 @@
-## Resumo
+## Objetivo
 
-O upload de foto de perfil já está implementado em `src/pages/Perfil.tsx` (função `onUploadAvatar`). Ele envia para o bucket `avatars` do Supabase Storage e salva a URL pública em `profiles.avatar_url`. Hoje falha porque o bucket ainda não existe no seu Supabase. Não precisamos mudar código — basta criar o bucket e as policies.
+Substituir o pool estático de versículos do `VerseRotator` por busca na API `https://biblia.autozapx.com/api`, mantendo a rotação determinística de 15 min, com cache agressivo no `localStorage` e fallback para o `verses-pool.json` quando a API falhar ou estourar rate limit.
 
-## Passo a passo no Supabase
+## Comportamento
 
-1. Abra **Supabase → SQL Editor → New query**.
-2. Cole o SQL abaixo e clique em **Run**.
-3. Volte ao app, vá em **/perfil**, clique no ícone de câmera no avatar e envie uma foto (até 4MB).
+- A cada slot de 15 min, todos os usuários veem o **mesmo** versículo (mantém o design atual sincronizado).
+- A escolha do versículo do slot continua determinística: índice = `slot % POOL.length` aplicado sobre `verses-pool.json` (que já tem `ref` + `abbrev`+`chapter`+`verse` implícitos no `key`). Isso garante:
+  - Sem chamada por slot por aba — **1 fetch por slot por versão por navegador** (cacheado).
+  - Mudança de versão (NVI/ACF/ARA) também cacheada.
+- Card mostra o texto vindo da API; se a API falhar, mostra o texto local do `verses-pool.json` da mesma entrada (transparente para o usuário).
 
-## SQL para colar no SQL Editor
+## Mapeamento de versão
 
-```sql
--- 1) Cria o bucket público "avatars" (idempotente)
-insert into storage.buckets (id, name, public)
-values ('avatars', 'avatars', true)
-on conflict (id) do update set public = true;
+App → API: `nvi → nvi`, `acf → acf`, `aa → aa` (a API já expõe "aa"). Sem mudança no seletor de versões.
 
--- 2) Limpa policies antigas (caso já existam com esses nomes)
-drop policy if exists "Avatars são públicos para leitura" on storage.objects;
-drop policy if exists "Usuário envia avatar na própria pasta" on storage.objects;
-drop policy if exists "Usuário atualiza avatar na própria pasta" on storage.objects;
-drop policy if exists "Usuário remove avatar na própria pasta" on storage.objects;
+## Arquitetura
 
--- 3) Leitura pública (qualquer pessoa pode ver os avatares)
-create policy "Avatars são públicos para leitura"
-on storage.objects for select
-using (bucket_id = 'avatars');
+Novo módulo `src/lib/bible/api.ts`:
+- `BIBLE_API_BASE = "https://biblia.autozapx.com/api"`.
+- `fetchVerse(version, abbrev, chapter, number)` → `{ text }` ou lança erro.
+- Timeout de 4s via `AbortController`; `try/catch`.
 
--- 4) Cada usuário só pode escrever dentro da pasta com o próprio user_id
---    (o código usa o caminho `${user.id}/avatar-<timestamp>.<ext>`)
-create policy "Usuário envia avatar na própria pasta"
-on storage.objects for insert
-to authenticated
-with check (
-  bucket_id = 'avatars'
-  and (storage.foldername(name))[1] = auth.uid()::text
-);
+Novo módulo `src/lib/bible/verse-cache.ts`:
+- Chave: `bible:v1:${version}:${abbrev}:${chapter}:${number}`.
+- Valor: `{ text, fetchedAt }` em `localStorage`.
+- TTL longo (texto bíblico não muda): 30 dias.
+- Single-flight em memória (Map de Promises) para evitar duas abas/dois componentes dispararem o mesmo fetch simultâneo.
 
-create policy "Usuário atualiza avatar na própria pasta"
-on storage.objects for update
-to authenticated
-using (
-  bucket_id = 'avatars'
-  and (storage.foldername(name))[1] = auth.uid()::text
-);
+Atualização em `src/lib/bible/use-current-verse.ts`:
+- Continua selecionando a entrada determinística do pool por slot.
+- Para cada `(slot, version)` resolve `text` via cache → API → fallback `verse[version]` do JSON local.
+- Retorna `{ verse, text, source: "api" | "cache" | "local", slot, nextChangeAt, poolSize, loading }`.
 
-create policy "Usuário remove avatar na própria pasta"
-on storage.objects for delete
-to authenticated
-using (
-  bucket_id = 'avatars'
-  and (storage.foldername(name))[1] = auth.uid()::text
-);
-```
+Atualização em `src/components/VerseRotator.tsx`:
+- Consome `text` direto do hook (sem o `useMemo` de seleção atual).
+- Skeleton sutil enquanto `loading && !text`.
+- Mantém ações copiar/compartilhar usando o `text` resolvido.
 
-## Detalhes técnicos
+## Parsing do `verses-pool.json`
 
-- Bucket: `avatars`, **público** (necessário porque o código usa `getPublicUrl`).
-- Estrutura de caminho: `{user_id}/avatar-{timestamp}.{ext}` — as policies validam que o primeiro segmento da pasta bate com `auth.uid()`, evitando que um usuário sobrescreva o avatar de outro.
-- A coluna `profiles.avatar_url` já existe e o `Header` / `Perfil` já a consomem.
-- Limite de 4MB é validado no client (`onUploadAvatar`).
+Cada entrada tem `key` no formato esperado tipo `"sl-23-1"` (livro-cap-versículo) ou similar; verificar e adicionar parser tolerante. Se o formato atual não tiver `abbrev/chapter/number`, será usado o `ref` (ex.: "Salmos 23:1") e um pequeno mapa nome→abbrev para a API. Decisão final do parser fica no momento da implementação após inspecionar 2-3 entradas do JSON.
+
+## Pontos técnicos
+
+- Sem secrets, sem backend novo. Apenas fetch do client.
+- Headers: nenhum (a API aceita CORS e funciona sem auth).
+- Rate limit: na prática, com cache de 30 dias + 1 fetch por slot por versão, um navegador faz ~3 fetches/hora no pior caso (uma vez por versão por slot). Bem abaixo dos 20/h.
+- Erros silenciosos no console (`console.warn`), nunca quebram o card.
+
+## Arquivos
+
+- Novo: `src/lib/bible/api.ts`
+- Novo: `src/lib/bible/verse-cache.ts`
+- Editar: `src/lib/bible/use-current-verse.ts`
+- Editar: `src/components/VerseRotator.tsx`
+- Inalterado: `src/lib/bible/verses-pool.json` (continua como fonte da seleção determinística e do fallback).
 
 ## Verificação
 
-- Em `/perfil`, clicar na câmera → escolher imagem → toast "Foto atualizada".
-- Recarregar a página: avatar persiste no header e no perfil.
-- Tentar upload deslogado: bloqueado pela RLS (esperado).
-
-## Sem mudanças de código
-
-Nenhum arquivo do projeto precisa ser editado nesta tarefa.
+- `/torre`: card "Palavra agora" carrega texto (vindo da API na 1ª vez, do cache depois).
+- Trocar versão NVI↔ACF↔ARA: 1ª troca busca, 2ª é instantânea.
+- Simular offline (DevTools): card continua mostrando o texto do JSON local sem erro visível.
+- Console: sem erros vermelhos; eventual `warn` de fallback é aceitável.
