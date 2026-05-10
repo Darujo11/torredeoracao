@@ -15,6 +15,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
 import { Megaphone, Send, Clock, Users, Flag, Trash2, X } from "lucide-react";
+import { AnnouncementManager } from "@/components/admin/AnnouncementManager";
 import { Link } from "react-router-dom";
 import { z } from "zod";
 import {
