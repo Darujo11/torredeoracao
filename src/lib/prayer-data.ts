@@ -264,6 +264,63 @@ export async function fetchMySupportedRequestIds(userId: string): Promise<string
   return (data ?? []).map((r: any) => r.request_id);
 }
 
+// ---------- Comentários ----------
+export async function fetchCommentsForRequest(requestId: string): Promise<PrayerComment[]> {
+  const { data, error } = await supabase
+    .from("prayer_request_comments" as any)
+    .select("id, request_id, user_id, content, created_at")
+    .eq("request_id", requestId)
+    .order("created_at", { ascending: true });
+  if (error) { console.warn("fetchCommentsForRequest:", error); return []; }
+  const rows = (data ?? []) as any[];
+  if (rows.length === 0) return [];
+  const userIds = Array.from(new Set(rows.map((r) => r.user_id)));
+  const nameById = new Map<string, string>();
+  const avatarById = new Map<string, string | null>();
+  const { data: profiles } = await supabase
+    .from("profiles")
+    .select("id, full_name, phone, avatar_url")
+    .in("id", userIds);
+  (profiles ?? []).forEach((p: any) => {
+    const digits = (p.phone ?? "").replace(/\D/g, "");
+    const looksLikePhone =
+      p.full_name && digits && p.full_name.replace(/\D/g, "") === digits;
+    nameById.set(p.id, !p.full_name || looksLikePhone ? "Intercessor" : p.full_name);
+    avatarById.set(p.id, p.avatar_url ?? null);
+  });
+  return rows.map((c) => ({
+    id: c.id,
+    requestId: c.request_id,
+    userId: c.user_id,
+    authorName: nameById.get(c.user_id) ?? "Intercessor",
+    authorAvatar: avatarById.get(c.user_id) ?? null,
+    content: c.content,
+    createdAt: timeAgo(c.created_at),
+    createdAtIso: c.created_at,
+  }));
+}
+
+export async function addComment(requestId: string, userId: string, content: string) {
+  const text = content.trim();
+  if (!text) throw new Error("Comentário vazio");
+  if (text.length > 2000) throw new Error("Comentário muito longo (máx. 2000)");
+  const { data, error } = await supabase
+    .from("prayer_request_comments" as any)
+    .insert({ request_id: requestId, user_id: userId, content: text } as any)
+    .select("id, created_at")
+    .maybeSingle();
+  if (error) throw error;
+  return data as { id: string; created_at: string } | null;
+}
+
+export async function deleteComment(commentId: string) {
+  const { error } = await supabase
+    .from("prayer_request_comments" as any)
+    .delete()
+    .eq("id", commentId);
+  if (error) throw error;
+}
+
 // ---------- Eco de oração: quem orou pelos meus pedidos hoje ----------
 export interface PrayerEchoItem {
   requestId: string;
