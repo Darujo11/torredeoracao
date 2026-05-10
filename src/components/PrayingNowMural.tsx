@@ -466,8 +466,7 @@ export const PrayingNowMural = ({ className }: { className?: string }) => {
           <p className="mt-2 text-[11px] uppercase tracking-wider text-flag-green/80 inline-flex items-center gap-1.5">
             <Sparkles className="h-3 w-3" /> Estamos juntos sobre os muros
           </p>
-        </>
-      )}
+      </>
     </aside>
   );
 };
