@@ -55,6 +55,18 @@ export const MobileTabBar = () => {
       toast("Você já orou hoje 🔥", { description: "Volte amanhã para manter sua sequência." });
       return;
     }
+    let allowed = hasReservation;
+    if (allowed === null) {
+      allowed = await userHasAnyReservation(user.id).catch(() => false);
+      setHasReservation(allowed);
+    }
+    if (!allowed) {
+      toast.info("Reserve um turno antes de marcar sua oração", {
+        description: "Escolha pelo menos 1 horário na agenda da Torre.",
+        action: { label: "Ir à agenda", onClick: () => navigate("/torre#agenda") },
+      });
+      return;
+    }
     setMarking(true);
     try {
       // Resolve o slot do horário atual (janela de 15 min) — slot_id é NOT NULL no schema
