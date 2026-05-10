@@ -145,7 +145,7 @@ export default Biblia;
 /* ---------------- subviews ---------------- */
 
 function BookListView({
-  books, error, search, onSearch, onOpen, onRetry,
+  books, error, search, onSearch, onOpen, onRetry, onSearchText,
 }: {
   books: BibleBook[] | null;
   error: string | null;
@@ -153,6 +153,7 @@ function BookListView({
   onSearch: (s: string) => void;
   onOpen: (abbrev: string) => void;
   onRetry: () => void;
+  onSearchText: (q: string) => void;
 }) {
   const filtered = useMemo(() => {
     if (!books) return null;
