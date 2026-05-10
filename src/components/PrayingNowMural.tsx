@@ -49,6 +49,7 @@ export const PrayingNowMural = ({ className }: { className?: string }) => {
   const [slotIdx, setSlotIdx] = useState(currentSlotIndex());
   const [presences, setPresences] = useState<Presence[]>([]);
   const [iAmIn, setIAmIn] = useState(false);
+  const [isOwner, setIsOwner] = useState(false);
   const [profile, setProfile] = useState<{ name: string; avatar_url: string | null } | null>(null);
 
   // Estado efêmero do slot
