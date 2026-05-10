@@ -8,7 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { Camera } from "lucide-react";
+import { Camera, RefreshCw } from "lucide-react";
 import { FavoritesSection } from "@/components/bible/FavoritesSection";
 import { PartnerInviteSection } from "@/components/PartnerInviteSection";
 
@@ -28,6 +28,28 @@ const Perfil = () => {
   const [savingProfile, setSavingProfile] = useState(false);
   const [savingEmail, setSavingEmail] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const forceAppRefresh = async () => {
+    setRefreshing(true);
+    toast.loading("Atualizando versão do app…", { id: "app-refresh" });
+    try {
+      if ("serviceWorker" in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.unregister()));
+      }
+      if ("caches" in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+    } catch (e) {
+      console.warn("refresh cleanup failed", e);
+    } finally {
+      const url = new URL(window.location.href);
+      url.searchParams.set("v", String(Date.now()));
+      window.location.replace(url.toString());
+    }
+  };
 
   const [pwd, setPwd] = useState({ next: "", confirm: "" });
   const [savingPwd, setSavingPwd] = useState(false);
@@ -287,6 +309,21 @@ const Perfil = () => {
             className="bg-gradient-gold text-secondary-foreground shadow-glow"
           >
             {savingPwd ? "Salvando…" : "Trocar senha"}
+          </Button>
+        </div>
+
+        <div className="glass rounded-2xl p-8 mt-6 space-y-3">
+          <p className="text-xs uppercase tracking-wider text-secondary">App</p>
+          <p className="text-sm text-muted-foreground">
+            Se algo não estiver aparecendo certo ou faltam recursos novos, atualize a versão do app.
+          </p>
+          <Button
+            onClick={forceAppRefresh}
+            disabled={refreshing}
+            variant="outline"
+          >
+            <RefreshCw className={`mr-2 h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+            {refreshing ? "Atualizando…" : "Atualizar versão do app"}
           </Button>
         </div>
       </div>
