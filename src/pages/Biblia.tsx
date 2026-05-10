@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams, Link } from "react-router-dom";
 import { Header } from "@/components/Header";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,9 @@ import {
 } from "@/lib/bible/chapter-cache";
 import type { BibleBook, ChapterPayload } from "@/lib/bible/api";
 import { FavoriteButton } from "@/components/bible/FavoriteButton";
+import { HighlightedVerse } from "@/components/bible/HighlightedVerse";
+import { HighlightToolbar } from "@/components/bible/HighlightToolbar";
+import { useHighlights, type BibleHighlight, type HighlightColor } from "@/lib/bible/use-highlights";
 
 const VERSION_LABEL: Record<BibleVersion, string> = { nvi: "NVI", acf: "ACF", aa: "ARA" };
 
@@ -392,37 +395,12 @@ function ChapterReaderView({
       )}
 
       {data && (
-        <article className="prose-bible">
-          <ol className="space-y-3">
-            {data.verses.map((v) => (
-              <li
-                key={v.number}
-                id={`v${v.number}`}
-                className="group font-serif text-base md:text-lg leading-relaxed text-foreground/95 scroll-mt-32 flex items-start gap-1"
-              >
-                <span className="flex-1">
-                  <sup className="text-secondary text-xs font-sans font-semibold mr-1.5 align-super">
-                    {v.number}
-                  </sup>
-                  {v.text}
-                </span>
-                <FavoriteButton
-                  className="opacity-60 md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 -mt-1 shrink-0"
-                  payload={{
-                    kind: "verse",
-                    version,
-                    abbrev: book.abbrev.pt,
-                    book_name: book.name,
-                    chapter,
-                    number: v.number,
-                    text_snippet: v.text,
-                  }}
-                  ariaLabel={`Favoritar versículo ${v.number}`}
-                />
-              </li>
-            ))}
-          </ol>
-        </article>
+        <ChapterArticle
+          data={data}
+          book={book}
+          chapter={chapter}
+          version={version}
+        />
       )}
 
       <div className="flex items-center justify-between gap-2 mt-8">
