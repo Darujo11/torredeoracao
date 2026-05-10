@@ -98,11 +98,26 @@ export default {
               "0 0 16px hsl(var(--secondary) / 0.85), 0 0 36px hsl(var(--secondary) / 0.55), 0 0 60px hsl(var(--secondary) / 0.3)",
           },
         },
+        "aurora-drift-1": {
+          "0%": { transform: "translate(-6%, -4%) scale(1)" },
+          "100%": { transform: "translate(10%, 8%) scale(1.15)" },
+        },
+        "aurora-drift-2": {
+          "0%": { transform: "translate(8%, 6%) scale(1.1)" },
+          "100%": { transform: "translate(-10%, -6%) scale(0.95)" },
+        },
+        "aurora-drift-3": {
+          "0%": { transform: "translate(-50%, -8%) scale(1)" },
+          "100%": { transform: "translate(-44%, 10%) scale(1.18)" },
+        },
       },
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
         "accordion-up": "accordion-up 0.2s ease-out",
         "gold-glow": "gold-glow 3s ease-in-out infinite",
+        "aurora-drift-1": "aurora-drift-1 24s ease-in-out infinite alternate",
+        "aurora-drift-2": "aurora-drift-2 30s ease-in-out infinite alternate",
+        "aurora-drift-3": "aurora-drift-3 36s ease-in-out infinite alternate",
       },
     },
   },
