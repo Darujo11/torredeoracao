@@ -12,7 +12,7 @@ import { PartnerNudgeListener } from "@/components/PartnerNudgeListener";
 import { MobileTabBar } from "@/components/MobileTabBar";
 import { Footer } from "@/components/Footer";
 import { AuroraBackground } from "@/components/AuroraBackground";
-import { AdminAnnouncementBanner } from "@/components/AdminAnnouncementBanner";
+
 import Admin from "./pages/Admin.tsx";
 import AdminMembros from "./pages/AdminMembros.tsx";
 import NotFound from "./pages/NotFound.tsx";
@@ -38,7 +38,6 @@ const App = () => (
           <MobilizationListener />
           <PrayerSupportListener />
           <PartnerNudgeListener />
-          <AdminAnnouncementBanner />
           <Routes>
             <Route path="/" element={<Navigate to="/torre" replace />} />
             <Route path="/login" element={<Login />} />

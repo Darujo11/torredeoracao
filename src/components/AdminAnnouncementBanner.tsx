@@ -1,4 +1,4 @@
-// Banner global de avisos do admin — visível em todas as páginas para todos.
+// Aviso global do admin — exibido como card inline (ex.: na página /torre).
 import { useEffect, useState } from "react";
 import { Megaphone, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -12,7 +12,11 @@ interface Announcement {
 
 const DISMISS_KEY = "admin-announcement:dismissed";
 
-export const AdminAnnouncementBanner = () => {
+interface Props {
+  className?: string;
+}
+
+export const AdminAnnouncementBanner = ({ className }: Props) => {
   const [item, setItem] = useState<Announcement | null>(null);
   const [dismissedId, setDismissedId] = useState<string | null>(() => {
     try { return localStorage.getItem(DISMISS_KEY); } catch { return null; }
@@ -46,15 +50,27 @@ export const AdminAnnouncementBanner = () => {
   };
 
   return (
-    <div className={cn(
-      "sticky top-0 z-50 w-full border-b border-secondary/40",
-      "bg-gradient-to-r from-secondary/15 via-secondary/10 to-secondary/15 backdrop-blur",
-    )}>
-      <div className="container max-w-6xl flex items-start gap-3 py-2.5 px-4">
-        <Megaphone className="h-4 w-4 mt-0.5 text-secondary shrink-0 animate-pulse" />
-        <p className="text-sm text-foreground/90 whitespace-pre-line flex-1 min-w-0">
-          {item.message}
-        </p>
+    <div
+      role="status"
+      className={cn(
+        "relative rounded-2xl border border-secondary/40 overflow-hidden",
+        "bg-gradient-to-r from-secondary/20 via-secondary/10 to-secondary/20",
+        "shadow-sm",
+        className,
+      )}
+    >
+      <div className="flex items-start gap-3 p-4">
+        <div className="rounded-full bg-secondary/20 p-2 shrink-0">
+          <Megaphone className="h-4 w-4 text-secondary animate-pulse" />
+        </div>
+        <div className="flex-1 min-w-0">
+          <p className="text-xs uppercase tracking-wider text-secondary font-semibold mb-1">
+            Aviso da liderança
+          </p>
+          <p className="text-sm text-foreground/90 whitespace-pre-line break-words">
+            {item.message}
+          </p>
+        </div>
         <button
           onClick={dismiss}
           aria-label="Fechar aviso"

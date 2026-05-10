@@ -1,69 +1,29 @@
-## Problema
+## Objetivo
 
-O banner `AdminAnnouncementBanner` (renderizado no `App.tsx` em todas as rotas) não está aparecendo para ninguém — nem para o admin, nem para usuários comuns. Como o componente está corretamente importado e a tabela é consultada com `.eq("active", true)`, o problema está no banco: ou a tabela `admin_announcements` não existe, ou existe mas a query está retornando vazio (sem registro ativo, sem permissão `SELECT`, ou sem grant ao role `anon`/`authenticated`).
+Mover o aviso do admin para **dentro da página `/torre`**, posicionado **logo abaixo do hero e acima do card "PrayingNowMural"**, em vez de ser uma faixa global no topo do app. Isso resolve o problema do banner não estar aparecendo (a faixa fixa estava sendo encoberta/ignorada visualmente) e dá ao aviso um destaque inline mais visível para todos os usuários.
 
-## Passo 1 — Rodar este SQL de diagnóstico no SQL Editor
+## Mudanças
 
-Cole no SQL Editor do Lovable Cloud e me mande o resultado:
+### 1) `src/App.tsx`
+Remover o uso de `<AdminAnnouncementBanner />` que renderiza globalmente acima de todas as rotas. O componente continua existindo e será reutilizado dentro de `/torre`.
 
-```sql
--- 1) A tabela existe?
-select table_name from information_schema.tables
-where table_schema='public' and table_name='admin_announcements';
+### 2) `src/components/AdminAnnouncementBanner.tsx`
+Refatorar o estilo para funcionar como **card inline** (não mais sticky):
+- Remover `sticky top-0 z-50 border-b`.
+- Aplicar visual de card destacado: borda arredondada, gradiente suave do `secondary`, ícone `Megaphone` animado, sombra leve.
+- Manter funcionalidade existente: leitura do último aviso ativo, realtime, botão de fechar persistido em `localStorage` por id.
+- Aceitar prop opcional `className` para integração com layouts.
 
--- 2) Quais grants existem?
-select grantee, privilege_type from information_schema.role_table_grants
-where table_schema='public' and table_name='admin_announcements';
+### 3) `src/pages/Torre.tsx`
+- Importar `AdminAnnouncementBanner`.
+- Renderizar `<AdminAnnouncementBanner className="mb-4" />` **logo no topo** do bloco `<div className="container ...">` (linha ~291), **antes** de `<PrayingNowMural />`.
+- Resultado: hero → aviso do admin → mural → versículo → callout → grade.
 
--- 3) Quais policies existem?
-select policyname, cmd, roles, qual
-from pg_policies where schemaname='public' and tablename='admin_announcements';
+## Observações importantes
 
--- 4) Há algum aviso ativo gravado?
-select id, message, active, created_at from public.admin_announcements
-order by created_at desc limit 5;
-```
-
-## Passo 2 — SQL de correção (rodar depois do diagnóstico)
-
-Este SQL recria os grants e policies de forma segura, garantindo leitura para `anon` e `authenticated`:
-
-```sql
--- Garantir grants básicos (Supabase normalmente já faz, mas reforçamos)
-grant usage on schema public to anon, authenticated;
-grant select on public.admin_announcements to anon, authenticated;
-grant insert, update, delete on public.admin_announcements to authenticated;
-
--- Recriar policy de SELECT permissiva e clara
-drop policy if exists "anyone can read active announcements" on public.admin_announcements;
-create policy "anyone can read active announcements"
-on public.admin_announcements
-as permissive
-for select
-to anon, authenticated
-using (active = true or public.has_role(auth.uid(), 'admin'));
-
--- Reforçar Realtime
-alter table public.admin_announcements replica identity full;
-do $$ begin
-  begin
-    alter publication supabase_realtime add table public.admin_announcements;
-  exception when duplicate_object then null;
-  end;
-end $$;
-```
-
-## Passo 3 — Verificar no app
-
-1. Abrir `/admin`, criar um aviso novo, marcar como **ativo** e salvar.
-2. Conferir no SQL Editor:
-   ```sql
-   select id, message, active from public.admin_announcements where active = true;
-   ```
-3. Recarregar qualquer página — o banner deve aparecer no topo.
-4. Se aparecer pra admin mas não pra deslogado, o problema é o grant ao role `anon` (Passo 2 resolve).
-5. Se ainda assim não aparecer, abrirei o console e a aba Network pra ver a resposta exata da chamada Supabase.
+- O componente já consulta `admin_announcements` com `.eq("active", true)`. Se mesmo após esta mudança o aviso não aparecer, é sinal de que o SQL de grants/policies ainda não foi executado no Lovable Cloud. O passo de SQL enviado anteriormente continua válido como pré-requisito.
+- O aviso ficará apenas em `/torre`. Se quiser que apareça também em outras páginas (Pedidos, Comunidade, etc.) inline, posso adicionar nessas páginas em uma próxima iteração.
 
 ## Resultado esperado
 
-Banner global do admin visível para qualquer visitante (logado ou não) em todas as rotas, com botão de fechar persistido por id no `localStorage`.
+Ao abrir `/torre`, qualquer visitante (logado ou não) verá, entre o hero e o card "PrayingNowMural", o aviso publicado pelo admin com botão de fechar, atualizado em tempo real.
