@@ -238,7 +238,6 @@ export const PrayingNowMural = ({ className }: { className?: string }) => {
       className={cn(
         "bg-flag-green text-background hover:bg-flag-green/90",
         "shadow-[0_0_18px_hsl(var(--flag-green)/0.45)]",
-        "animate-pulse-soft",
       )}
     >
       <Flame className="h-3.5 w-3.5 mr-1.5" /> Estou orando agora
