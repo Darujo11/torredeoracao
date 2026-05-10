@@ -80,13 +80,23 @@ const Biblia = () => {
     <div className="min-h-screen bg-background">
       <Header />
       <main className="container px-4 sm:px-6 py-6 md:py-10 pb-24 md:pb-10 max-w-4xl">
-        {!livro && (
+        {!livro && fullSearchActive && (
+          <BibleSearchView
+            version={version}
+            setVersion={setVersion}
+            initialQuery={fullSearch ?? ""}
+            onClose={() => setParams({})}
+          />
+        )}
+
+        {!livro && !fullSearchActive && (
           <BookListView
             books={books}
             error={booksError}
             search={search}
             onSearch={setSearch}
             onOpen={openBook}
+            onSearchText={(q) => setParams({ buscar: q })}
             onRetry={() => {
               setBooksError(null);
               loadBooks().then(setBooks).catch((e) => setBooksError(e?.message ?? "Erro"));
