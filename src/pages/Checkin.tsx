@@ -173,10 +173,12 @@ const Checkin = () => {
         ) : (
           <>
             <p className="text-muted-foreground text-base mt-4 mb-8 max-w-sm">
-              Acenda sua chama hoje. Um toque é suficiente para registrar sua vigília.
+              {hasReservation === false
+                ? "Reserve pelo menos 1 turno na agenda da Torre antes de marcar sua oração."
+                : "Acenda sua chama hoje. Um toque é suficiente para registrar sua vigília."}
             </p>
             <Button
-              onClick={checkin}
+              onClick={hasReservation === false ? () => navigate("/torre#agenda") : checkin}
               disabled={marking}
               size="lg"
               className="bg-gradient-gold text-secondary-foreground shadow-glow text-base px-8 h-14 rounded-full"
