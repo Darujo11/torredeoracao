@@ -1,6 +1,7 @@
 import { useMemo } from "react";
+import { Link } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { BookOpen, Copy, Share2, Clock } from "lucide-react";
+import { BookOpen, Copy, Share2, Clock, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -102,6 +103,20 @@ export const VerseRotator = ({ className }: Props) => {
           Pool de {poolSize} {poolSize === 1 ? "versículo" : "versículos"} · troca a cada 15 min
         </p>
         <div className="flex items-center gap-2">
+          {(() => {
+            const parts = verse.key.split("/");
+            if (parts.length === 3) {
+              const [abbrev, c, n] = parts;
+              return (
+                <Button asChild variant="ghost" size="sm" className="h-8 px-2" aria-label="Abrir na Bíblia">
+                  <Link to={`/biblia?livro=${abbrev}&cap=${c}#v${n}`}>
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </Link>
+                </Button>
+              );
+            }
+            return null;
+          })()}
           <Button variant="ghost" size="sm" className="h-8 px-2" onClick={handleCopy} aria-label="Copiar">
             <Copy className="h-3.5 w-3.5" />
           </Button>
