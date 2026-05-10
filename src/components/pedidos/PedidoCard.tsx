@@ -186,6 +186,17 @@ export function PedidoCard({
             {r.category}
           </span>
         </div>
+        {isAdmin && (
+          <button
+            onClick={removeRequest}
+            className="text-muted-foreground hover:text-destructive p-1.5 rounded-md inline-flex items-center gap-1"
+            aria-label="Apagar pedido (admin)"
+            title="Apagar pedido (admin)"
+          >
+            <Shield className="h-3.5 w-3.5 text-secondary" />
+            <Trash2 className="h-4 w-4" />
+          </button>
+        )}
       </header>
 
       {/* Body */}
