@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { StreakFlame } from "@/components/StreakFlame";
+import { InstallAppMenuItem } from "@/components/InstallAppMenuItem";
 
 const baseLinks = [
   { to: "/torre", label: "Torre 24h" },
