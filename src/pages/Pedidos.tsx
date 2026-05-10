@@ -23,7 +23,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { PedidoCard } from "@/components/pedidos/PedidoCard";
 
-const CATS = ["Todos", "Saúde", "Família", "Trabalho", "Espiritual", "Gratidão", "Outro"] as const;
+const CATEGORIES = ["Saúde", "Família", "Trabalho", "Espiritual", "Gratidão", "Outro"] as const;
 
 const Pedidos = () => {
   const { user } = useAuth();
