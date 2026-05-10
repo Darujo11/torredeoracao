@@ -191,14 +191,33 @@ function BookListView({
         </p>
       </header>
 
-      <div className="relative mb-6">
+      <div className="relative mb-3">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <Input
           value={search}
           onChange={(e) => onSearch(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && search.trim().length >= 2) {
+              onSearchText(search.trim());
+            }
+          }}
           placeholder="Buscar livro (ex.: Salmos, Jo, Romanos)"
           className="pl-9"
         />
+      </div>
+
+      <div className="mb-6">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => onSearchText(search.trim())}
+          className="w-full sm:w-auto gap-2"
+        >
+          <Search className="h-3.5 w-3.5" />
+          {search.trim().length >= 2
+            ? <>Buscar "<span className="text-secondary font-semibold">{search.trim()}</span>" no texto da Bíblia</>
+            : "Buscar trecho no texto da Bíblia"}
+        </Button>
       </div>
 
       {error && !books && (
