@@ -119,7 +119,6 @@ const Pedidos = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
 
-  const list = filter === "Todos" ? requests : requests.filter((r) => r.category === filter);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
