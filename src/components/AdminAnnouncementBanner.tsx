@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 
 interface Announcement {
   id: string;
+  title: string | null;
   message: string;
   created_at: string;
 }
@@ -25,7 +26,7 @@ export const AdminAnnouncementBanner = ({ className }: Props) => {
   const load = async () => {
     const { data } = await supabase
       .from("admin_announcements" as any)
-      .select("id, message, created_at")
+      .select("id, title, message, created_at")
       .eq("active", true)
       .order("created_at", { ascending: false })
       .limit(1)
@@ -49,6 +50,8 @@ export const AdminAnnouncementBanner = ({ className }: Props) => {
     setDismissedId(item.id);
   };
 
+  const label = (item.title?.trim() || "Aviso");
+
   return (
     <div
       role="status"
@@ -65,7 +68,7 @@ export const AdminAnnouncementBanner = ({ className }: Props) => {
         </div>
         <div className="flex-1 min-w-0">
           <p className="text-xs uppercase tracking-wider text-secondary font-semibold mb-1">
-            Aviso da liderança
+            {label}
           </p>
           <p className="text-sm text-foreground/90 whitespace-pre-line break-words">
             {item.message}

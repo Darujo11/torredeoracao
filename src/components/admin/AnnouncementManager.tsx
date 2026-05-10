@@ -4,6 +4,7 @@ import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
@@ -11,27 +12,31 @@ import { Megaphone, Pencil, Trash2, Save, X } from "lucide-react";
 
 interface Announcement {
   id: string;
+  title: string | null;
   message: string;
   active: boolean;
   created_at: string;
   updated_at: string;
 }
 
-const schema = z.string().trim().min(1, "Escreva uma mensagem").max(500, "Máximo 500 caracteres");
+const messageSchema = z.string().trim().min(1, "Escreva uma mensagem").max(500, "Máximo 500 caracteres");
+const titleSchema = z.string().trim().max(80, "Título muito longo (máx. 80)").optional();
 
 export const AnnouncementManager = () => {
   const { user } = useAuth();
   const [items, setItems] = useState<Announcement[]>([]);
   const [loading, setLoading] = useState(true);
+  const [draftTitle, setDraftTitle] = useState("");
   const [draft, setDraft] = useState("");
   const [creating, setCreating] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState("");
   const [editText, setEditText] = useState("");
 
   const load = async () => {
     const { data, error } = await supabase
       .from("admin_announcements" as any)
-      .select("id, message, active, created_at, updated_at")
+      .select("id, title, message, active, created_at, updated_at")
       .order("created_at", { ascending: false });
     if (error) console.warn(error);
     setItems(((data as any) ?? []) as Announcement[]);
@@ -49,17 +54,21 @@ export const AnnouncementManager = () => {
 
   const create = async () => {
     if (!user) return;
-    const parsed = schema.safeParse(draft);
-    if (!parsed.success) { toast.error(parsed.error.issues[0].message); return; }
+    const parsedMsg = messageSchema.safeParse(draft);
+    if (!parsedMsg.success) { toast.error(parsedMsg.error.issues[0].message); return; }
+    const parsedTitle = titleSchema.safeParse(draftTitle);
+    if (!parsedTitle.success) { toast.error(parsedTitle.error.issues[0].message); return; }
     setCreating(true);
     const { error } = await supabase.from("admin_announcements" as any).insert({
-      message: parsed.data,
+      title: parsedTitle.data?.trim() || null,
+      message: parsedMsg.data,
       author_id: user.id,
       active: true,
     } as any);
     setCreating(false);
     if (error) { toast.error(error.message); return; }
     setDraft("");
+    setDraftTitle("");
     toast.success("Aviso publicado para todos.");
   };
 
@@ -72,11 +81,17 @@ export const AnnouncementManager = () => {
   };
 
   const saveEdit = async (a: Announcement) => {
-    const parsed = schema.safeParse(editText);
-    if (!parsed.success) { toast.error(parsed.error.issues[0].message); return; }
+    const parsedMsg = messageSchema.safeParse(editText);
+    if (!parsedMsg.success) { toast.error(parsedMsg.error.issues[0].message); return; }
+    const parsedTitle = titleSchema.safeParse(editTitle);
+    if (!parsedTitle.success) { toast.error(parsedTitle.error.issues[0].message); return; }
     const { error } = await supabase
       .from("admin_announcements" as any)
-      .update({ message: parsed.data, updated_at: new Date().toISOString() } as any)
+      .update({
+        title: parsedTitle.data?.trim() || null,
+        message: parsedMsg.data,
+        updated_at: new Date().toISOString(),
+      } as any)
       .eq("id", a.id);
     if (error) { toast.error(error.message); return; }
     setEditingId(null);
@@ -100,6 +115,13 @@ export const AnnouncementManager = () => {
       </p>
 
       <div className="space-y-2 mb-6">
+        <Input
+          value={draftTitle}
+          onChange={(e) => setDraftTitle(e.target.value)}
+          placeholder="Título do aviso (opcional). Ex: Vigília de sexta"
+          maxLength={80}
+          className="bg-background/40"
+        />
         <Textarea
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
@@ -142,6 +164,13 @@ export const AnnouncementManager = () => {
 
               {editingId === a.id ? (
                 <div className="space-y-2">
+                  <Input
+                    value={editTitle}
+                    onChange={(e) => setEditTitle(e.target.value)}
+                    placeholder="Título (opcional)"
+                    maxLength={80}
+                    className="bg-background/40"
+                  />
                   <Textarea
                     value={editText}
                     onChange={(e) => setEditText(e.target.value)}
@@ -160,12 +189,21 @@ export const AnnouncementManager = () => {
                 </div>
               ) : (
                 <>
+                  {a.title && (
+                    <p className="text-xs uppercase tracking-wider text-secondary font-semibold mb-1">
+                      {a.title}
+                    </p>
+                  )}
                   <p className="text-sm whitespace-pre-line mb-3">{a.message}</p>
                   <div className="flex gap-2">
                     <Button
                       size="sm"
                       variant="outline"
-                      onClick={() => { setEditingId(a.id); setEditText(a.message); }}
+                      onClick={() => {
+                        setEditingId(a.id);
+                        setEditTitle(a.title ?? "");
+                        setEditText(a.message);
+                      }}
                     >
                       <Pencil className="mr-1.5 h-3.5 w-3.5" /> Editar
                     </Button>
