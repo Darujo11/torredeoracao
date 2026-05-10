@@ -372,76 +372,111 @@ export const PrayingNowMural = ({ className }: { className?: string }) => {
         </div>
       )}
 
-      <button
-        type="button"
-        onClick={() => setCommentsOpen((v) => !v)}
-        aria-expanded={commentsOpen}
-        className="mt-3 inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
-      >
-        <MessageCircle className="h-3.5 w-3.5" />
-        Conversas das últimas 24h ({comments.length})
-        <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", commentsOpen && "rotate-180")} />
-      </button>
+      {(() => {
+        const sorted = [...comments].sort((a, b) => b.ts - a.ts);
+        const preview = sorted.slice(0, 3);
+        const hasMore = sorted.length > 3;
+        const renderItem = (c: MuralComment) => (
+          <div key={c.id} className="flex items-start gap-2">
+            <Avatar className="h-7 w-7 shrink-0 border border-flag-green/20">
+              <AvatarImage src={c.avatar_url ?? undefined} />
+              <AvatarFallback className="bg-gradient-gold text-secondary-foreground text-[10px]">
+                {initials(c.name)}
+              </AvatarFallback>
+            </Avatar>
+            <div className="rounded-lg bg-background/60 border border-border/40 px-3 py-1.5 flex-1 min-w-0">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-xs font-medium truncate">
+                  {c.name}{c.userId === user?.id ? " (você)" : ""}
+                </span>
+                <span className="text-[10px] text-muted-foreground shrink-0">{relTime(c.ts)}</span>
+              </div>
+              <p className="text-sm break-words whitespace-pre-wrap">{c.text}</p>
+            </div>
+          </div>
+        );
 
-      {commentsOpen && (
-        <div className="mt-2 space-y-2">
-          <div ref={commentsScrollRef} className="max-h-60 overflow-y-auto space-y-2 pr-1">
-            {comments.length === 0 ? (
-              <p className="text-xs text-muted-foreground italic px-1 py-2">
-                Seja o primeiro a compartilhar uma palavra.
-              </p>
-            ) : (
-              comments.map((c) => (
-                <div key={c.id} className="flex items-start gap-2">
-                  <Avatar className="h-7 w-7 shrink-0 border border-flag-green/20">
-                    <AvatarImage src={c.avatar_url ?? undefined} />
-                    <AvatarFallback className="bg-gradient-gold text-secondary-foreground text-[10px]">
-                      {initials(c.name)}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="rounded-lg bg-background/60 border border-border/40 px-3 py-1.5 flex-1 min-w-0">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span className="text-xs font-medium truncate">
-                        {c.name}{c.userId === user?.id ? " (você)" : ""}
-                      </span>
-                      <span className="text-[10px] text-muted-foreground shrink-0">{relTime(c.ts)}</span>
-                    </div>
-                    <p className="text-sm break-words whitespace-pre-wrap">{c.text}</p>
-                  </div>
+        return (
+          <div className="mt-3 space-y-2">
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <MessageCircle className="h-3.5 w-3.5" />
+              <span>Conversas das últimas 24h ({comments.length})</span>
+            </div>
+
+            {!commentsOpen && (
+              <div className="space-y-2">
+                {preview.length === 0 ? (
+                  <p className="text-xs text-muted-foreground italic px-1 py-1">
+                    Seja o primeiro a compartilhar uma palavra.
+                  </p>
+                ) : (
+                  preview.map(renderItem)
+                )}
+                {hasMore && (
+                  <button
+                    type="button"
+                    onClick={() => setCommentsOpen(true)}
+                    className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
+                  >
+                    Ver todas ({comments.length})
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+            )}
+
+            {commentsOpen && (
+              <div className="space-y-2">
+                <div ref={commentsScrollRef} className="max-h-60 overflow-y-auto space-y-2 pr-1">
+                  {sorted.length === 0 ? (
+                    <p className="text-xs text-muted-foreground italic px-1 py-2">
+                      Seja o primeiro a compartilhar uma palavra.
+                    </p>
+                  ) : (
+                    [...sorted].reverse().map(renderItem)
+                  )}
                 </div>
-              ))
+                <button
+                  type="button"
+                  onClick={() => setCommentsOpen(false)}
+                  className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  Recolher
+                  <ChevronDown className="h-3.5 w-3.5 rotate-180" />
+                </button>
+              </div>
+            )}
+
+            {user ? (
+              <form
+                onSubmit={(e) => { e.preventDefault(); sendComment(); }}
+                className="flex items-center gap-2"
+              >
+                <Input
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value.slice(0, 240))}
+                  placeholder="Escreva uma palavra de fé…"
+                  maxLength={240}
+                  className="h-9 text-sm"
+                  aria-label="Comentar no mural"
+                />
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={!draft.trim() || sending}
+                  className="h-9 bg-flag-green text-background hover:bg-flag-green/90"
+                >
+                  <Send className="h-3.5 w-3.5" />
+                </Button>
+              </form>
+            ) : (
+              <p className="text-xs text-muted-foreground italic px-1">
+                Faça login para curtir e comentar.
+              </p>
             )}
           </div>
-
-          {user ? (
-            <form
-              onSubmit={(e) => { e.preventDefault(); sendComment(); }}
-              className="flex items-center gap-2"
-            >
-              <Input
-                value={draft}
-                onChange={(e) => setDraft(e.target.value.slice(0, 240))}
-                placeholder="Escreva uma palavra de fé…"
-                maxLength={240}
-                className="h-9 text-sm"
-                aria-label="Comentar no mural"
-              />
-              <Button
-                type="submit"
-                size="sm"
-                disabled={!draft.trim() || sending}
-                className="h-9 bg-flag-green text-background hover:bg-flag-green/90"
-              >
-                <Send className="h-3.5 w-3.5" />
-              </Button>
-            </form>
-          ) : (
-            <p className="text-xs text-muted-foreground italic px-1">
-              Faça login para curtir e comentar.
-            </p>
-          )}
-        </div>
-      )}
+        );
+      })()}
 
       <p className="mt-2 text-[11px] uppercase tracking-wider text-flag-green/80 inline-flex items-center gap-1.5">
         <Sparkles className="h-3 w-3" /> Estamos juntos sobre os muros
