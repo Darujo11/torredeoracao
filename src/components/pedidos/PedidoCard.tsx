@@ -212,6 +212,19 @@ export function PedidoCard({
         <Button
           variant="ghost"
           size="sm"
+          onClick={() => (currentUser ? onToggleLike(r.id) : onRequireLogin())}
+          className={cn(
+            "flex-1 gap-2 h-12 rounded-none",
+            r.likedByMe ? "text-secondary" : "text-foreground/80",
+            likePulse && "animate-scale-in",
+          )}
+        >
+          <Heart className={cn("h-5 w-5", r.likedByMe && "fill-secondary")} />
+          <span className="text-sm">{r.likedByMe ? "Curtido" : "Curtir"}</span>
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
           onClick={openComments}
           className="flex-1 gap-2 h-12 rounded-none text-foreground/80"
         >
@@ -230,7 +243,7 @@ export function PedidoCard({
       </div>
 
       {/* Counters */}
-      {(supporterSummary || r.commentsCount > 0) && (
+      {(supporterSummary || r.commentsCount > 0 || r.likesCount > 0) && (
         <div className="px-4 py-2 border-t border-border/40 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
           {supporterSummary && (
             <button
