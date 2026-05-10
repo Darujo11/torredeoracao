@@ -288,6 +288,7 @@ const Dashboard = () => {
           </div>
         </div>
 
+        <NotesSection className="mt-4 md:mt-6" />
         <FavoritesSection className="mt-4 md:mt-6" />
 
         {/* Círculo de Oração 24h */}
