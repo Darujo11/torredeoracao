@@ -123,7 +123,7 @@ export async function reserveSlot(slotId: string, userId: string) {
 }
 
 // ---------- Supabase: pedidos ----------
-export async function fetchPrayerRequests(): Promise<PrayerRequest[]> {
+export async function fetchPrayerRequests(currentUserId?: string): Promise<PrayerRequest[]> {
   const { data: rows, error } = await supabase
     .from("prayer_requests")
     .select("id, title, description, category, is_anonymous, is_pinned, created_at, author_id")
@@ -210,6 +210,18 @@ export async function fetchPrayerRequests(): Promise<PrayerRequest[]> {
     commentsByRequest.set(c.request_id, arr);
   });
 
+  // Likes: count + likedByMe
+  const { data: likeRows } = await supabase
+    .from("prayer_request_likes" as any)
+    .select("request_id, user_id")
+    .in("request_id", ids);
+  const likesByRequest = new Map<string, number>();
+  const likedByMe = new Set<string>();
+  (likeRows ?? []).forEach((l: any) => {
+    likesByRequest.set(l.request_id, (likesByRequest.get(l.request_id) ?? 0) + 1);
+    if (currentUserId && l.user_id === currentUserId) likedByMe.add(l.request_id);
+  });
+
   return list.map((r: any) => {
     const names = namesByRequest.get(r.id) ?? [];
     const allComments = commentsByRequest.get(r.id) ?? [];
@@ -228,7 +240,9 @@ export async function fetchPrayerRequests(): Promise<PrayerRequest[]> {
       createdAt: timeAgo(r.created_at),
       createdAtIso: r.created_at,
       commentsCount: allComments.length,
-      recentComments: allComments.slice(0, 2).reverse(), // oldest of the 2 first
+      recentComments: allComments.slice(0, 2).reverse(),
+      likesCount: likesByRequest.get(r.id) ?? 0,
+      likedByMe: likedByMe.has(r.id),
     };
   });
 }
@@ -264,6 +278,23 @@ export async function fetchMySupportedRequestIds(userId: string): Promise<string
     .eq("user_id", userId);
   if (error) { console.warn("fetchMySupportedRequestIds:", error); return []; }
   return (data ?? []).map((r: any) => r.request_id);
+}
+
+// ---------- Curtidas ----------
+export async function likeRequest(requestId: string, userId: string) {
+  const { error } = await supabase
+    .from("prayer_request_likes" as any)
+    .insert({ request_id: requestId, user_id: userId } as any);
+  if (error && !`${error.message}`.toLowerCase().includes("duplicate")) throw error;
+}
+
+export async function unlikeRequest(requestId: string, userId: string) {
+  const { error } = await supabase
+    .from("prayer_request_likes" as any)
+    .delete()
+    .eq("request_id", requestId)
+    .eq("user_id", userId);
+  if (error) throw error;
 }
 
 // ---------- Comentários ----------
