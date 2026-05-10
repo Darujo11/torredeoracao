@@ -16,13 +16,56 @@ const phoneToEmail = (phone: string) => {
   return `${digits}@torredeoracao.app`;
 };
 
+const ADMIN_EMAIL = "admin@torre.local";
+
 const Login = () => {
   const navigate = useNavigate();
-  const [mode, setMode] = useState<"login" | "signup">("login");
+  const [mode, setMode] = useState<"login" | "signup" | "admin">("login");
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState({ name: "", phone: "", password: "" });
+  const [adminPassword, setAdminPassword] = useState("");
 
   const onChange = (k: string) => (e: any) => setForm({ ...form, [k]: e.target.value });
+
+  const adminSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!adminPassword) { toast.error("Informe a senha do admin."); return; }
+    setLoading(true);
+    try {
+      // Tenta login; se não existir, cria a conta admin com essa senha
+      let { error } = await supabase.auth.signInWithPassword({
+        email: ADMIN_EMAIL,
+        password: adminPassword,
+      });
+      if (error && /invalid/i.test(error.message)) {
+        const { error: signUpErr } = await supabase.auth.signUp({
+          email: ADMIN_EMAIL,
+          password: adminPassword,
+          options: {
+            emailRedirectTo: `${window.location.origin}/admin`,
+            data: { full_name: "Admin" },
+          },
+        });
+        if (signUpErr) throw signUpErr;
+        const retry = await supabase.auth.signInWithPassword({
+          email: ADMIN_EMAIL,
+          password: adminPassword,
+        });
+        if (retry.error) throw retry.error;
+      } else if (error) {
+        throw error;
+      }
+      // Promove a admin (idempotente, só funciona se email = admin@torre.local)
+      const { error: rpcErr } = await supabase.rpc("bootstrap_fixed_admin" as any);
+      if (rpcErr) console.warn("bootstrap_fixed_admin:", rpcErr);
+      toast.success("Bem-vindo, admin.");
+      navigate("/admin");
+    } catch (err: any) {
+      toast.error(err?.message ?? "Erro ao entrar como admin");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
