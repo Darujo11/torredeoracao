@@ -100,9 +100,11 @@ export const VerseRotator = ({ className }: Props) => {
       </div>
 
       <div className="flex items-center justify-between gap-2 mt-5">
-        <p className="text-[10px] text-muted-foreground/70">
-          Pool de {poolSize} {poolSize === 1 ? "versículo" : "versículos"} · troca a cada 15 min
-        </p>
+        <Button asChild variant="ghost" size="sm" className="h-8 px-2 text-xs text-muted-foreground hover:text-secondary">
+          <Link to="/biblia">
+            <BookOpen className="h-3.5 w-3.5 mr-1.5" /> Bíblia completa
+          </Link>
+        </Button>
         <div className="flex items-center gap-2">
           {(() => {
             const parts = verse.key.split("/");
