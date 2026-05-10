@@ -52,6 +52,18 @@ const Checkin = () => {
 
   const checkin = async () => {
     if (!user || marking) return;
+    let allowed = hasReservation;
+    if (allowed === null) {
+      allowed = await userHasAnyReservation(user.id).catch(() => false);
+      setHasReservation(allowed);
+    }
+    if (!allowed) {
+      toast.info("Reserve um turno antes de marcar sua oração", {
+        description: "Escolha pelo menos 1 horário na agenda da Torre.",
+        action: { label: "Ir à agenda", onClick: () => navigate("/torre#agenda") },
+      });
+      return;
+    }
     setMarking(true);
     try {
       const idx = currentSlotIndex();
