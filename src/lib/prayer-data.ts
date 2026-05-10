@@ -145,16 +145,18 @@ export async function fetchPrayerRequests(): Promise<PrayerRequest[]> {
   const allUserIds = Array.from(new Set([...authorIds, ...supporterIds]));
 
   const nameById = new Map<string, string>();
+  const avatarById = new Map<string, string | null>();
   if (allUserIds.length > 0) {
     const { data: profiles } = await supabase
       .from("profiles")
-      .select("id, full_name, phone")
+      .select("id, full_name, phone, avatar_url")
       .in("id", allUserIds);
     (profiles ?? []).forEach((p: any) => {
       const digits = (p.phone ?? "").replace(/\D/g, "");
       const looksLikePhone =
         p.full_name && digits && p.full_name.replace(/\D/g, "") === digits;
       nameById.set(p.id, !p.full_name || looksLikePhone ? "Intercessor" : p.full_name);
+      avatarById.set(p.id, p.avatar_url ?? null);
     });
   }
 
@@ -165,19 +167,66 @@ export async function fetchPrayerRequests(): Promise<PrayerRequest[]> {
     namesByRequest.set(s.request_id, arr);
   });
 
+  // Comments: fetch all (we'll keep recent 2 + count). Cap to keep payload small.
+  const { data: commentRows } = await supabase
+    .from("prayer_request_comments" as any)
+    .select("id, request_id, user_id, content, created_at")
+    .in("request_id", ids)
+    .order("created_at", { ascending: false });
+
+  const commentUserIds = Array.from(
+    new Set((commentRows ?? []).map((c: any) => c.user_id as string)),
+  );
+  const newCommentUsers = commentUserIds.filter((id) => !nameById.has(id));
+  if (newCommentUsers.length > 0) {
+    const { data: profiles } = await supabase
+      .from("profiles")
+      .select("id, full_name, phone, avatar_url")
+      .in("id", newCommentUsers);
+    (profiles ?? []).forEach((p: any) => {
+      const digits = (p.phone ?? "").replace(/\D/g, "");
+      const looksLikePhone =
+        p.full_name && digits && p.full_name.replace(/\D/g, "") === digits;
+      nameById.set(p.id, !p.full_name || looksLikePhone ? "Intercessor" : p.full_name);
+      avatarById.set(p.id, p.avatar_url ?? null);
+    });
+  }
+
+  const commentsByRequest = new Map<string, PrayerComment[]>();
+  (commentRows ?? []).forEach((c: any) => {
+    const arr = commentsByRequest.get(c.request_id) ?? [];
+    arr.push({
+      id: c.id,
+      requestId: c.request_id,
+      userId: c.user_id,
+      authorName: nameById.get(c.user_id) ?? "Intercessor",
+      authorAvatar: avatarById.get(c.user_id) ?? null,
+      content: c.content,
+      createdAt: timeAgo(c.created_at),
+      createdAtIso: c.created_at,
+    });
+    commentsByRequest.set(c.request_id, arr);
+  });
+
   return list.map((r: any) => {
     const names = namesByRequest.get(r.id) ?? [];
+    const allComments = commentsByRequest.get(r.id) ?? [];
     return {
       id: r.id,
+      authorId: r.author_id ?? null,
       title: r.title,
       description: r.description,
       category: r.category,
       isAnonymous: r.is_anonymous,
       isPinned: r.is_pinned,
       author: r.is_anonymous ? "Anônimo" : (nameById.get(r.author_id) ?? "Intercessor"),
+      authorAvatar: r.is_anonymous ? null : (avatarById.get(r.author_id) ?? null),
       supporters: names.length,
       supporterNames: names,
       createdAt: timeAgo(r.created_at),
+      createdAtIso: r.created_at,
+      commentsCount: allComments.length,
+      recentComments: allComments.slice(0, 2).reverse(), // oldest of the 2 first
     };
   });
 }
