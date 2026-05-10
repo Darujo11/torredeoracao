@@ -3,11 +3,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { useUserRole } from "@/hooks/useUserRole";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { ChevronDown, Flame, Heart, MessageCircle, Send, Sparkles, X } from "lucide-react";
+import { ChevronDown, Flame, Heart, MessageCircle, Send, Sparkles, Trash2, X } from "lucide-react";
 import { currentSlotIndex, formatSlotTime } from "@/lib/prayer-data";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -54,6 +55,7 @@ const within24h = (ts: number) => Date.now() - ts < RETENTION_MS;
 
 export const PrayingNowMural = ({ className }: { className?: string }) => {
   const { user } = useAuth();
+  const { isAdmin } = useUserRole();
   const [slotIdx, setSlotIdx] = useState(currentSlotIndex());
   const [presences, setPresences] = useState<Presence[]>([]);
   const [iAmIn, setIAmIn] = useState(false);
