@@ -31,6 +31,8 @@ export interface PrayerRequest {
   createdAtIso: string;
   commentsCount: number;
   recentComments: PrayerComment[];
+  likesCount: number;
+  likedByMe: boolean;
 }
 
 export interface PrayerComment {
