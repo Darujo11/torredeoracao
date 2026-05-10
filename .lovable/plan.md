@@ -1,30 +1,40 @@
 ## Objetivo
 
-Substituir o rótulo fixo **"Aviso da liderança"** no banner por um **título personalizado definido pelo admin** ao publicar o aviso. Caso o admin não preencha, o banner exibe um padrão amigável (ex.: "Aviso").
+Tornar o **alerta de mobilização** (botão "Enviar aviso" do admin) **persistente por 24 horas**, exibido como card inline na página `/torre`, **logo abaixo do mural de avisos do admin** e acima do "Orando agora".
+
+Hoje a mobilização é só um toast efêmero — quem não estava conectado no momento perde. Vamos manter o toast em tempo real e adicionar um card persistente que mostra o último alerta enviado nas últimas 24 h.
 
 ## Mudanças
 
-### 1) Banco — adicionar coluna `title`
-Migração no Lovable Cloud:
-```sql
-alter table public.admin_announcements
-  add column if not exists title text;
+### 1) Novo componente `src/components/MobilizationAlertCard.tsx`
+- Faz `select` em `mobilization_alerts` ordenando por `created_at desc`, pegando o mais recente.
+- Mostra apenas se `created_at >= now - 24h`.
+- Realtime: assina inserts em `mobilization_alerts` para atualizar sozinho.
+- Conteúdo do card:
+  - Ícone `Megaphone` + rótulo "MOBILIZAÇÃO" em maiúsculas (cor `secondary`).
+  - Mensagem do admin.
+  - Lista compacta dos turnos vagos (até 4 + "+N"), reaproveitando `formatSlotTime`.
+  - Botão "Ver grade" que rola até `#grade-slots`.
+  - Botão "X" para fechar; persistência em `localStorage` por id (`mobilization-alert:dismissed`).
+- Visual coerente com o `AdminAnnouncementBanner`: rounded-2xl, gradiente sutil do `secondary`, borda `secondary/40`.
+
+### 2) `src/pages/Torre.tsx`
+- Importar `MobilizationAlertCard`.
+- Renderizar **abaixo** de `<AdminAnnouncementBanner />` e **acima** de `<PrayingNowMural />`:
+```tsx
+<AdminAnnouncementBanner className="mb-4" />
+<MobilizationAlertCard className="mb-4" />
+<PrayingNowMural className="mb-4" />
 ```
-- Opcional, até 80 caracteres (validado no client).
-- Não é obrigatório para registros antigos.
 
-### 2) `src/components/admin/AnnouncementManager.tsx`
-- Adicionar campo `<Input>` "Título do aviso (opcional)" acima do `Textarea` da mensagem, com `maxLength={80}`.
-- Estender o tipo `Announcement` com `title?: string | null`.
-- Incluir `title` no `select`, no `insert` e no `update` (modo edição também ganha campo de título).
-- Mostrar o título acima da mensagem na lista de avisos do painel.
+### 3) Toast em tempo real — manter como está
+O `MobilizationListener` continua disparando o toast para usuários online. O card persistente é o complemento para quem entra depois.
 
-### 3) `src/components/AdminAnnouncementBanner.tsx`
-- Buscar `title` junto com `message`.
-- Renderizar o `title` no lugar de "Aviso da liderança".
-- Fallback quando `title` for vazio/nulo: usar **"Aviso"** (curto e neutro).
-- Manter o restante do visual idêntico.
+## Observações
+
+- A tabela `mobilization_alerts` já existe (após o SQL enviado anteriormente). A policy de SELECT atual permite que qualquer **autenticado** leia. Se quiser que o card apareça também para visitantes deslogados, precisamos relaxar a policy para `anon` — confirmo se é o caso.
+- Por padrão, vou manter o card visível **apenas para autenticados** (mesma audiência que vê o toast hoje).
 
 ## Resultado esperado
 
-No painel `/admin`, o admin escreve um título curto (ex.: "Vigília de sexta", "Pedido urgente", "Liderança"). Esse título aparece como rótulo destacado em maiúsculas no card do aviso em `/torre`. Se nenhum título for fornecido, o banner mostra apenas "Aviso".
+Quando o admin envia uma mobilização, ela aparece imediatamente como toast para quem está online E fica disponível por 24 h como card destacado em `/torre`, logo abaixo do aviso do admin. Cada usuário pode dispensar o card individualmente.

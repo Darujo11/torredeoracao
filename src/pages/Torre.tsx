@@ -15,6 +15,7 @@ import { OrphanSlotCallout } from "@/components/OrphanSlotCallout";
 import { PrayingNowMural } from "@/components/PrayingNowMural";
 import { VerseRotator } from "@/components/VerseRotator";
 import { AdminAnnouncementBanner } from "@/components/AdminAnnouncementBanner";
+import { MobilizationAlertCard } from "@/components/MobilizationAlertCard";
 
 const Torre = () => {
   const { user, loading: authLoading } = useAuth();
@@ -291,6 +292,7 @@ const Torre = () => {
       <TorreHero gender={gender} />
       <div className="container py-6 md:py-12 px-3 sm:px-6">
         <AdminAnnouncementBanner className="mb-4" />
+        <MobilizationAlertCard className="mb-4" />
 
         {loading ? (
           <p className="text-center text-muted-foreground">Carregando a Torre…</p>
