@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { Camera, RefreshCw } from "lucide-react";
 import { FavoritesSection } from "@/components/bible/FavoritesSection";
 import { PartnerInviteSection } from "@/components/PartnerInviteSection";
+import { forceAppRefresh } from "@/lib/refresh-app";
 
 interface ProfileRow {
   full_name: string | null;
@@ -30,25 +31,10 @@ const Perfil = () => {
   const [uploading, setUploading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
-  const forceAppRefresh = async () => {
+  const handleRefresh = () => {
+    if (refreshing) return;
     setRefreshing(true);
-    toast.loading("Atualizando versão do app…", { id: "app-refresh" });
-    try {
-      if ("serviceWorker" in navigator) {
-        const regs = await navigator.serviceWorker.getRegistrations();
-        await Promise.all(regs.map((r) => r.unregister()));
-      }
-      if ("caches" in window) {
-        const keys = await caches.keys();
-        await Promise.all(keys.map((k) => caches.delete(k)));
-      }
-    } catch (e) {
-      console.warn("refresh cleanup failed", e);
-    } finally {
-      const url = new URL(window.location.href);
-      url.searchParams.set("v", String(Date.now()));
-      window.location.replace(url.toString());
-    }
+    forceAppRefresh();
   };
 
   const [pwd, setPwd] = useState({ next: "", confirm: "" });
@@ -318,7 +304,7 @@ const Perfil = () => {
             Se algo não estiver aparecendo certo ou faltam recursos novos, atualize a versão do app.
           </p>
           <Button
-            onClick={forceAppRefresh}
+            onClick={handleRefresh}
             disabled={refreshing}
             variant="outline"
           >

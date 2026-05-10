@@ -1,48 +1,34 @@
 ## Objetivo
 
-Adicionar no **menu do usuário** (dropdown do avatar no Header) um botão **"Baixar app"** que dispara a instalação do PWA. O botão **some automaticamente** quando o app já está instalado (rodando em modo standalone).
-
-O `manifest.webmanifest` e os ícones já existem — falta apenas o gatilho de instalação na UI. Não vamos adicionar service worker (segue a recomendação Lovable: manifest-only é suficiente para "Adicionar à tela inicial" e evita problemas de cache no preview).
-
-## Como funciona em cada plataforma
-
-- **Android / Chrome / Edge / Brave**: usam o evento nativo `beforeinstallprompt`. O botão chama `prompt()` e o navegador mostra o diálogo nativo de instalação. Ao concluir, o evento `appinstalled` dispara e o botão desaparece.
-- **iOS / Safari**: não suportam `beforeinstallprompt`. O botão abre um **diálogo com instruções ilustradas**: "Toque em Compartilhar → Adicionar à Tela de Início".
-- **Já instalado**: detectamos via `display-mode: standalone` ou `navigator.standalone` e **escondemos o botão** automaticamente.
+Adicionar no **menu do avatar** (Header dropdown) o item **"Atualizar app"**, logo abaixo de "Meu perfil". O comportamento é o mesmo do botão já existente em `/perfil`: limpa service workers + Cache Storage e recarrega a página com cache-buster.
 
 ## Mudanças
 
-### 1) Novo `src/hooks/useInstallPrompt.ts`
-Hook que:
-- Escuta `beforeinstallprompt` e guarda o evento (chamando `preventDefault()`).
-- Escuta `appinstalled` para resetar o estado.
-- Detecta iOS (`/iphone|ipad|ipod/i`) e Safari.
-- Detecta standalone (`matchMedia('(display-mode: standalone)')` + `navigator.standalone`).
-- Expõe: `{ canInstall, isStandalone, isIOS, promptInstall(): Promise<"accepted" | "dismissed" | "unsupported"> }`.
+### 1) Novo `src/components/RefreshAppMenuItem.tsx`
+Encapsula a lógica em um componente reutilizável:
+- Estado interno `refreshing`.
+- Função `forceAppRefresh()` (idêntica à atual em `Perfil.tsx`).
+- Renderiza um `<DropdownMenuItem>` com ícone `RefreshCw` e texto "Atualizar app" (anima rotação durante o refresh).
+- `onSelect` previne fechamento do menu até a recarga concluir.
 
-### 2) Novo `src/components/InstallAppMenuItem.tsx`
-- Usa o hook acima.
-- Se `isStandalone` → retorna `null` (botão some).
-- Caso contrário renderiza um `<DropdownMenuItem>` "Baixar app" com ícone `Download`.
-  - **Android/desktop com prompt disponível**: clique chama `promptInstall()`. Toast de sucesso/erro.
-  - **iOS**: clique abre `<Dialog>` com passo a passo ("Toque em ⎋ Compartilhar → Adicionar à Tela de Início"), ícone visual.
-- Persistência leve: se o usuário dispensar, não voltamos a abrir automaticamente; o item permanece no menu até a instalação real (nada de localStorage de "já vi" — usuário pode tentar de novo).
-
-### 3) `src/components/Header.tsx`
-- Importar `InstallAppMenuItem`.
-- Inserir entre **"Meu perfil"** e **"Sair"** no `DropdownMenuContent`:
+### 2) `src/components/Header.tsx`
+Inserir `<RefreshAppMenuItem />` entre **"Meu perfil"** e **"Baixar app"**:
 ```tsx
-<DropdownMenuItem onClick={...}>Meu perfil</DropdownMenuItem>
+<DropdownMenuItem onClick={() => navigate("/perfil")}>Meu perfil</DropdownMenuItem>
+<RefreshAppMenuItem />
 <InstallAppMenuItem />
 <DropdownMenuItem onClick={signOut}>Sair</DropdownMenuItem>
 ```
 
-## O que NÃO vamos fazer
-
-- Não adicionar `vite-plugin-pwa` nem service worker (segue diretriz Lovable; manifest-only basta).
-- Não tocar no `index.html` nem no manifest (já estão configurados).
-- Não criar página `/install` separada — botão único no menu já atende.
+### 3) `src/pages/Perfil.tsx`
+Substituir o card "App" pelo mesmo componente reutilizável **OU** mantê-lo como está. Para evitar duplicação de lógica, vou refatorar `Perfil.tsx` para usar `forceAppRefresh` exportado de um util compartilhado (`src/lib/refresh-app.ts`), assim tanto o card quanto o menu chamam a mesma função. O card continua visível em `/perfil`.
 
 ## Resultado esperado
 
-No celular/desktop, o usuário abre o avatar no canto superior, vê **"Baixar app"** com ícone de download. No Android/Chrome aparece o prompt nativo; no iPhone, abre instruções. Após instalar, ao reabrir o app pelo ícone da tela inicial, o botão não aparece mais.
+Ao abrir o menu do avatar, o usuário vê:
+- Meu perfil
+- **Atualizar app** ← novo
+- Baixar app (se aplicável)
+- Sair
+
+Clicando em "Atualizar app", o app limpa caches e recarrega na versão mais recente, em qualquer rota.
