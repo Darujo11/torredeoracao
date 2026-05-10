@@ -11,6 +11,7 @@ import { PrayerSupportListener } from "@/components/PrayerSupportListener";
 import { PartnerNudgeListener } from "@/components/PartnerNudgeListener";
 import { MobileTabBar } from "@/components/MobileTabBar";
 import { Footer } from "@/components/Footer";
+import { AuroraBackground } from "@/components/AuroraBackground";
 import Admin from "./pages/Admin.tsx";
 import AdminMembros from "./pages/AdminMembros.tsx";
 import NotFound from "./pages/NotFound.tsx";
@@ -28,6 +29,7 @@ const queryClient = new QueryClient();
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
+      <AuroraBackground />
       <Toaster />
       <Sonner />
       <BrowserRouter>
