@@ -8,6 +8,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { useBibleVersion, type BibleVersion } from "@/lib/bible/use-version";
 import { useCurrentVerse } from "@/lib/bible/use-current-verse";
+import { FavoriteButton } from "@/components/bible/FavoriteButton";
 
 const VERSION_LABEL: Record<BibleVersion, string> = {
   nvi: "NVI",
@@ -105,17 +106,31 @@ export const VerseRotator = ({ className }: Props) => {
         <div className="flex items-center gap-2">
           {(() => {
             const parts = verse.key.split("/");
-            if (parts.length === 3) {
-              const [abbrev, c, n] = parts;
-              return (
+            if (parts.length !== 3) return null;
+            const [abbrev, cStr, nStr] = parts;
+            const c = Number(cStr);
+            const n = Number(nStr);
+            const bookName = verse.ref.replace(/\s*\d+:\d+\s*$/, "").trim();
+            return (
+              <>
+                <FavoriteButton
+                  payload={{
+                    kind: "verse",
+                    version,
+                    abbrev,
+                    book_name: bookName,
+                    chapter: c,
+                    number: n,
+                    text_snippet: text,
+                  }}
+                />
                 <Button asChild variant="ghost" size="sm" className="h-8 px-2" aria-label="Abrir na Bíblia">
                   <Link to={`/biblia?livro=${abbrev}&cap=${c}#v${n}`}>
                     <ExternalLink className="h-3.5 w-3.5" />
                   </Link>
                 </Button>
-              );
-            }
-            return null;
+              </>
+            );
           })()}
           <Button variant="ghost" size="sm" className="h-8 px-2" onClick={handleCopy} aria-label="Copiar">
             <Copy className="h-3.5 w-3.5" />
