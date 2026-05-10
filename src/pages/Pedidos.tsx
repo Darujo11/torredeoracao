@@ -197,23 +197,7 @@ const Pedidos = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2 mb-5">
-          <div className="flex-1 flex gap-2 overflow-x-auto pb-1 -mx-1 px-1 scrollbar-none">
-            {CATS.map((c) => (
-              <button
-                key={c}
-                onClick={() => setFilter(c)}
-                className={cn(
-                  "px-3.5 py-1.5 rounded-full text-xs whitespace-nowrap transition-all",
-                  filter === c
-                    ? "bg-gradient-gold text-secondary-foreground shadow-glow font-medium"
-                    : "glass text-muted-foreground hover:text-foreground border border-border/40",
-                )}
-              >
-                {c}
-              </button>
-            ))}
-          </div>
+        <div className="flex justify-end mb-5">
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
               <Button className="hidden md:inline-flex bg-gradient-gold text-secondary-foreground shadow-glow shrink-0">
