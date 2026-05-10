@@ -57,6 +57,7 @@ export const PrayingNowMural = ({ className }: { className?: string }) => {
   const [comments, setComments] = useState<MuralComment[]>([]);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [draft, setDraft] = useState("");
+  const [broadcastReady, setBroadcastReady] = useState(false);
   const [, forceTick] = useState(0);
   const broadcastRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const lastSentRef = useRef(0);
@@ -170,9 +171,15 @@ export const PrayingNowMural = ({ className }: { className?: string }) => {
         if (el) el.scrollTop = el.scrollHeight;
       });
     });
-    channel.subscribe();
+    channel.subscribe((status) => {
+      if (status === "SUBSCRIBED") setBroadcastReady(true);
+    });
     broadcastRef.current = channel;
-    return () => { supabase.removeChannel(channel); broadcastRef.current = null; };
+    return () => {
+      setBroadcastReady(false);
+      supabase.removeChannel(channel);
+      broadcastRef.current = null;
+    };
   }, [slotIdx]);
 
   const others = useMemo(() => presences.filter((p) => p.user_id !== user?.id), [presences, user?.id]);
@@ -208,16 +215,35 @@ export const PrayingNowMural = ({ className }: { className?: string }) => {
     setIAmIn(false);
   };
 
-  const toggleLike = () => {
+  const toggleLike = async () => {
     if (!user) { toast.info("Faça login para enviar um amém."); return; }
     if (likedByMe) return; // sem unlike no efêmero
-    broadcastRef.current?.send({ type: "broadcast", event: "like", payload: { userId: user.id } });
+    if (!broadcastReady || !broadcastRef.current) {
+      toast.info("Conectando ao mural… tente novamente em instantes.");
+      return;
+    }
+    try {
+      const res = await broadcastRef.current.send({
+        type: "broadcast", event: "like", payload: { userId: user.id },
+      });
+      if (res !== "ok") {
+        console.warn("[mural] like send result:", res);
+        toast.error("Falha ao enviar, verifique sua conexão.");
+      }
+    } catch (e) {
+      console.warn("[mural] like send error:", e);
+      toast.error("Falha ao enviar, verifique sua conexão.");
+    }
   };
 
-  const sendComment = () => {
+  const sendComment = async () => {
     if (!user || !profile) { toast.info("Faça login para comentar."); return; }
     const parsed = commentSchema.safeParse(draft);
     if (!parsed.success) { toast.error("Comentário inválido (1–240 caracteres)."); return; }
+    if (!broadcastReady || !broadcastRef.current) {
+      toast.info("Conectando ao mural… tente novamente em instantes.");
+      return;
+    }
     const now = Date.now();
     if (now - lastSentRef.current < COMMENT_COOLDOWN_MS) {
       toast.info("Aguarde um instante antes de enviar outro.");
@@ -232,9 +258,25 @@ export const PrayingNowMural = ({ className }: { className?: string }) => {
       text: parsed.data,
       ts: now,
     };
-    broadcastRef.current?.send({ type: "broadcast", event: "comment", payload: c });
+    const prevDraft = draft;
     setDraft("");
     setCommentsOpen(true);
+    try {
+      const res = await broadcastRef.current.send({
+        type: "broadcast", event: "comment", payload: c,
+      });
+      if (res !== "ok") {
+        console.warn("[mural] comment send result:", res);
+        toast.error("Falha ao enviar, verifique sua conexão.");
+        lastSentRef.current = 0;
+        setDraft(prevDraft);
+      }
+    } catch (e) {
+      console.warn("[mural] comment send error:", e);
+      toast.error("Falha ao enviar, verifique sua conexão.");
+      lastSentRef.current = 0;
+      setDraft(prevDraft);
+    }
   };
 
   // Auto-opt-in se já consentiu antes E for dono do slot atual
@@ -312,11 +354,13 @@ export const PrayingNowMural = ({ className }: { className?: string }) => {
                 variant="ghost"
                 onClick={toggleLike}
                 aria-pressed={likedByMe}
+                disabled={!broadcastReady}
                 className={cn(
                   "h-8 px-2 gap-1.5",
                   likedByMe ? "text-flag-green" : "text-muted-foreground hover:text-flag-green",
+                  !broadcastReady && "opacity-60",
                 )}
-                title="Dar um amém"
+                title={broadcastReady ? "Dar um amém" : "Conectando…"}
               >
                 <Heart className={cn("h-4 w-4", likedByMe && "fill-current")} />
                 <span className="text-xs tabular-nums">{likeCount}</span>
@@ -410,7 +454,7 @@ export const PrayingNowMural = ({ className }: { className?: string }) => {
                   <Button
                     type="submit"
                     size="sm"
-                    disabled={!draft.trim()}
+                    disabled={!draft.trim() || !broadcastReady}
                     className="h-9 bg-flag-green text-background hover:bg-flag-green/90"
                   >
                     <Send className="h-3.5 w-3.5" />
