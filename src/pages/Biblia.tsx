@@ -16,6 +16,7 @@ import {
   loadChapter,
 } from "@/lib/bible/chapter-cache";
 import type { BibleBook, ChapterPayload } from "@/lib/bible/api";
+import { FavoriteButton } from "@/components/bible/FavoriteButton";
 
 const VERSION_LABEL: Record<BibleVersion, string> = { nvi: "NVI", acf: "ACF", aa: "ARA" };
 
@@ -358,6 +359,16 @@ function ChapterReaderView({
                 <TabsTrigger value="aa" className="h-6 px-2.5 text-[11px]">ARA</TabsTrigger>
               </TabsList>
             </Tabs>
+            <FavoriteButton
+              payload={{
+                kind: "chapter",
+                version,
+                abbrev: book.abbrev.pt,
+                book_name: book.name,
+                chapter,
+              }}
+              ariaLabel="Favoritar capítulo"
+            />
             <Button variant="ghost" size="sm" className="h-8 px-2" onClick={copyChapter} aria-label="Copiar capítulo">
               <Copy className="h-3.5 w-3.5" />
             </Button>
@@ -387,12 +398,27 @@ function ChapterReaderView({
               <li
                 key={v.number}
                 id={`v${v.number}`}
-                className="font-serif text-base md:text-lg leading-relaxed text-foreground/95 scroll-mt-32"
+                className="group font-serif text-base md:text-lg leading-relaxed text-foreground/95 scroll-mt-32 flex items-start gap-1"
               >
-                <sup className="text-secondary text-xs font-sans font-semibold mr-1.5 align-super">
-                  {v.number}
-                </sup>
-                {v.text}
+                <span className="flex-1">
+                  <sup className="text-secondary text-xs font-sans font-semibold mr-1.5 align-super">
+                    {v.number}
+                  </sup>
+                  {v.text}
+                </span>
+                <FavoriteButton
+                  className="opacity-60 md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 -mt-1 shrink-0"
+                  payload={{
+                    kind: "verse",
+                    version,
+                    abbrev: book.abbrev.pt,
+                    book_name: book.name,
+                    chapter,
+                    number: v.number,
+                    text_snippet: v.text,
+                  }}
+                  ariaLabel={`Favoritar versículo ${v.number}`}
+                />
               </li>
             ))}
           </ol>
