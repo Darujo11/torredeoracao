@@ -71,6 +71,10 @@ const Biblia = () => {
     }
   }, [currentBook, capNum, version]);
 
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0 });
+  }, [livro, capNum]);
+
   const goHome = () => setParams({});
   const openBook = (abbrev: string) => setParams({ livro: abbrev });
   const openChapter = (abbrev: string, chapter: number) =>

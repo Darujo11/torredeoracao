@@ -1,34 +1,27 @@
-## Objetivo
+## Problema
 
-Adicionar no **menu do avatar** (Header dropdown) o item **"Atualizar app"**, logo abaixo de "Meu perfil". O comportamento é o mesmo do botão já existente em `/perfil`: limpa service workers + Cache Storage e recarrega a página com cache-buster.
+Em `/biblia`, ao clicar em um livro (ou capítulo), a página mantém a posição de rolagem anterior — então o usuário às vezes vê o rodapé em vez do conteúdo novo (lista de capítulos / texto do capítulo).
 
-## Mudanças
+## Causa
 
-### 1) Novo `src/components/RefreshAppMenuItem.tsx`
-Encapsula a lógica em um componente reutilizável:
-- Estado interno `refreshing`.
-- Função `forceAppRefresh()` (idêntica à atual em `Perfil.tsx`).
-- Renderiza um `<DropdownMenuItem>` com ícone `RefreshCw` e texto "Atualizar app" (anima rotação durante o refresh).
-- `onSelect` previne fechamento do menu até a recarga concluir.
+`src/pages/Biblia.tsx` troca a view via `setParams({ livro, cap })` sem alterar a rota, então o React Router não dispara navegação e nada reseta o `scrollY`. O `ScrollToTop` global (se existir) também só reage a mudança de `pathname`, não de `searchParams`.
 
-### 2) `src/components/Header.tsx`
-Inserir `<RefreshAppMenuItem />` entre **"Meu perfil"** e **"Baixar app"**:
-```tsx
-<DropdownMenuItem onClick={() => navigate("/perfil")}>Meu perfil</DropdownMenuItem>
-<RefreshAppMenuItem />
-<InstallAppMenuItem />
-<DropdownMenuItem onClick={signOut}>Sair</DropdownMenuItem>
+## Solução (somente frontend)
+
+Em `src/pages/Biblia.tsx`, adicionar um `useEffect` que faz `window.scrollTo({ top: 0, left: 0 })` sempre que mudar `livro` ou `cap` (os dois valores derivados de `searchParams`). Isso garante:
+
+- Clicar num livro → topo da grade de capítulos
+- Clicar num capítulo → topo do leitor
+- Voltar para "Todos os livros" → topo da lista
+
+```ts
+useEffect(() => {
+  window.scrollTo({ top: 0, left: 0 });
+}, [livro, capNum]);
 ```
 
-### 3) `src/pages/Perfil.tsx`
-Substituir o card "App" pelo mesmo componente reutilizável **OU** mantê-lo como está. Para evitar duplicação de lógica, vou refatorar `Perfil.tsx` para usar `forceAppRefresh` exportado de um util compartilhado (`src/lib/refresh-app.ts`), assim tanto o card quanto o menu chamam a mesma função. O card continua visível em `/perfil`.
+Nenhuma outra mudança de comportamento, estilo ou lógica.
 
-## Resultado esperado
+## Arquivos alterados
 
-Ao abrir o menu do avatar, o usuário vê:
-- Meu perfil
-- **Atualizar app** ← novo
-- Baixar app (se aplicável)
-- Sair
-
-Clicando em "Atualizar app", o app limpa caches e recarrega na versão mais recente, em qualquer rota.
+- `src/pages/Biblia.tsx` — adicionar o `useEffect` de scroll-to-top.
