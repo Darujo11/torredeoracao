@@ -91,6 +91,24 @@ export const PrayingNowMural = ({ className }: { className?: string }) => {
       });
   }, [user?.id]);
 
+  // Verifica se sou dono do slot atual
+  useEffect(() => {
+    let cancelled = false;
+    if (!user) { setIsOwner(false); return; }
+    (async () => {
+      const { data: slot } = await supabase
+        .from("prayer_slots").select("id").eq("slot_index", slotIdx).maybeSingle();
+      if (cancelled) return;
+      if (!slot?.id) { setIsOwner(false); return; }
+      const { data: res } = await supabase
+        .from("slot_reservations").select("id")
+        .eq("slot_id", slot.id).eq("user_id", user.id).maybeSingle();
+      if (cancelled) return;
+      setIsOwner(!!res?.id);
+    })();
+    return () => { cancelled = true; };
+  }, [user?.id, slotIdx]);
+
   // Subscribe ao canal de PRESENÇA do slot atual
   useEffect(() => {
     const channel = supabase.channel(`presence:slot:${slotIdx}`, {
