@@ -28,7 +28,6 @@ const CATEGORIES = ["Saúde", "Família", "Trabalho", "Espiritual", "Gratidão",
 const Pedidos = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [filter, setFilter] = useState<(typeof CATS)[number]>("Todos");
   const [requests, setRequests] = useState<PrayerRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
