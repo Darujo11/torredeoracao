@@ -88,10 +88,21 @@ export default {
             height: "0",
           },
         },
+        "gold-glow": {
+          "0%, 100%": {
+            textShadow:
+              "0 0 8px hsl(var(--secondary) / 0.45), 0 0 18px hsl(var(--secondary) / 0.25)",
+          },
+          "50%": {
+            textShadow:
+              "0 0 16px hsl(var(--secondary) / 0.85), 0 0 36px hsl(var(--secondary) / 0.55), 0 0 60px hsl(var(--secondary) / 0.3)",
+          },
+        },
       },
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
         "accordion-up": "accordion-up 0.2s ease-out",
+        "gold-glow": "gold-glow 3s ease-in-out infinite",
       },
     },
   },
