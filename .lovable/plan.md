@@ -1,59 +1,47 @@
-## Tema de leitura na Bíblia
+## Seção "Minhas Notas" no painel
 
-Permitir trocar o fundo (e cor do texto) durante a leitura de um capítulo, com 4 opções e persistência.
-
-### Opções de tema
-
-- **Padrão** — segue o app (fundo escuro atual)
-- **Sépia** — bege claro com texto marrom (papel envelhecido, clássico de leitura)
-- **Claro** — branco quente com texto cinza-escuro
-- **Noite** — preto profundo com texto cinza-claro (melhor para ler no escuro)
+Criar uma seção dedicada no Dashboard para visualizar, **pesquisar por trecho** e **filtrar por data** todas as anotações da Bíblia. Hoje as notas só aparecem como uma aba dentro de "Meus favoritos", sem busca nem filtro.
 
 ### UX
 
-- Botão com ícone `Palette` (lucide) no header sticky do leitor (`ChapterReaderView`), ao lado das abas NVI/ACF/ARA.
-- Abre um `DropdownMenu` com as 4 opções; a atual fica marcada.
-- Aplica-se **só** à área de leitura (o `<section>` do leitor + header sticky), não à página inteira nem à lista de livros — assim o app mantém sua identidade.
-- Preferência salva em `localStorage` (`bible:reader-theme`), recuperada na próxima visita.
-- Respeita destaques coloridos da Bíblia (gold/blue/green/rose) — nas variantes claras eles ficam um pouco mais saturados via tokens já existentes.
+Card próprio no `Dashboard`, logo acima de `FavoritesSection`, com:
+
+1. **Cabeçalho**: ícone 📝 + "Minhas Notas" + contador (ex.: "12 notas").
+2. **Busca** (`Input` com ícone Search): filtra em tempo real por trecho destacado, conteúdo da nota e referência (`"João 3:16"`, `"sl 23"`, `"jo"`).
+3. **Filtros de período** (chips): `Tudo` · `Hoje` · `7 dias` · `30 dias` · `Personalizado…` (abre Popover com dois `Calendar` shadcn — de/até).
+4. **Filtro de cor** (4 bolinhas clicáveis: dourado, azul, verde, rosa) — opcional, toggle. Quando nenhuma está ativa, mostra todas.
+5. **Lista** (mais recente primeiro):
+   - Mesma estética dos cards atuais (bolinha de cor + referência + versão + abrir + remover).
+   - Trecho destacado em itálico serif + nota completa abaixo.
+   - **Data relativa** ("há 2 dias", "ontem", "agora"); tooltip com data completa.
+   - Click em "Abrir" leva ao `/biblia?livro=…&cap=…#vN`.
+6. **Vazio com filtro**: mensagem amigável ("Nenhuma nota encontrada com esses filtros · Limpar filtros").
+7. **Vazio total**: instrução curta ("Selecione um trecho da Bíblia e toque em 📝 Nota").
 
 ### Implementação
 
-**Novo arquivo `src/lib/bible/use-reader-theme.ts`**
-- Hook leve `useReaderTheme()` retornando `{ theme, setTheme }`, com tipo `ReaderTheme = "default" | "sepia" | "light" | "night"`.
-- Lê/grava em `localStorage` e dispara um `storage`-like event interno para múltiplas instâncias.
+**Novo componente `src/components/bible/NotesSection.tsx`**
+- Lê `useHighlights()` e filtra `h.note?.trim()`.
+- Estado local: `query`, `period` (`'all' | 'today' | '7d' | '30d' | 'custom'`), `customRange` (`{from?: Date, to?: Date}`), `colors: Set<HighlightColor>`.
+- Aplicar filtros em `useMemo`:
+  - Período: comparar `new Date(h.created_at)` contra limites.
+  - Cor: `colors.size === 0 || colors.has(h.color)`.
+  - Busca: normalizar acentos/caso e checar em `selected_text`, `note`, `book_name`, `${book_name} ${chapter}:${verse_number}`, `${abbrev}${chapter}`.
+- Ordenar `created_at desc`.
+- Reutiliza o card visual da aba atual de notas (basicamente um extract).
 
-**Tokens em `src/index.css`**
-- Adicionar 3 escopos de classe (default = sem classe):
-  - `.reader-sepia { --reader-bg: 40 35% 92%; --reader-fg: 28 25% 18%; --reader-muted: 28 15% 38%; --reader-verse-num: 28 70% 40%; }`
-  - `.reader-light { --reader-bg: 40 20% 98%; --reader-fg: 220 15% 15%; --reader-muted: 220 10% 40%; --reader-verse-num: 35 80% 45%; }`
-  - `.reader-night { --reader-bg: 222 30% 6%; --reader-fg: 30 15% 88%; --reader-muted: 30 8% 60%; --reader-verse-num: 43 80% 60%; }`
-- Quando nenhuma classe estiver presente, as variáveis caem em `transparent`/herança (ou seja, segue o tema do app).
+**`src/pages/Dashboard.tsx`**
+- Importar `NotesSection` e renderizar acima de `FavoritesSection`.
 
-**Edição em `src/pages/Biblia.tsx` (ChapterReaderView)**
-- `const { theme, setTheme } = useReaderTheme();`
-- Envolver o `<section>` com `className={cn("reader-scope", theme !== "default" && `reader-${theme}`)}`.
-- No CSS adicionar:
-  ```css
-  .reader-scope[class*="reader-"] {
-    background: hsl(var(--reader-bg));
-    color: hsl(var(--reader-fg));
-    border-radius: 12px;
-    padding: 8px 16px 24px;
-    transition: background-color .25s, color .25s;
-  }
-  .reader-scope[class*="reader-"] .text-foreground\/95,
-  .reader-scope[class*="reader-"] .prose-bible { color: hsl(var(--reader-fg)); }
-  .reader-scope[class*="reader-"] .text-secondary { color: hsl(var(--reader-verse-num)); }
-  .reader-scope[class*="reader-"] .text-muted-foreground { color: hsl(var(--reader-muted)); }
-  .reader-scope[class*="reader-"] .glass { background: hsl(var(--reader-bg) / 0.85); }
-  ```
-- Adicionar o `DropdownMenu` no header sticky com 4 itens (ícone + label + check da opção ativa).
+**`src/components/bible/FavoritesSection.tsx`**
+- Remover a aba **"Notas"** (e os imports/variáveis relacionados a `useHighlights`) — fica só Versículos/Capítulos. Evita duplicação.
+
+**Bibliotecas**: usar `shadcn/ui` `Popover` + `Calendar` (modo `range`) para data personalizada, com `pointer-events-auto`. Usar `date-fns` (já no projeto) para `formatDistanceToNow` em pt-BR.
 
 ### Validação
 
-- Trocar entre as 4 opções aplica imediatamente o fundo e a cor do texto na área de leitura.
-- Preferência persiste após F5.
-- Header (top do site) e nav inferior continuam com o tema do app.
-- Destaques coloridos (gold/blue/green/rose) e o `<mark>` continuam legíveis em cada tema.
-- Trocar de capítulo ou versão mantém o tema escolhido.
+- Digitar "amor" filtra notas que contêm "amor" no trecho ou na anotação.
+- Chip "7 dias" mostra apenas notas recentes; "Personalizado" abre calendário e respeita o range escolhido.
+- Clicar bolinha Azul mostra só destaques azuis; clicar de novo desmarca.
+- Botão "Limpar filtros" reseta tudo.
+- Aba Notas removida do bloco de favoritos sem quebrar layout.
