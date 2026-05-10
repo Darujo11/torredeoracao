@@ -8,6 +8,7 @@ import { PrayerEchoCard } from "@/components/PrayerEchoCard";
 import { PartnerCard } from "@/components/PartnerCard";
 import { FavoritesSection } from "@/components/bible/FavoritesSection";
 import { NotesSection } from "@/components/bible/NotesSection";
+import { EngagementPanel } from "@/components/EngagementPanel";
 import { Calendar, Check, Clock, Flame, Heart, Trophy, Undo2 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useEffect, useState, useCallback } from "react";
@@ -201,6 +202,11 @@ const Dashboard = () => {
         </div>
 
         <PrayerEchoCard data={echo} />
+        {user && (
+          <div className="mb-6 md:mb-8">
+            <EngagementPanel userId={user.id} />
+          </div>
+        )}
         <PartnerCard />
         <BatonBanner info={baton} />
 
