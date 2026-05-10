@@ -166,22 +166,6 @@ export const PrayingNowMural = ({ className }: { className?: string }) => {
       toast.info("Faça login para entrar no mural ao vivo.");
       return;
     }
-    const asked = (() => { try { return localStorage.getItem(ASKED_KEY); } catch { return null; } })();
-    if (!asked) {
-      try { localStorage.setItem(ASKED_KEY, "1"); } catch {}
-      toast("Aparecer no mural ao vivo?", {
-        description: "Outros intercessores verão seu nome e avatar enquanto você ora.",
-        action: {
-          label: "Sim, entrar",
-          onClick: () => {
-            try { localStorage.setItem(OPT_IN_KEY, "1"); } catch {}
-            setIAmIn(true);
-          },
-        },
-        duration: 12000,
-      });
-      return;
-    }
     try { localStorage.setItem(OPT_IN_KEY, "1"); } catch {}
     setIAmIn(true);
   };
