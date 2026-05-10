@@ -21,6 +21,7 @@ export const MobileTabBar = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const [prayedToday, setPrayedToday] = useState(false);
+  const [hasReservation, setHasReservation] = useState<boolean | null>(null);
   const [marking, setMarking] = useState(false);
   const [pulse, setPulse] = useState(false);
 
