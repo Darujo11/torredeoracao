@@ -57,7 +57,6 @@ export const HighlightToolbar = ({
       aria-label="Destacar trecho"
       className="fixed z-50 glass rounded-xl shadow-elegant border border-border/60 p-2 w-[280px] animate-in fade-in zoom-in-95"
       style={{ left, top }}
-      onMouseDown={(e) => e.preventDefault()} // não perde a seleção
     >
       <div className="flex items-center justify-between gap-2 px-1 pb-2">
         <div className="flex items-center gap-1.5">
@@ -65,6 +64,7 @@ export const HighlightToolbar = ({
             <button
               key={c}
               type="button"
+              onMouseDown={(e) => e.preventDefault()}
               onClick={() => handleColor(c)}
               aria-label={COLOR_LABEL[c]}
               className={cn(
@@ -80,6 +80,7 @@ export const HighlightToolbar = ({
           variant="ghost"
           size="sm"
           className="h-7 px-2 text-xs"
+          onMouseDown={(e) => e.preventDefault()}
           onClick={() => setShowNote((s) => !s)}
         >
           📝 Nota
