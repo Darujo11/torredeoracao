@@ -1,20 +1,28 @@
-## Mudança no Mural ao Vivo
+## Corrigir nota da Bíblia
 
-Hoje o bloco de conversas só aparece quando o usuário clica em "Conversas das últimas 24h (N)" — tudo (lista e campo de escrita) fica escondido atrás desse toggle.
+### Problema
 
-### O que vai mudar
+Em `src/components/bible/HighlightToolbar.tsx`, o contêiner raiz do toolbar tem:
 
-Deixar **sempre visível**, logo abaixo do mural:
+```tsx
+<div role="dialog" ... onMouseDown={(e) => e.preventDefault()}>
+```
 
-1. As **3 mensagens mais recentes** (do total das últimas 24h), do mais novo para o mais antigo, com avatar, nome, tempo relativo e texto — mesmo card visual que já existe.
-2. O **campo de escrita** (input + botão enviar) ou, para deslogados, a frase "Faça login para curtir e comentar."
-3. Um link discreto **"Ver todas (N)"** que expande o histórico completo das 24h (mantém a experiência atual para quem quiser ler tudo).
+Esse `preventDefault` no `mousedown` do contêiner inteiro existe para preservar a seleção de texto enquanto o usuário escolhe a cor. Mas como ele é aplicado no **dialog inteiro**, também impede o `<Textarea>` de receber foco — por isso a digitação na nota não funciona. Ao clicar "Salvar", `note.trim()` é vazio e vira `null`, ou seja, nenhuma nota é salva.
 
-### Detalhes de implementação
+### Correção (1 arquivo, mudança mínima)
 
-- Arquivo único: `src/components/PrayingNowMural.tsx`.
-- Ordenar `comments` por `ts` desc e fatiar `slice(0, 3)` para o preview sempre visível.
-- Remover o botão atual de toggle como **entrada principal**; transformá-lo em um link "Ver todas (N) · últimas 24h" exibido só quando `comments.length > 3`. Ao expandir, mostra a lista completa rolável (`max-h-60 overflow-y-auto`) como hoje.
-- Ao enviar uma nova mensagem, ela já entra no preview automaticamente (a ordenação cuida disso); manter `setCommentsOpen(true)` apenas se o histórico estiver aberto.
-- Quando não há mensagens, mostrar a frase "Seja o primeiro a compartilhar uma palavra." junto com o input.
-- Sem mudanças em banco, realtime, presença, curtidas ou estilos globais.
+`src/components/bible/HighlightToolbar.tsx`:
+
+1. Remover o `onMouseDown` do `<div role="dialog">` raiz.
+2. Aplicar `onMouseDown={(e) => e.preventDefault()}` **apenas nos botões de cor** (`<button>` das bolinhas) e no botão "📝 Nota" — esses são os controles que precisam preservar a seleção do texto antes de salvar.
+3. O `<Textarea>` e os botões "Salvar/Cancelar/Remover" ficam livres para receber foco e funcionar normalmente. Quando o modo de nota está ativo, a seleção original do navegador já não é necessária (o `pendingRange` foi capturado no estado do componente pai no momento da seleção).
+
+### Validação
+
+- Selecionar trecho → escolher cor: continua funcionando (seleção preservada via `preventDefault` nos botões de cor).
+- Selecionar trecho → "📝 Nota" → digitar → Salvar: nota é persistida com o texto digitado.
+- Editar destaque existente clicando no `<mark>`: abrir nota, editar texto, salvar.
+- Indicador 📝 ao lado do versículo aparece e a aba "Notas" do perfil lista o conteúdo.
+
+Sem mudanças em banco, hook `use-highlights`, `HighlightedVerse`, ou em `Biblia.tsx`.
