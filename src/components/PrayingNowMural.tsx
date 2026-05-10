@@ -3,11 +3,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
+import { useUserRole } from "@/hooks/useUserRole";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { ChevronDown, Flame, Heart, MessageCircle, Send, Sparkles, X } from "lucide-react";
+import { ChevronDown, Flame, Heart, MessageCircle, Send, Sparkles, Trash2, X } from "lucide-react";
 import { currentSlotIndex, formatSlotTime } from "@/lib/prayer-data";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -54,6 +55,7 @@ const within24h = (ts: number) => Date.now() - ts < RETENTION_MS;
 
 export const PrayingNowMural = ({ className }: { className?: string }) => {
   const { user } = useAuth();
+  const { isAdmin } = useUserRole();
   const [slotIdx, setSlotIdx] = useState(currentSlotIndex());
   const [presences, setPresences] = useState<Presence[]>([]);
   const [iAmIn, setIAmIn] = useState(false);
@@ -275,6 +277,19 @@ export const PrayingNowMural = ({ className }: { className?: string }) => {
     }
   };
 
+  const adminDeleteComment = async (id: string) => {
+    if (!isAdmin) return;
+    if (!confirm("Apagar esta mensagem do mural?")) return;
+    const prev = comments;
+    setComments((cur) => cur.filter((x) => x.id !== id));
+    const { error } = await supabase.from("mural_messages" as any).delete().eq("id", id);
+    if (error) {
+      console.warn("[mural] admin delete error:", error);
+      toast.error("Falha ao apagar.");
+      setComments(prev);
+    }
+  };
+
   // Auto-opt-in se já consentiu antes
   useEffect(() => {
     try {
@@ -377,7 +392,7 @@ export const PrayingNowMural = ({ className }: { className?: string }) => {
         const preview = sorted.slice(0, 3);
         const hasMore = sorted.length > 3;
         const renderItem = (c: MuralComment) => (
-          <div key={c.id} className="flex items-start gap-2">
+          <div key={c.id} className="flex items-start gap-2 group">
             <Avatar className="h-7 w-7 shrink-0 border border-flag-green/20">
               <AvatarImage src={c.avatar_url ?? undefined} />
               <AvatarFallback className="bg-gradient-gold text-secondary-foreground text-[10px]">
@@ -393,6 +408,16 @@ export const PrayingNowMural = ({ className }: { className?: string }) => {
               </div>
               <p className="text-sm break-words whitespace-pre-wrap">{c.text}</p>
             </div>
+            {isAdmin && (
+              <button
+                onClick={() => adminDeleteComment(c.id)}
+                className="opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-destructive p-1"
+                aria-label="Apagar mensagem (admin)"
+                title="Apagar mensagem (admin)"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
         );
 
