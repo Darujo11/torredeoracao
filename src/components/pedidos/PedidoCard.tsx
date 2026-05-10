@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Pin, MessageCircle, Share2, Trash2, HandHeart } from "lucide-react";
+import { Pin, MessageCircle, Share2, Trash2, HandHeart, Heart } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   addComment,
@@ -32,8 +32,10 @@ interface Props {
   request: PrayerRequest;
   prayed: boolean;
   pulse: boolean;
+  likePulse: boolean;
   currentUser: { id: string; name: string; avatar: string | null } | null;
   onPray: (id: string) => void;
+  onToggleLike: (id: string) => void;
   onCommentAdded: (c: PrayerComment) => void;
   onCommentDeleted: (commentId: string, requestId: string) => void;
   onRequireLogin: () => void;
@@ -43,8 +45,10 @@ export function PedidoCard({
   request: r,
   prayed,
   pulse,
+  likePulse,
   currentUser,
   onPray,
+  onToggleLike,
   onCommentAdded,
   onCommentDeleted,
   onRequireLogin,
@@ -208,6 +212,19 @@ export function PedidoCard({
         <Button
           variant="ghost"
           size="sm"
+          onClick={() => (currentUser ? onToggleLike(r.id) : onRequireLogin())}
+          className={cn(
+            "flex-1 gap-2 h-12 rounded-none",
+            r.likedByMe ? "text-secondary" : "text-foreground/80",
+            likePulse && "animate-scale-in",
+          )}
+        >
+          <Heart className={cn("h-5 w-5", r.likedByMe && "fill-secondary")} />
+          <span className="text-sm">{r.likedByMe ? "Curtido" : "Curtir"}</span>
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
           onClick={openComments}
           className="flex-1 gap-2 h-12 rounded-none text-foreground/80"
         >
@@ -226,7 +243,7 @@ export function PedidoCard({
       </div>
 
       {/* Counters */}
-      {(supporterSummary || r.commentsCount > 0) && (
+      {(supporterSummary || r.commentsCount > 0 || r.likesCount > 0) && (
         <div className="px-4 py-2 border-t border-border/40 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
           {supporterSummary && (
             <button
@@ -243,6 +260,12 @@ export function PedidoCard({
             >
               Ver {r.commentsCount === 1 ? "1 comentário" : `todos os ${r.commentsCount} comentários`}
             </button>
+          )}
+          {r.likesCount > 0 && (
+            <span>
+              <span className="font-medium text-foreground/90">{r.likesCount}</span>{" "}
+              {r.likesCount === 1 ? "curtida" : "curtidas"}
+            </span>
           )}
         </div>
       )}

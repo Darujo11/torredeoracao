@@ -11,6 +11,8 @@ import {
   fetchPrayerRequests,
   fetchMySupportedRequestIds,
   supportRequest,
+  likeRequest,
+  unlikeRequest,
   type PrayerComment,
   type PrayerRequest,
 } from "@/lib/prayer-data";
@@ -35,6 +37,7 @@ const Pedidos = () => {
   const [me, setMe] = useState<{ name: string; avatar: string | null }>({ name: "Intercessor", avatar: null });
   const [mySupports, setMySupports] = useState<Set<string>>(new Set());
   const [justPrayed, setJustPrayed] = useState<string | null>(null);
+  const [justLiked, setJustLiked] = useState<string | null>(null);
 
   useEffect(() => {
     if (!user) return;
@@ -58,7 +61,7 @@ const Pedidos = () => {
   const load = async () => {
     setLoading(true);
     try {
-      setRequests(await fetchPrayerRequests());
+      setRequests(await fetchPrayerRequests(user?.id));
       if (user) setMySupports(new Set(await fetchMySupportedRequestIds(user.id)));
     } catch (e: any) {
       console.error("fetchPrayerRequests:", e);
@@ -114,6 +117,20 @@ const Pedidos = () => {
           };
         }));
       })
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "prayer_request_likes" }, (payload) => {
+        const l: any = payload.new;
+        if (!l || l.user_id === user?.id) return;
+        setRequests((prev) => prev.map((r) =>
+          r.id === l.request_id ? { ...r, likesCount: r.likesCount + 1 } : r,
+        ));
+      })
+      .on("postgres_changes", { event: "DELETE", schema: "public", table: "prayer_request_likes" }, (payload) => {
+        const l: any = payload.old;
+        if (!l || l.user_id === user?.id) return;
+        setRequests((prev) => prev.map((r) =>
+          r.id === l.request_id ? { ...r, likesCount: Math.max(0, r.likesCount - 1) } : r,
+        ));
+      })
       .subscribe();
     return () => { supabase.removeChannel(ch); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -156,6 +173,32 @@ const Pedidos = () => {
       console.error("supportRequest:", e);
       toast.error(e?.message ?? "Não foi possível registrar seu apoio");
       load();
+    }
+  };
+
+  const toggleLike = async (id: string) => {
+    if (!user) { navigate("/login"); return; }
+    const target = requests.find((r) => r.id === id);
+    if (!target) return;
+    const wasLiked = target.likedByMe;
+    setJustLiked(id);
+    setTimeout(() => setJustLiked((cur) => (cur === id ? null : cur)), 600);
+    setRequests((prev) => prev.map((r) =>
+      r.id === id
+        ? { ...r, likedByMe: !wasLiked, likesCount: Math.max(0, r.likesCount + (wasLiked ? -1 : 1)) }
+        : r,
+    ));
+    try {
+      if (wasLiked) await unlikeRequest(id, user.id);
+      else await likeRequest(id, user.id);
+    } catch (e: any) {
+      console.error("toggleLike:", e);
+      toast.error(e?.message ?? "Não foi possível curtir");
+      setRequests((prev) => prev.map((r) =>
+        r.id === id
+          ? { ...r, likedByMe: wasLiked, likesCount: Math.max(0, r.likesCount + (wasLiked ? 1 : -1)) }
+          : r,
+      ));
     }
   };
 
@@ -248,8 +291,10 @@ const Pedidos = () => {
                 request={r}
                 prayed={mySupports.has(r.id)}
                 pulse={justPrayed === r.id}
+                likePulse={justLiked === r.id}
                 currentUser={currentUser}
                 onPray={support}
+                onToggleLike={toggleLike}
                 onCommentAdded={handleCommentAdded}
                 onCommentDeleted={handleCommentDeleted}
                 onRequireLogin={() => navigate("/login")}
