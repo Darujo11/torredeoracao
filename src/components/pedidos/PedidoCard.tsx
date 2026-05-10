@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Pin, MessageCircle, Share2, Trash2, HandHeart, Heart } from "lucide-react";
+import { Pin, MessageCircle, Share2, Trash2, HandHeart, Heart, Shield } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   addComment,
   deleteComment,
+  deletePrayerRequest,
   fetchCommentsForRequest,
   type PrayerComment,
   type PrayerRequest,
@@ -34,11 +35,13 @@ interface Props {
   pulse: boolean;
   likePulse: boolean;
   currentUser: { id: string; name: string; avatar: string | null } | null;
+  isAdmin?: boolean;
   onPray: (id: string) => void;
   onToggleLike: (id: string) => void;
   onCommentAdded: (c: PrayerComment) => void;
   onCommentDeleted: (commentId: string, requestId: string) => void;
   onRequireLogin: () => void;
+  onRequestDeleted?: (id: string) => void;
 }
 
 export function PedidoCard({
@@ -47,11 +50,13 @@ export function PedidoCard({
   pulse,
   likePulse,
   currentUser,
+  isAdmin,
   onPray,
   onToggleLike,
   onCommentAdded,
   onCommentDeleted,
   onRequireLogin,
+  onRequestDeleted,
 }: Props) {
   const [expanded, setExpanded] = useState(false);
   const [showAllComments, setShowAllComments] = useState(false);
@@ -123,6 +128,17 @@ export function PedidoCard({
     }
   };
 
+  const removeRequest = async () => {
+    if (!confirm("Apagar este pedido de oração? Esta ação não pode ser desfeita.")) return;
+    try {
+      await deletePrayerRequest(r.id);
+      toast.success("Pedido removido.");
+      onRequestDeleted?.(r.id);
+    } catch (e: any) {
+      toast.error(e?.message ?? "Não foi possível apagar");
+    }
+  };
+
   const share = async () => {
     const url = `${window.location.origin}/pedidos#${r.id}`;
     const data = { title: "Pedido de oração", text: r.title, url };
@@ -170,6 +186,17 @@ export function PedidoCard({
             {r.category}
           </span>
         </div>
+        {isAdmin && (
+          <button
+            onClick={removeRequest}
+            className="text-muted-foreground hover:text-destructive p-1.5 rounded-md inline-flex items-center gap-1"
+            aria-label="Apagar pedido (admin)"
+            title="Apagar pedido (admin)"
+          >
+            <Shield className="h-3.5 w-3.5 text-secondary" />
+            <Trash2 className="h-4 w-4" />
+          </button>
+        )}
       </header>
 
       {/* Body */}
@@ -289,7 +316,7 @@ export function PedidoCard({
                 <span className="text-foreground/85 break-words">{c.content}</span>
                 <div className="text-[10px] text-muted-foreground mt-0.5">há {c.createdAt}</div>
               </div>
-              {currentUser?.id === c.userId && (
+              {(currentUser?.id === c.userId || isAdmin) && (
                 <button
                   onClick={() => removeComment(c)}
                   className="opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-destructive p-1"

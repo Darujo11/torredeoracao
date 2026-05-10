@@ -15,6 +15,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
 import { Megaphone, Send, Clock, Users, Flag, Trash2, X } from "lucide-react";
+import { AnnouncementManager } from "@/components/admin/AnnouncementManager";
 import { Link } from "react-router-dom";
 import { z } from "zod";
 import {
@@ -236,6 +237,10 @@ const Admin = () => {
               {sending ? "Enviando…" : "Enviar mobilização"}
             </Button>
           </aside>
+        </div>
+
+        <div className="mt-6">
+          <AnnouncementManager />
         </div>
 
         <div className="glass rounded-2xl p-6 mt-6">
