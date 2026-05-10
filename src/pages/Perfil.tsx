@@ -304,7 +304,7 @@ const Perfil = () => {
             Se algo não estiver aparecendo certo ou faltam recursos novos, atualize a versão do app.
           </p>
           <Button
-            onClick={forceAppRefresh}
+            onClick={handleRefresh}
             disabled={refreshing}
             variant="outline"
           >
