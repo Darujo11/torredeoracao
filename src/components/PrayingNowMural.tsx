@@ -29,7 +29,7 @@ interface MuralComment {
 }
 
 const OPT_IN_KEY = "praying-mural:opt-in";
-const ASKED_KEY = "praying-mural:asked";
+
 const MAX_SESSION_MS = 17 * 60 * 1000;
 const COMMENT_COOLDOWN_MS = 1000;
 const commentSchema = z.string().trim().min(1).max(240);
