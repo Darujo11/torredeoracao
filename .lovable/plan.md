@@ -1,38 +1,48 @@
 ## Objetivo
 
-Adicionar no `/perfil` um **botão "Atualizar versão do app"** que força o navegador a buscar a versão mais nova do app, descartando caches antigos. Útil para usuários que ficaram com uma build antiga aberta no celular e não enxergam recursos novos (ex.: aviso, mobilização).
+Adicionar no **menu do usuário** (dropdown do avatar no Header) um botão **"Baixar app"** que dispara a instalação do PWA. O botão **some automaticamente** quando o app já está instalado (rodando em modo standalone).
 
-## Como vai funcionar
+O `manifest.webmanifest` e os ícones já existem — falta apenas o gatilho de instalação na UI. Não vamos adicionar service worker (segue a recomendação Lovable: manifest-only é suficiente para "Adicionar à tela inicial" e evita problemas de cache no preview).
 
-Ao clicar:
-1. Tenta desregistrar **service workers** existentes (`navigator.serviceWorker.getRegistrations` → `unregister()`).
-2. Limpa todas as **Cache Storage** (`caches.keys()` → `caches.delete(...)`).
-3. Mostra um toast "Atualizando…".
-4. Faz `window.location.reload()` com query string `?v=<timestamp>` para furar cache HTTP.
+## Como funciona em cada plataforma
 
-Tudo isso é client-side; nenhuma mudança no banco.
+- **Android / Chrome / Edge / Brave**: usam o evento nativo `beforeinstallprompt`. O botão chama `prompt()` e o navegador mostra o diálogo nativo de instalação. Ao concluir, o evento `appinstalled` dispara e o botão desaparece.
+- **iOS / Safari**: não suportam `beforeinstallprompt`. O botão abre um **diálogo com instruções ilustradas**: "Toque em Compartilhar → Adicionar à Tela de Início".
+- **Já instalado**: detectamos via `display-mode: standalone` ou `navigator.standalone` e **escondemos o botão** automaticamente.
 
-## Arquivos
+## Mudanças
 
-### `src/pages/Perfil.tsx`
-Adicionar um novo card no final da página (depois do card "Trocar senha"):
+### 1) Novo `src/hooks/useInstallPrompt.ts`
+Hook que:
+- Escuta `beforeinstallprompt` e guarda o evento (chamando `preventDefault()`).
+- Escuta `appinstalled` para resetar o estado.
+- Detecta iOS (`/iphone|ipad|ipod/i`) e Safari.
+- Detecta standalone (`matchMedia('(display-mode: standalone)')` + `navigator.standalone`).
+- Expõe: `{ canInstall, isStandalone, isIOS, promptInstall(): Promise<"accepted" | "dismissed" | "unsupported"> }`.
 
+### 2) Novo `src/components/InstallAppMenuItem.tsx`
+- Usa o hook acima.
+- Se `isStandalone` → retorna `null` (botão some).
+- Caso contrário renderiza um `<DropdownMenuItem>` "Baixar app" com ícone `Download`.
+  - **Android/desktop com prompt disponível**: clique chama `promptInstall()`. Toast de sucesso/erro.
+  - **iOS**: clique abre `<Dialog>` com passo a passo ("Toque em ⎋ Compartilhar → Adicionar à Tela de Início"), ícone visual.
+- Persistência leve: se o usuário dispensar, não voltamos a abrir automaticamente; o item permanece no menu até a instalação real (nada de localStorage de "já vi" — usuário pode tentar de novo).
+
+### 3) `src/components/Header.tsx`
+- Importar `InstallAppMenuItem`.
+- Inserir entre **"Meu perfil"** e **"Sair"** no `DropdownMenuContent`:
+```tsx
+<DropdownMenuItem onClick={...}>Meu perfil</DropdownMenuItem>
+<InstallAppMenuItem />
+<DropdownMenuItem onClick={signOut}>Sair</DropdownMenuItem>
 ```
-┌─────────────────────────────────────────┐
-│ APP                                     │
-│ Versão atual: 2026-05-10  [opcional]    │
-│                                         │
-│ Se algo não estiver aparecendo certo,   │
-│ atualize a versão do app.               │
-│                                         │
-│ [ ⟳ Atualizar versão do app ]           │
-└─────────────────────────────────────────┘
-```
 
-- Ícone `RefreshCw` da `lucide-react`.
-- Botão `variant="outline"` com estado `loading` durante a limpeza.
-- Função `forceAppRefresh()` definida no próprio arquivo.
+## O que NÃO vamos fazer
+
+- Não adicionar `vite-plugin-pwa` nem service worker (segue diretriz Lovable; manifest-only basta).
+- Não tocar no `index.html` nem no manifest (já estão configurados).
+- Não criar página `/install` separada — botão único no menu já atende.
 
 ## Resultado esperado
 
-Usuário entra no `/perfil`, rola até o final, vê o card "App" e clica no botão. O app limpa caches/SW e recarrega na versão mais recente.
+No celular/desktop, o usuário abre o avatar no canto superior, vê **"Baixar app"** com ícone de download. No Android/Chrome aparece o prompt nativo; no iPhone, abre instruções. Após instalar, ao reabrir o app pelo ícone da tela inicial, o botão não aparece mais.

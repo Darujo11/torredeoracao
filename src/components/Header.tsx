@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { StreakFlame } from "@/components/StreakFlame";
+import { InstallAppMenuItem } from "@/components/InstallAppMenuItem";
 
 const baseLinks = [
   { to: "/torre", label: "Torre 24h" },
@@ -119,6 +120,7 @@ export const Header = () => {
               <DropdownMenuItem onClick={() => navigate("/perfil")}>
                 <UserIcon className="mr-2 h-4 w-4" /> Meu perfil
               </DropdownMenuItem>
+              <InstallAppMenuItem />
               <DropdownMenuItem
                 onClick={async () => {
                   await signOut();
