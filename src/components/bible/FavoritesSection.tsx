@@ -3,6 +3,7 @@ import { Star, ExternalLink, Trash2, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useFavorites } from "@/lib/bible/use-favorites";
+import { useHighlights, HIGHLIGHT_DOT_CLASS } from "@/lib/bible/use-highlights";
 import { cn } from "@/lib/utils";
 
 const VERSION_LABEL: Record<string, string> = { nvi: "NVI", acf: "ACF", aa: "ARA" };
@@ -13,6 +14,8 @@ interface Props {
 
 export const FavoritesSection = ({ className }: Props) => {
   const { favorites, loading, remove } = useFavorites();
+  const { highlights, loading: hlLoading, remove: removeHighlight } = useHighlights();
+  const notes = highlights.filter((h) => h.note && h.note.trim().length > 0).slice().reverse();
   const verses = favorites.filter((f) => f.kind === "verse");
   const chapters = favorites.filter((f) => f.kind === "chapter");
 
