@@ -28,16 +28,18 @@ const Checkin = () => {
     if (!user) return;
     const startOfDay = new Date();
     startOfDay.setHours(0, 0, 0, 0);
-    const [{ count }, s] = await Promise.all([
+    const [{ count }, s, hasRes] = await Promise.all([
       supabase
         .from("prayer_logs")
         .select("id", { count: "exact", head: true })
         .eq("user_id", user.id)
         .gte("prayed_at", startOfDay.toISOString()),
       fetchUserStreak(user.id).catch(() => 0),
+      userHasAnyReservation(user.id).catch(() => false),
     ]);
     setPrayedToday((count ?? 0) > 0);
     setStreak(s);
+    setHasReservation(hasRes);
   };
 
   useEffect(() => {
