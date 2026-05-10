@@ -119,6 +119,7 @@ export const Header = () => {
               <DropdownMenuItem onClick={() => navigate("/perfil")}>
                 <UserIcon className="mr-2 h-4 w-4" /> Meu perfil
               </DropdownMenuItem>
+              <InstallAppMenuItem />
               <DropdownMenuItem
                 onClick={async () => {
                   await signOut();
