@@ -202,7 +202,7 @@ const Perfil = () => {
 
         <PartnerInviteSection />
 
-        <FavoritesSection />
+        <FavoritesSection className="mb-6" />
 
         <div className="glass rounded-2xl p-8 mb-6 space-y-4">
           <p className="text-xs uppercase tracking-wider text-secondary">Dados</p>
