@@ -57,7 +57,7 @@ export function useSlotDuration() {
     listeners.add(cb);
     fetchSlotDuration().catch(() => {});
     const channel = supabase
-      .channel("prayer-settings")
+      .channel(`prayer-settings-${Math.random().toString(36).slice(2)}`)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "prayer_settings" },
