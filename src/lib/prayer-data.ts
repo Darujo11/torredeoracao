@@ -519,9 +519,10 @@ export interface BatonInfo {
 }
 
 export async function fetchBatonForUser(userId: string): Promise<BatonInfo | null> {
+  const total = getSlotsPerDay();
   const nowIdx = currentSlotIndex();
-  const prevIdx = (nowIdx + 95) % 96;
-  const nextIdx = (nowIdx + 1) % 96;
+  const prevIdx = (nowIdx + total - 1) % total;
+  const nextIdx = (nowIdx + 1) % total;
 
   const { data: slots } = await supabase
     .from("prayer_slots")
