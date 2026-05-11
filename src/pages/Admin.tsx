@@ -244,6 +244,10 @@ const Admin = () => {
           <AnnouncementManager />
         </div>
 
+        <div className="mt-6">
+          <SlotDurationManager />
+        </div>
+
         <div className="glass rounded-2xl p-6 mt-6">
           <h2 className="font-serif text-2xl mb-4">Avisos recentes</h2>
           {alerts.length === 0 ? (
