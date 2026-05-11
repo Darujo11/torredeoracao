@@ -13,7 +13,7 @@ import { FavoritesSection } from "@/components/bible/FavoritesSection";
 import { PartnerInviteSection } from "@/components/PartnerInviteSection";
 import { forceAppRefresh } from "@/lib/refresh-app";
 import { useInstallPrompt } from "@/hooks/useInstallPrompt";
-import { IOSInstallInstructions } from "@/components/IOSInstallInstructions";
+import { InstallInstructionsDialog } from "@/components/InstallInstructionsDialog";
 
 interface ProfileRow {
   full_name: string | null;
@@ -33,7 +33,7 @@ const Perfil = () => {
   const [uploading, setUploading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const { canInstall, isStandalone, isIOS, promptInstall } = useInstallPrompt();
-  const [showIOS, setShowIOS] = useState(false);
+  const [showHelp, setShowHelp] = useState(false);
 
   const handleRefresh = () => {
     if (refreshing) return;
@@ -45,9 +45,10 @@ const Perfil = () => {
     if (canInstall) {
       const outcome = await promptInstall();
       if (outcome === "accepted") toast.success("App instalado!");
-    } else if (isIOS) {
-      setShowIOS(true);
+    } else {
+      setShowHelp(true);
     }
+  };
   };
 
   const [pwd, setPwd] = useState({ next: "", confirm: "" });
