@@ -26,7 +26,7 @@ export const AchievementBadge = ({
       <div
         className={`relative h-16 w-16 md:h-[72px] md:w-[72px] rounded-full flex items-center justify-center transition-transform group-hover:scale-105 ${
           earned
-            ? "bg-gradient-to-br from-amber-400 via-yellow-500 to-amber-600 ring-2 ring-gold/40 shadow-[0_0_20px_-4px_hsl(var(--gold)/0.55)] animate-in fade-in zoom-in"
+            ? "bg-gradient-to-br from-amber-400 via-yellow-500 to-amber-600 ring-2 ring-gold/40 shadow-[0_0_20px_-4px_hsl(var(--hl-gold)/0.55)] animate-in fade-in zoom-in"
             : "bg-gradient-to-br from-muted to-muted/60 ring-1 ring-border opacity-60"
         }`}
         style={earned ? { animationDelay: `${index * 60}ms` } : undefined}
