@@ -8,10 +8,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { Camera, RefreshCw } from "lucide-react";
+import { Camera, RefreshCw, Download } from "lucide-react";
 import { FavoritesSection } from "@/components/bible/FavoritesSection";
 import { PartnerInviteSection } from "@/components/PartnerInviteSection";
 import { forceAppRefresh } from "@/lib/refresh-app";
+import { useInstallPrompt } from "@/hooks/useInstallPrompt";
+import { IOSInstallInstructions } from "@/components/IOSInstallInstructions";
 
 interface ProfileRow {
   full_name: string | null;
@@ -30,11 +32,22 @@ const Perfil = () => {
   const [savingEmail, setSavingEmail] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const { canInstall, isStandalone, isIOS, promptInstall } = useInstallPrompt();
+  const [showIOS, setShowIOS] = useState(false);
 
   const handleRefresh = () => {
     if (refreshing) return;
     setRefreshing(true);
     forceAppRefresh();
+  };
+
+  const handleInstall = async () => {
+    if (canInstall) {
+      const outcome = await promptInstall();
+      if (outcome === "accepted") toast.success("App instalado!");
+    } else if (isIOS) {
+      setShowIOS(true);
+    }
   };
 
   const [pwd, setPwd] = useState({ next: "", confirm: "" });
@@ -207,6 +220,33 @@ const Perfil = () => {
             </div>
           </div>
         </div>
+
+        {!isStandalone && (
+          <div className="glass rounded-2xl p-6 mb-6 flex items-start gap-4">
+            <div className="h-11 w-11 rounded-xl bg-gradient-gold text-secondary-foreground flex items-center justify-center shrink-0">
+              <Download className="h-5 w-5" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="font-serif text-lg leading-tight">Baixar app</p>
+              <p className="text-sm text-muted-foreground mb-3">
+                Tenha a Torre 24h sempre à mão — instale como app no seu celular.
+              </p>
+              {(canInstall || isIOS) ? (
+                <Button
+                  onClick={handleInstall}
+                  className="bg-gradient-gold text-secondary-foreground shadow-glow"
+                >
+                  <Download className="mr-2 h-4 w-4" /> Baixar app
+                </Button>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  Para instalar, abra este site no Chrome/Edge no celular Android ou no Safari do iPhone.
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+        <IOSInstallInstructions open={showIOS} onOpenChange={setShowIOS} />
 
         <PartnerInviteSection />
 

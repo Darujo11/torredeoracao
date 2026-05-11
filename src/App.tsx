@@ -11,6 +11,7 @@ import { PrayerSupportListener } from "@/components/PrayerSupportListener";
 import { PartnerNudgeListener } from "@/components/PartnerNudgeListener";
 import { MobileTabBar } from "@/components/MobileTabBar";
 import { ScrollToTop } from "@/components/ScrollToTop";
+import { InstallAppBanner } from "@/components/InstallAppBanner";
 import { Footer } from "@/components/Footer";
 import { AuroraBackground } from "@/components/AuroraBackground";
 
@@ -56,6 +57,7 @@ const App = () => (
           </Routes>
           <Footer />
           <MobileTabBar />
+          <InstallAppBanner />
         </AuthProvider>
       </BrowserRouter>
     </TooltipProvider>
