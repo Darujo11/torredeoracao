@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Megaphone, X, ArrowRight } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { formatSlotTime } from "@/lib/prayer-data";
+import { getSlotDuration, useSlotDuration } from "@/lib/prayer-settings";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -21,6 +22,7 @@ interface Props {
 }
 
 export const MobilizationAlertCard = ({ className }: Props) => {
+  useSlotDuration();
   const [item, setItem] = useState<AlertRow | null>(null);
   const [dismissedId, setDismissedId] = useState<string | null>(() => {
     try { return localStorage.getItem(DISMISS_KEY); } catch { return null; }
@@ -53,7 +55,8 @@ export const MobilizationAlertCard = ({ className }: Props) => {
   if (!item || dismissedId === item.id) return null;
 
   const slots = item.empty_slot_indexes ?? [];
-  const preview = slots.slice(0, 4).map((i) => formatSlotTime(i * 15));
+  const dur = getSlotDuration();
+  const preview = slots.slice(0, 4).map((i) => formatSlotTime(i * dur));
   const more = slots.length > 4 ? slots.length - 4 : 0;
 
   const dismiss = () => {

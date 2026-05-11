@@ -3,6 +3,7 @@ import { Header } from "@/components/Header";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { currentSlotIndex, fetchPrayedSlotIdsToday, fetchPrayedSlotIdsHistory, fetchSlotsWithReservations, formatSlotTime, reserveSlot, type PrayedSlotHistoryEntry, type PrayerSlot } from "@/lib/prayer-data";
+import { useSlotDuration } from "@/lib/prayer-settings";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -18,6 +19,7 @@ import { AdminAnnouncementBanner } from "@/components/AdminAnnouncementBanner";
 import { MobilizationAlertCard } from "@/components/MobilizationAlertCard";
 
 const Torre = () => {
+  const duration = useSlotDuration();
   const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -173,7 +175,7 @@ const Torre = () => {
     finally { setLoading(false); }
   };
 
-  useEffect(() => { if (!authLoading) load(); }, [authLoading]);
+  useEffect(() => { if (!authLoading) load(); }, [authLoading, duration]);
 
   // Deep-link: ?reserve=NN abre o dialog do slot correspondente
   useEffect(() => {
@@ -267,9 +269,9 @@ const Torre = () => {
 
   const stats = useMemo(() => {
     const covered = slots.filter((s) => s.intercessors.length > 0).length;
-    const total = slots.length || 96;
+    const total = slots.length || (1440 / duration);
     return { covered, empty: total - covered, pct: Math.round((covered / total) * 100) };
-  }, [slots]);
+  }, [slots, duration]);
 
   const reserve = async () => {
     if (!selected) return;
@@ -308,7 +310,7 @@ const Torre = () => {
           className="mb-8"
         />
 
-        {/* Grade completa de 96 turnos com slot atual em destaque */}
+        {/* Grade completa de turnos com slot atual em destaque */}
         <section id="grade-slots" className="mb-16">
           <div className="flex items-end justify-between mb-6 flex-wrap gap-4">
             <div>

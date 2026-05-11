@@ -1,6 +1,7 @@
 import { motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import { currentSlotIndex, formatSlotTime, type PrayerSlot } from "@/lib/prayer-data";
+import { useSlotDuration } from "@/lib/prayer-settings";
 import { cn } from "@/lib/utils";
 
 interface Props {
@@ -8,8 +9,10 @@ interface Props {
   onSelect?: (slot: PrayerSlot) => void;
 }
 
-// Relógio circular 24h com 96 slots de 15min
+// Relógio circular 24h dividido conforme a duração configurada
 export const PrayerClock = ({ slots, onSelect }: Props) => {
+  useSlotDuration();
+  const total = slots.length || 96;
   const [now, setNow] = useState(currentSlotIndex());
   useEffect(() => {
     const t = setInterval(() => setNow(currentSlotIndex()), 30000);
@@ -34,8 +37,8 @@ export const PrayerClock = ({ slots, onSelect }: Props) => {
         <circle cx={cx} cy={cy} r={rOuter + 10} fill="url(#clockBg)" stroke="hsl(43 47% 53% / 0.2)" strokeWidth="1" />
 
         {slots.map((slot) => {
-          const angle = (slot.index / 96) * 2 * Math.PI - Math.PI / 2;
-          const next = ((slot.index + 1) / 96) * 2 * Math.PI - Math.PI / 2;
+          const angle = (slot.index / total) * 2 * Math.PI - Math.PI / 2;
+          const next = ((slot.index + 1) / total) * 2 * Math.PI - Math.PI / 2;
           const x1 = cx + rInner * Math.cos(angle);
           const y1 = cy + rInner * Math.sin(angle);
           const x2 = cx + rOuter * Math.cos(angle);
@@ -53,7 +56,7 @@ export const PrayerClock = ({ slots, onSelect }: Props) => {
               ? "hsl(105 16% 51% / 0.7)"
               : "hsl(4 45% 52% / 0.45)";
           // Texto do nome no setor
-          const midAngle = ((slot.index + 0.5) / 96) * 2 * Math.PI - Math.PI / 2;
+          const midAngle = ((slot.index + 0.5) / total) * 2 * Math.PI - Math.PI / 2;
           const rMid = (rInner + rOuter) / 2;
           const tx = cx + rMid * Math.cos(midAngle);
           const ty = cy + rMid * Math.sin(midAngle);

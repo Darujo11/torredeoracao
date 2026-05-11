@@ -4,6 +4,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
 import { Megaphone } from "lucide-react";
 import { formatSlotTime } from "@/lib/prayer-data";
+import { getSlotDuration } from "@/lib/prayer-settings";
 
 export const MobilizationListener = () => {
   const { user } = useAuth();
@@ -22,7 +23,8 @@ export const MobilizationListener = () => {
           if (user && row.author_id === user.id) return;
 
           const slots: number[] = row.empty_slot_indexes ?? [];
-          const preview = slots.slice(0, 4).map((i) => formatSlotTime(i * 15)).join(" • ");
+          const dur = getSlotDuration();
+          const preview = slots.slice(0, 4).map((i) => formatSlotTime(i * dur)).join(" • ");
           const more = slots.length > 4 ? ` (+${slots.length - 4})` : "";
 
           toast(row.message ?? "Mobilização da Torre", {

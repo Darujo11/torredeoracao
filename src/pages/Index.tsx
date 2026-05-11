@@ -2,6 +2,7 @@ import { Header } from "@/components/Header";
 import { PrayerClock } from "@/components/PrayerClock";
 import { Button } from "@/components/ui/button";
 import { fetchSlotsWithReservations, verseOfDay, type PrayerSlot } from "@/lib/prayer-data";
+import { getSlotDuration, getSlotsPerDay, useSlotDuration } from "@/lib/prayer-settings";
 import { motion } from "framer-motion";
 import { ArrowRight, Flame, Heart, Shield, Sparkles } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -15,21 +16,24 @@ import { useNavigate } from "react-router-dom";
 const Index = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const duration = useSlotDuration();
   const [slots, setSlots] = useState<PrayerSlot[]>([]);
   useEffect(() => {
     fetchSlotsWithReservations()
       .then(setSlots)
       .catch((e) => {
         console.error("fetchSlotsWithReservations:", e);
-        // Mesmo em caso de erro, renderiza os 96 turnos vazios
-        setSlots(Array.from({ length: 96 }, (_, i) => ({
-          id: `local-${i}`, index: i, startMinutes: i * 15, intercessors: [],
+        const dur = getSlotDuration();
+        const total = getSlotsPerDay();
+        setSlots(Array.from({ length: total }, (_, i) => ({
+          id: `local-${i}`, index: i, startMinutes: i * dur, intercessors: [],
         })));
       });
-  }, []);
+  }, [duration]);
   const verse = verseOfDay();
+  const totalSlots = slots.length || getSlotsPerDay();
   const covered = slots.filter((s) => s.intercessors.length > 0).length;
-  const pct = Math.round((covered / 96) * 100);
+  const pct = totalSlots > 0 ? Math.round((covered / totalSlots) * 100) : 0;
 
   return (
     <div className="min-h-screen">
@@ -103,13 +107,13 @@ const Index = () => {
               {pct}% das muralhas cobertas
             </h2>
             <p className="text-muted-foreground text-base md:text-lg mb-6 md:mb-8 leading-relaxed">
-              {covered} de 96 turnos preenchidos hoje. Cada quinze minutos é uma sentinela,
+              {covered} de {totalSlots} turnos preenchidos hoje. Cada {duration} minutos é uma sentinela,
               cada sentinela é uma voz que se ergue diante do Pai.
             </p>
             <div className="grid grid-cols-3 gap-3 md:gap-4 mb-6 md:mb-8">
               <Stat label="Cobertos" value={covered} color="text-success" />
-              <Stat label="Vagos" value={96 - covered} color="text-destructive" />
-              <Stat label="Total" value={96} color="text-gold" />
+              <Stat label="Vagos" value={totalSlots - covered} color="text-destructive" />
+              <Stat label="Total" value={totalSlots} color="text-gold" />
             </div>
             <Button asChild variant="outline" className="glass border-secondary/30 w-full sm:w-auto">
               <Link to="/torre">
@@ -141,7 +145,7 @@ const Index = () => {
           </p>
         </div>
         <div className="grid md:grid-cols-3 gap-4 md:gap-6">
-          <Feature icon={Shield} title="Reserve seu turno" text="Escolha entre 96 turnos de 15 minutos. Diários, fins de semana ou recorrência personalizada." />
+          <Feature icon={Shield} title="Reserve seu turno" text={`Escolha entre ${totalSlots} turnos de ${duration} minutos. Diários, fins de semana ou recorrência personalizada.`} />
           <Feature icon={Heart} title="Mural de pedidos" text="Compartilhe e interceda pelos pedidos da comunidade — público ou anônimo." />
           <Feature icon={Sparkles} title="Vida de oração" text="Acompanhe sua sequência, conquistas espirituais e histórico de fidelidade." />
         </div>

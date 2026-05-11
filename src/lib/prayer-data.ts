@@ -47,19 +47,23 @@ export interface PrayerComment {
 }
 
 // ---------- Utilitários locais ----------
-export const formatSlotTime = (startMinutes: number) => {
+import { getSlotDuration, getSlotsPerDay } from "./prayer-settings";
+
+export const formatSlotTime = (startMinutes: number, durationOverride?: number) => {
+  const dur = durationOverride ?? getSlotDuration();
   const h = Math.floor(startMinutes / 60);
   const m = startMinutes % 60;
-  const eh = Math.floor((startMinutes + 15) / 60) % 24;
-  const em = (startMinutes + 15) % 60;
+  const eh = Math.floor((startMinutes + dur) / 60) % 24;
+  const em = (startMinutes + dur) % 60;
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${pad(h)}:${pad(m)} – ${pad(eh)}:${pad(em)}`;
 };
 
-// Calcula o slot atual com base no relógio local do navegador (timezone do usuário)
-export const currentSlotIndex = () => {
+// Calcula o slot atual com base no relógio local (timezone do usuário)
+export const currentSlotIndex = (durationOverride?: number) => {
+  const dur = durationOverride ?? getSlotDuration();
   const now = new Date();
-  return Math.floor((now.getHours() * 60 + now.getMinutes()) / 15);
+  return Math.floor((now.getHours() * 60 + now.getMinutes()) / dur);
 };
 
 export const VERSES = [
@@ -83,10 +87,12 @@ export async function fetchSlotsWithReservations(): Promise<PrayerSlot[]> {
   if (e1) console.error("prayer_slots:", e1);
   if (e2) console.warn("slot_reservations:", e2);
 
-  // Fallback: se a leitura do banco falhar (RLS/rede), ainda renderiza os 96 slots vazios
+  // Fallback: se a leitura do banco falhar (RLS/rede), ainda renderiza a grade vazia
+  const dur = getSlotDuration();
+  const total = getSlotsPerDay();
   const slotsList = (slots && slots.length > 0)
     ? slots
-    : Array.from({ length: 96 }, (_, i) => ({ id: `local-${i}`, slot_index: i, start_minutes: i * 15 }));
+    : Array.from({ length: total }, (_, i) => ({ id: `local-${i}`, slot_index: i, start_minutes: i * dur }));
 
   const reservList = reservs ?? [];
   const userIds = Array.from(new Set(reservList.map((r: any) => r.user_id).filter(Boolean)));
@@ -513,9 +519,10 @@ export interface BatonInfo {
 }
 
 export async function fetchBatonForUser(userId: string): Promise<BatonInfo | null> {
+  const total = getSlotsPerDay();
   const nowIdx = currentSlotIndex();
-  const prevIdx = (nowIdx + 95) % 96;
-  const nextIdx = (nowIdx + 1) % 96;
+  const prevIdx = (nowIdx + total - 1) % total;
+  const nextIdx = (nowIdx + 1) % total;
 
   const { data: slots } = await supabase
     .from("prayer_slots")
@@ -558,7 +565,8 @@ export async function fetchBatonForUser(userId: string): Promise<BatonInfo | nul
   };
 
   const now = new Date();
-  const minutesLeftInCurrentSlot = 15 - ((now.getHours() * 60 + now.getMinutes()) % 15);
+  const dur = getSlotDuration();
+  const minutesLeftInCurrentSlot = dur - ((now.getHours() * 60 + now.getMinutes()) % dur);
 
   return {
     previous: pickName(prevIdx),
