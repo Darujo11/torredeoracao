@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { ChevronDown, Flame, Heart, MessageCircle, Send, Sparkles, Trash2, X } from "lucide-react";
 import { currentSlotIndex, formatSlotTime } from "@/lib/prayer-data";
+import { getSlotDuration, useSlotDuration } from "@/lib/prayer-settings";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
@@ -297,7 +298,7 @@ export const PrayingNowMural = ({ className }: { className?: string }) => {
     } catch {}
   }, [user?.id, profile?.name]);
 
-  const time = formatSlotTime(slotIdx * 15);
+  const time = formatSlotTime(slotIdx * getSlotDuration());
   const visible = presences.slice(0, 8);
 
   const ctaButton = !iAmIn ? (
