@@ -301,6 +301,16 @@ const Torre = () => {
         ) : (
         <>
         {/* Convocação: turno órfão mais próximo */}
+        <Link
+          to="/biblia"
+          className="md:hidden mb-4 flex items-center justify-between gap-3 rounded-xl bg-gradient-to-r from-amber-500/15 via-amber-400/10 to-transparent border border-amber-500/30 px-4 py-3 shadow-sm active:scale-[0.99] transition"
+        >
+          <span className="flex items-center gap-3">
+            <BookOpen className="w-5 h-5 text-amber-500" />
+            <span className="font-semibold">Bíblia completa</span>
+          </span>
+          <ChevronRight className="w-5 h-5 text-muted-foreground" />
+        </Link>
         <PrayingNowMural className="mb-4" />
         <VerseRotator className="mb-6 max-w-3xl mx-auto" />
         <OrphanSlotCallout
