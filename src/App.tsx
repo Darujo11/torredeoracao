@@ -10,6 +10,7 @@ import { MobilizationListener } from "@/components/MobilizationListener";
 import { PrayerSupportListener } from "@/components/PrayerSupportListener";
 import { PartnerNudgeListener } from "@/components/PartnerNudgeListener";
 import { MobileTabBar } from "@/components/MobileTabBar";
+import { ScrollToTop } from "@/components/ScrollToTop";
 import { Footer } from "@/components/Footer";
 import { AuroraBackground } from "@/components/AuroraBackground";
 
@@ -34,6 +35,7 @@ const App = () => (
       <Toaster />
       <Sonner />
       <BrowserRouter>
+        <ScrollToTop />
         <AuthProvider>
           <MobilizationListener />
           <PrayerSupportListener />
