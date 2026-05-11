@@ -231,22 +231,22 @@ const Perfil = () => {
               <p className="text-sm text-muted-foreground mb-3">
                 Tenha a Torre 24h sempre à mão — instale como app no seu celular.
               </p>
-              {(canInstall || isIOS) ? (
-                <Button
-                  onClick={handleInstall}
-                  className="bg-gradient-gold text-secondary-foreground shadow-glow"
-                >
-                  <Download className="mr-2 h-4 w-4" /> Baixar app
-                </Button>
-              ) : (
-                <p className="text-xs text-muted-foreground">
-                  Para instalar, abra este site no Chrome/Edge no celular Android ou no Safari do iPhone.
+              <Button
+                onClick={handleInstall}
+                className="bg-gradient-gold text-secondary-foreground shadow-glow"
+              >
+                <Download className="mr-2 h-4 w-4" />
+                {canInstall ? "Baixar app" : isIOS ? "Como instalar no iPhone" : "Ver instruções"}
+              </Button>
+              {!canInstall && !isIOS && (
+                <p className="text-xs text-muted-foreground mt-2">
+                  Abra este site no Chrome/Edge do Android ou no Safari do iPhone para o botão de instalação aparecer automaticamente.
                 </p>
               )}
             </div>
           </div>
         )}
-        <IOSInstallInstructions open={showIOS} onOpenChange={setShowIOS} />
+        <InstallInstructionsDialog open={showHelp} onOpenChange={setShowHelp} defaultTab={isIOS ? "ios" : "android"} />
 
         <PartnerInviteSection />
 
