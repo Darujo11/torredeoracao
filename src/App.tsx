@@ -14,6 +14,7 @@ import { ScrollToTop } from "@/components/ScrollToTop";
 import { InstallAppBanner } from "@/components/InstallAppBanner";
 import { Footer } from "@/components/Footer";
 import { AuroraBackground } from "@/components/AuroraBackground";
+import { useSlotDuration } from "@/lib/prayer-settings";
 
 import Admin from "./pages/Admin.tsx";
 import AdminMembros from "./pages/AdminMembros.tsx";
@@ -28,6 +29,11 @@ import Checkin from "./pages/Checkin.tsx";
 import Biblia from "./pages/Biblia.tsx";
 
 const queryClient = new QueryClient();
+
+const SettingsBootstrap = () => {
+  useSlotDuration();
+  return null;
+};
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
