@@ -4,7 +4,7 @@ import { Download, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useInstallPrompt } from "@/hooks/useInstallPrompt";
-import { IOSInstallInstructions } from "@/components/IOSInstallInstructions";
+import { InstallInstructionsDialog } from "@/components/InstallInstructionsDialog";
 import { cn } from "@/lib/utils";
 
 const DISMISS_KEY = "pwa-install-dismissed-at";
@@ -26,7 +26,7 @@ export const InstallAppBanner = () => {
   const { canInstall, isStandalone, isIOS, promptInstall } = useInstallPrompt();
   const { pathname } = useLocation();
   const [dismissed, setDismissed] = useState<boolean>(() => isDismissed());
-  const [showIOS, setShowIOS] = useState(false);
+  const [showHelp, setShowHelp] = useState(false);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -38,7 +38,6 @@ export const InstallAppBanner = () => {
   if (isStandalone) return null;
   if (dismissed) return null;
   if (pathname.startsWith("/login")) return null;
-  if (!canInstall && !isIOS) return null;
 
   const handleInstall = async () => {
     if (canInstall) {
@@ -47,8 +46,8 @@ export const InstallAppBanner = () => {
         toast.success("App instalado!");
         setDismissed(true);
       }
-    } else if (isIOS) {
-      setShowIOS(true);
+    } else {
+      setShowHelp(true);
     }
   };
 
@@ -80,7 +79,7 @@ export const InstallAppBanner = () => {
                 onClick={handleInstall}
                 className="bg-gradient-gold text-secondary-foreground shadow-glow h-8"
               >
-                Instalar
+                {canInstall ? "Instalar" : "Como instalar"}
               </Button>
               <Button size="sm" variant="ghost" onClick={handleDismiss} className="h-8">
                 Agora não
@@ -97,7 +96,7 @@ export const InstallAppBanner = () => {
           </button>
         </div>
       </div>
-      <IOSInstallInstructions open={showIOS} onOpenChange={setShowIOS} />
+      <InstallInstructionsDialog open={showHelp} onOpenChange={setShowHelp} defaultTab={isIOS ? "ios" : "android"} />
     </>
   );
 };
