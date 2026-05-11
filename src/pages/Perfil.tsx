@@ -221,6 +221,33 @@ const Perfil = () => {
           </div>
         </div>
 
+        {!isStandalone && (
+          <div className="glass rounded-2xl p-6 mb-6 flex items-start gap-4">
+            <div className="h-11 w-11 rounded-xl bg-gradient-gold text-secondary-foreground flex items-center justify-center shrink-0">
+              <Download className="h-5 w-5" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="font-serif text-lg leading-tight">Baixar app</p>
+              <p className="text-sm text-muted-foreground mb-3">
+                Tenha a Torre 24h sempre à mão — instale como app no seu celular.
+              </p>
+              {(canInstall || isIOS) ? (
+                <Button
+                  onClick={handleInstall}
+                  className="bg-gradient-gold text-secondary-foreground shadow-glow"
+                >
+                  <Download className="mr-2 h-4 w-4" /> Baixar app
+                </Button>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  Para instalar, abra este site no Chrome/Edge no celular Android ou no Safari do iPhone.
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+        <IOSInstallInstructions open={showIOS} onOpenChange={setShowIOS} />
+
         <PartnerInviteSection />
 
         <FavoritesSection className="mb-6" />
