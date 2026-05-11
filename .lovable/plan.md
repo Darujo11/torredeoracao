@@ -1,27 +1,33 @@
 ## Problema
 
-Em `/biblia`, ao clicar em um livro (ou capítulo), a página mantém a posição de rolagem anterior — então o usuário às vezes vê o rodapé em vez do conteúdo novo (lista de capítulos / texto do capítulo).
+Ao clicar em "Pedidos" ou "Comunidade" (ou qualquer outra rota), a página abre com a rolagem na posição anterior — então o usuário vê o rodapé/meio em vez do topo do conteúdo novo.
 
 ## Causa
 
-`src/pages/Biblia.tsx` troca a view via `setParams({ livro, cap })` sem alterar a rota, então o React Router não dispara navegação e nada reseta o `scrollY`. O `ScrollToTop` global (se existir) também só reage a mudança de `pathname`, não de `searchParams`.
+O projeto não tem nenhum componente global que reseta o `scrollY` quando o `pathname` muda. O React Router preserva a posição de scroll por padrão.
 
 ## Solução (somente frontend)
 
-Em `src/pages/Biblia.tsx`, adicionar um `useEffect` que faz `window.scrollTo({ top: 0, left: 0 })` sempre que mudar `livro` ou `cap` (os dois valores derivados de `searchParams`). Isso garante:
+1. Criar `src/components/ScrollToTop.tsx` que escuta mudanças de `pathname` e chama `window.scrollTo({ top: 0, left: 0 })`.
 
-- Clicar num livro → topo da grade de capítulos
-- Clicar num capítulo → topo do leitor
-- Voltar para "Todos os livros" → topo da lista
+```tsx
+import { useEffect } from "react";
+import { useLocation } from "react-router-dom";
 
-```ts
-useEffect(() => {
-  window.scrollTo({ top: 0, left: 0 });
-}, [livro, capNum]);
+export const ScrollToTop = () => {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0 });
+  }, [pathname]);
+  return null;
+};
 ```
 
-Nenhuma outra mudança de comportamento, estilo ou lógica.
+2. Montar `<ScrollToTop />` dentro do `<BrowserRouter>` em `src/App.tsx`, antes das `<Routes>`.
+
+Isso resolve para todas as páginas (Pedidos, Comunidade, Torre, Perfil, etc.) sem mexer em cada uma. O fix existente da Bíblia (que reage a mudança de `searchParams`) continua intacto.
 
 ## Arquivos alterados
 
-- `src/pages/Biblia.tsx` — adicionar o `useEffect` de scroll-to-top.
+- `src/components/ScrollToTop.tsx` — novo
+- `src/App.tsx` — montar o componente dentro do `BrowserRouter`
