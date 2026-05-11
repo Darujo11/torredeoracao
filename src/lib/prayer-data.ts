@@ -47,19 +47,23 @@ export interface PrayerComment {
 }
 
 // ---------- Utilitários locais ----------
-export const formatSlotTime = (startMinutes: number) => {
+import { getSlotDuration, getSlotsPerDay } from "./prayer-settings";
+
+export const formatSlotTime = (startMinutes: number, durationOverride?: number) => {
+  const dur = durationOverride ?? getSlotDuration();
   const h = Math.floor(startMinutes / 60);
   const m = startMinutes % 60;
-  const eh = Math.floor((startMinutes + 15) / 60) % 24;
-  const em = (startMinutes + 15) % 60;
+  const eh = Math.floor((startMinutes + dur) / 60) % 24;
+  const em = (startMinutes + dur) % 60;
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${pad(h)}:${pad(m)} – ${pad(eh)}:${pad(em)}`;
 };
 
-// Calcula o slot atual com base no relógio local do navegador (timezone do usuário)
-export const currentSlotIndex = () => {
+// Calcula o slot atual com base no relógio local (timezone do usuário)
+export const currentSlotIndex = (durationOverride?: number) => {
+  const dur = durationOverride ?? getSlotDuration();
   const now = new Date();
-  return Math.floor((now.getHours() * 60 + now.getMinutes()) / 15);
+  return Math.floor((now.getHours() * 60 + now.getMinutes()) / dur);
 };
 
 export const VERSES = [
