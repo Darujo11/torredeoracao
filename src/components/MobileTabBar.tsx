@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { userHasAnyReservation } from "@/lib/prayer-data";
+import { getSlotDuration } from "@/lib/prayer-settings";
 import { toast } from "sonner";
 
 const leftTabs = [
@@ -72,7 +73,7 @@ export const MobileTabBar = () => {
       // Resolve o slot do horário atual (janela de 15 min) — slot_id é NOT NULL no schema
       const now = new Date();
       const nowMin = now.getHours() * 60 + now.getMinutes();
-      const dur = (await import("@/lib/prayer-settings")).getSlotDuration();
+      const dur = getSlotDuration();
       const startMin = Math.floor(nowMin / dur) * dur;
       let slotId: string | null = null;
       const { data: slotRow } = await supabase
