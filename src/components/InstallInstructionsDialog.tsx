@@ -43,7 +43,7 @@ export const InstallInstructionsDialog = ({ open, onOpenChange, defaultTab = "an
           <ol className="space-y-4 text-sm">
             <li className="flex items-start gap-3">
               <span className="font-semibold text-secondary shrink-0">1.</span>
-              <span>Abra <strong>torredeoracao.lovable.app</strong> no <strong>Chrome</strong> ou <strong>Edge</strong>.</span>
+              <span>Abra <strong>torredeoracao.app</strong> no <strong>Chrome</strong> ou <strong>Edge</strong>.</span>
             </li>
             <li className="flex items-start gap-3">
               <span className="font-semibold text-secondary shrink-0">2.</span>
@@ -67,7 +67,7 @@ export const InstallInstructionsDialog = ({ open, onOpenChange, defaultTab = "an
           <ol className="space-y-4 text-sm">
             <li className="flex items-start gap-3">
               <span className="font-semibold text-secondary shrink-0">1.</span>
-              <span>Abra <strong>torredeoracao.lovable.app</strong> no <strong>Safari</strong>.</span>
+              <span>Abra <strong>torredeoracao.app</strong> no <strong>Safari</strong>.</span>
             </li>
             <li className="flex items-start gap-3">
               <span className="font-semibold text-secondary shrink-0">2.</span>
