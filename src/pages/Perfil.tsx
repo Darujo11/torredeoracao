@@ -49,7 +49,6 @@ const Perfil = () => {
       setShowHelp(true);
     }
   };
-  };
 
   const [pwd, setPwd] = useState({ next: "", confirm: "" });
   const [savingPwd, setSavingPwd] = useState(false);
