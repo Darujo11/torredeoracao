@@ -16,6 +16,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
 import { Megaphone, Send, Clock, Users, Flag, Trash2, X } from "lucide-react";
 import { AnnouncementManager } from "@/components/admin/AnnouncementManager";
+import { SlotDurationManager } from "@/components/admin/SlotDurationManager";
 import { Link } from "react-router-dom";
 import { z } from "zod";
 import {
