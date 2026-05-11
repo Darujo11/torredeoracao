@@ -5,12 +5,14 @@ import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchUserStreak, currentSlotIndex, userHasAnyReservation } from "@/lib/prayer-data";
+import { getSlotDuration, useSlotDuration } from "@/lib/prayer-settings";
 import { progressToNext } from "@/lib/streak-milestones";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 const Checkin = () => {
   const { user } = useAuth();
+  useSlotDuration();
   const navigate = useNavigate();
   const [prayedToday, setPrayedToday] = useState<boolean | null>(null);
   const [hasReservation, setHasReservation] = useState<boolean | null>(null);
@@ -67,7 +69,7 @@ const Checkin = () => {
     setMarking(true);
     try {
       const idx = currentSlotIndex();
-      const startMin = idx * 15;
+      const startMin = idx * getSlotDuration();
       const { data: slotRow } = await supabase
         .from("prayer_slots")
         .select("id")
