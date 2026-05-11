@@ -55,6 +55,7 @@ const relTime = (ts: number) => {
 const within24h = (ts: number) => Date.now() - ts < RETENTION_MS;
 
 export const PrayingNowMural = ({ className }: { className?: string }) => {
+  useSlotDuration();
   const { user } = useAuth();
   const { isAdmin } = useUserRole();
   const [slotIdx, setSlotIdx] = useState(currentSlotIndex());
