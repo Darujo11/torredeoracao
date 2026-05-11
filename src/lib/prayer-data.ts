@@ -87,10 +87,12 @@ export async function fetchSlotsWithReservations(): Promise<PrayerSlot[]> {
   if (e1) console.error("prayer_slots:", e1);
   if (e2) console.warn("slot_reservations:", e2);
 
-  // Fallback: se a leitura do banco falhar (RLS/rede), ainda renderiza os 96 slots vazios
+  // Fallback: se a leitura do banco falhar (RLS/rede), ainda renderiza a grade vazia
+  const dur = getSlotDuration();
+  const total = getSlotsPerDay();
   const slotsList = (slots && slots.length > 0)
     ? slots
-    : Array.from({ length: 96 }, (_, i) => ({ id: `local-${i}`, slot_index: i, start_minutes: i * 15 }));
+    : Array.from({ length: total }, (_, i) => ({ id: `local-${i}`, slot_index: i, start_minutes: i * dur }));
 
   const reservList = reservs ?? [];
   const userIds = Array.from(new Set(reservList.map((r: any) => r.user_id).filter(Boolean)));
