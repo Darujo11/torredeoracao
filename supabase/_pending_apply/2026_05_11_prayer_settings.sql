@@ -34,7 +34,9 @@ create policy "prayer_settings updatable by admins"
   with check (public.has_role(auth.uid(), 'admin'));
 
 -- Realtime
-alter publication supabase_realtime add table public.prayer_settings;
+do $$ begin
+  alter publication supabase_realtime add table public.prayer_settings;
+exception when duplicate_object then null; end $$;
 
 -- RPC: apaga reservas e turnos, recria a grade na nova duração e atualiza settings.
 create or replace function public.reset_prayer_slots(new_duration int)
