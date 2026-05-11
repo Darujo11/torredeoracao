@@ -1,6 +1,7 @@
 import { Clock, Flame } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { currentSlotIndex, formatSlotTime, type PrayerSlot } from "@/lib/prayer-data";
+import { getSlotsPerDay } from "@/lib/prayer-settings";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 
@@ -24,8 +25,9 @@ export function findNearestOrphanSlot(slots: PrayerSlot[], maxAheadMinutes = 360
     return { slot: cur, minutesUntilStart: 0, isCurrent: true };
   }
 
-  for (let step = 1; step <= 96; step++) {
-    const idx = (nowIdx + step) % 96;
+  const total = getSlotsPerDay();
+  for (let step = 1; step <= total; step++) {
+    const idx = (nowIdx + step) % total;
     const s = byIndex.get(idx);
     if (!s) continue;
     const minutesUntilStart = s.startMinutes - minutesNow;

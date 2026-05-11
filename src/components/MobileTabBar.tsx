@@ -72,7 +72,8 @@ export const MobileTabBar = () => {
       // Resolve o slot do horário atual (janela de 15 min) — slot_id é NOT NULL no schema
       const now = new Date();
       const nowMin = now.getHours() * 60 + now.getMinutes();
-      const startMin = Math.floor(nowMin / 15) * 15;
+      const dur = (await import("@/lib/prayer-settings")).getSlotDuration();
+      const startMin = Math.floor(nowMin / dur) * dur;
       let slotId: string | null = null;
       const { data: slotRow } = await supabase
         .from("prayer_slots")
