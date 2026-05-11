@@ -12,6 +12,13 @@ insert into public.prayer_settings (id, slot_duration_minutes)
 values ('global', 15)
 on conflict (id) do nothing;
 
+-- Remover limites antigos (96 slots fixos / 15min) para permitir grades dinâmicas.
+alter table public.prayer_slots drop constraint if exists prayer_slots_slot_index_check;
+alter table public.prayer_slots drop constraint if exists prayer_slots_start_minutes_check;
+alter table public.prayer_slots
+  add constraint prayer_slots_slot_index_check check (slot_index >= 0 and slot_index < 288),
+  add constraint prayer_slots_start_minutes_check check (start_minutes between 0 and 1439);
+
 alter table public.prayer_settings enable row level security;
 
 drop policy if exists "prayer_settings readable by all" on public.prayer_settings;
