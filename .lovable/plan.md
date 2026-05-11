@@ -1,24 +1,22 @@
-# Botão "Baixar app" sem diálogo de instruções
+## Trocar logo Lovable → logo do projeto + bump de versão
 
-## Comportamento
+A logo do projeto já existe em `src/assets/logo-vida-nova.png` e é usada no `Header`. As únicas referências externas à Lovable são imagens de preview social (`og:image` / `twitter:image`) e textos no diálogo legacy de instalação.
 
-- Quando o navegador suporta instalação direta (Android/Chrome/Edge): clique → prompt nativo (já funciona).
-- Quando **não** suporta (iPhone/Safari etc.): mostrar um toast curto explicando o caminho manual no menu do navegador. **Sem diálogo.**
-- Em ambos os casos, no sucesso continua mostrando o toast "App instalado!".
+### 1. Imagens sociais (Open Graph / Twitter) — `index.html`
+- Copiar `src/assets/logo-vida-nova.png` para `public/og-image.png` (precisa estar em `public/` para ser servida em URL absoluta).
+- Substituir as duas URLs `pub-...lovable.app...png` por `https://torredeoracao.lovable.app/og-image.png`.
+- Trocar `<meta name="twitter:site" content="@Lovable" />` para remover a menção (ou deixar vazio/remover a tag).
 
-## Mudanças
+### 2. Diálogo legacy `src/components/InstallInstructionsDialog.tsx`
+- Trocar as duas menções `torredeoracao.lovable.app` por `torredeoracao.app` (ou simplesmente "Torre de Oração 24h"), removendo a marca Lovable do texto exibido ao usuário.
 
-1. **`src/components/InstallAppMenuItem.tsx`**
-   - Remover `useState` de `showHelp` e o `<InstallInstructionsDialog>`.
-   - No `handleClick`: se `canInstall`, chama `promptInstall()`; senão, dispara um `toast` com mensagem amigável (texto adaptado para iOS vs. outros).
+### 3. Bump de versão — `src/lib/app-version.ts`
+- `1.0.0` → `1.1.0` (refletido automaticamente em `Footer` e `Perfil`).
 
-2. **`src/components/InstallAppBanner.tsx`**
-   - Mesma simplificação: remover `showHelp`/dialog; trocar texto do botão para sempre "Instalar"; no clique sem suporte, mostrar o mesmo toast.
+### Itens deixados intencionalmente
+- `lovable-tagger` em `vite.config.ts` / `package.json`: ferramenta interna de build do Lovable, não aparece para o usuário final — mantida.
+- `package-lock.json`, `tsconfig.node.tsbuildinfo`: arquivos gerados.
+- Migrações SQL pendentes: comentários internos.
 
-3. **`src/components/InstallInstructionsDialog.tsx`**
-   - Deixar o arquivo intocado por enquanto (não é mais referenciado, mas posso removê-lo também — pergunto na execução se aparecer dúvida; por padrão mantenho para evitar quebrar imports residuais).
-
-## Texto do toast (proposta)
-
-- iPhone/Safari: "Abra o menu Compartilhar e toque em \"Adicionar à Tela de Início\"."
-- Outros: "Abra o menu do navegador e toque em \"Instalar app\"."
+### Resultado
+Pré-visualização ao compartilhar o link passa a mostrar a logo Vida Nova; nenhuma menção visível à Lovable nos textos do app; versão exibida no rodapé/perfil sobe para `v1.1.0`.
