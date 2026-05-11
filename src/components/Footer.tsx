@@ -1,5 +1,6 @@
 import { Calendar, Facebook, Instagram, MapPin, User } from "lucide-react";
 import logo from "@/assets/logo-vida-nova.png";
+import { APP_VERSION } from "@/lib/app-version";
 
 const ADDRESS = "Av. Carlos Alberto Chebabe, 566 — Guarus, Campos dos Goytacazes-RJ";
 const MAPS_URL = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(ADDRESS)}`;
@@ -80,7 +81,7 @@ export const Footer = () => {
 
       <div className="border-t border-border/30">
         <div className="container px-4 py-4 text-center text-xs text-muted-foreground">
-          © {year} Vida Nova Guarus — Torre de Oração 24h
+          © {year} Vida Nova Guarus — Torre de Oração 24h · v{APP_VERSION}
         </div>
       </div>
     </footer>
