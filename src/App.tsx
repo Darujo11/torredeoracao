@@ -44,6 +44,7 @@ const App = () => (
       <BrowserRouter>
         <ScrollToTop />
         <AuthProvider>
+          <SettingsBootstrap />
           <MobilizationListener />
           <PrayerSupportListener />
           <PartnerNudgeListener />
