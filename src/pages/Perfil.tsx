@@ -13,7 +13,7 @@ import { FavoritesSection } from "@/components/bible/FavoritesSection";
 import { PartnerInviteSection } from "@/components/PartnerInviteSection";
 import { forceAppRefresh } from "@/lib/refresh-app";
 import { useInstallPrompt } from "@/hooks/useInstallPrompt";
-import { IOSInstallInstructions } from "@/components/IOSInstallInstructions";
+import { InstallInstructionsDialog } from "@/components/InstallInstructionsDialog";
 
 interface ProfileRow {
   full_name: string | null;
@@ -33,7 +33,7 @@ const Perfil = () => {
   const [uploading, setUploading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const { canInstall, isStandalone, isIOS, promptInstall } = useInstallPrompt();
-  const [showIOS, setShowIOS] = useState(false);
+  const [showHelp, setShowHelp] = useState(false);
 
   const handleRefresh = () => {
     if (refreshing) return;
@@ -45,8 +45,8 @@ const Perfil = () => {
     if (canInstall) {
       const outcome = await promptInstall();
       if (outcome === "accepted") toast.success("App instalado!");
-    } else if (isIOS) {
-      setShowIOS(true);
+    } else {
+      setShowHelp(true);
     }
   };
 
@@ -231,22 +231,22 @@ const Perfil = () => {
               <p className="text-sm text-muted-foreground mb-3">
                 Tenha a Torre 24h sempre à mão — instale como app no seu celular.
               </p>
-              {(canInstall || isIOS) ? (
-                <Button
-                  onClick={handleInstall}
-                  className="bg-gradient-gold text-secondary-foreground shadow-glow"
-                >
-                  <Download className="mr-2 h-4 w-4" /> Baixar app
-                </Button>
-              ) : (
-                <p className="text-xs text-muted-foreground">
-                  Para instalar, abra este site no Chrome/Edge no celular Android ou no Safari do iPhone.
+              <Button
+                onClick={handleInstall}
+                className="bg-gradient-gold text-secondary-foreground shadow-glow"
+              >
+                <Download className="mr-2 h-4 w-4" />
+                {canInstall ? "Baixar app" : isIOS ? "Como instalar no iPhone" : "Ver instruções"}
+              </Button>
+              {!canInstall && !isIOS && (
+                <p className="text-xs text-muted-foreground mt-2">
+                  Abra este site no Chrome/Edge do Android ou no Safari do iPhone para o botão de instalação aparecer automaticamente.
                 </p>
               )}
             </div>
           </div>
         )}
-        <IOSInstallInstructions open={showIOS} onOpenChange={setShowIOS} />
+        <InstallInstructionsDialog open={showHelp} onOpenChange={setShowHelp} defaultTab={isIOS ? "ios" : "android"} />
 
         <PartnerInviteSection />
 

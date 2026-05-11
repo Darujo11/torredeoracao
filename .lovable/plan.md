@@ -1,53 +1,52 @@
-## Contexto
+## Diagnóstico
 
-O app já está pronto como PWA: tem `public/manifest.webmanifest` com `display: standalone`, ícones, `theme-color`, e o hook `useInstallPrompt` capturando o evento `beforeinstallprompt`. O item "Baixar app" já existe no dropdown do avatar (`InstallAppMenuItem`).
+O código foi feito, mas você não vê nada porque o navegador está suprimindo o evento `beforeinstallprompt` no contexto atual:
 
-Faltam duas coisas pedidas:
-1. Uma mensagem/banner convidando o usuário a instalar.
-2. Um botão "Baixar app" logo abaixo do cartão "Meu perfil" na página `/perfil`.
+- O preview do Lovable roda dentro de um **iframe** — Chrome/Edge não disparam `beforeinstallprompt` em iframes.
+- Você está no **desktop** (viewport 1128×886), não em iOS.
+- Resultado: `canInstall = false` e `isIOS = false` → tanto o `InstallAppBanner` quanto o bloco "Baixar app" do Perfil se escondem (essa é a lógica atual).
 
-## Solução (somente frontend, sem service worker)
+Ou seja: o botão **vai aparecer** quando o app for aberto pela URL publicada (`https://torredeoracao.lovable.app`) no Chrome/Edge do celular ou no Safari do iPhone — mas não dentro do editor do Lovable nem no desktop sem suporte.
 
-### 1. Banner global de instalação — `src/components/InstallAppBanner.tsx` (novo)
+## O que vou ajustar
 
-Banner discreto fixado na parte inferior (acima da `MobileTabBar`), aparece quando:
-- `canInstall === true` (Android/Chrome/Edge: dispara `prompt()` direto), **ou**
-- `isIOS === true` e não está em standalone (abre o mesmo diálogo de passos do `InstallAppMenuItem` — Safari → Compartilhar → Adicionar à Tela de Início).
+Quero que **sempre** apareça algo sobre instalação, mesmo quando o navegador não oferece o prompt nativo, para o usuário ver e ter instruções.
 
-Esconde quando:
-- `isStandalone === true` (já instalado), **ou**
-- usuário clicou em "Agora não" (persiste em `localStorage` com chave `pwa-install-dismissed-at` por 7 dias), **ou**
-- rota é `/login`.
+### 1. Bloco "Baixar app" no Perfil — sempre visível (se não estiver instalado)
 
-Visual: card `glass` com ícone `Download`, título "Instale a Torre 24h no seu celular", descrição curta, botão dourado "Instalar" e botão fantasma "Agora não". Em iOS o botão abre o diálogo com os passos do Safari (reaproveitar markup do `InstallAppMenuItem`, extraindo o conteúdo num componente compartilhado `IOSInstallInstructions`).
+Em `src/pages/Perfil.tsx`, mudar a lógica para mostrar o bloco em três estados:
 
-Montar `<InstallAppBanner />` em `src/App.tsx` ao lado de `<MobileTabBar />`, dentro do `AuthProvider`.
+- **Pode instalar agora** (`canInstall`): botão dourado "Baixar app" → dispara prompt nativo.
+- **iOS sem standalone**: botão "Como instalar no iPhone" → abre diálogo com passos do Safari.
+- **Outros casos** (desktop / preview / navegador sem suporte): mostra o bloco com texto "Abra este site no Chrome/Edge no Android ou no Safari do iPhone para instalar como app" e um botão **secundário "Ver instruções"** que abre um diálogo curto com:
+  - Android/Chrome: menu ⋮ → "Instalar app" / "Adicionar à tela inicial"
+  - iPhone/Safari: Compartilhar → "Adicionar à Tela de Início"
 
-### 2. Botão "Baixar app" na página de perfil
+Esconder o bloco somente quando `isStandalone === true` (já instalado).
 
-Em `src/pages/Perfil.tsx`, logo abaixo do cartão de avatar/identidade (linha ~209, antes de `<PartnerInviteSection />`), adicionar um novo bloco `glass rounded-2xl p-8 mb-6` com:
-- título pequeno "App"
-- texto curto "Tenha a Torre 24h sempre à mão — instale como app no seu celular."
-- botão dourado "Baixar app" usando o mesmo `useInstallPrompt`.
+### 2. Banner global — também aparecer com instruções
 
-Comportamento:
-- Se `isStandalone` → bloco inteiro escondido (já instalado).
-- Se `canInstall` → clique chama `promptInstall()`.
-- Se `isIOS` → clique abre o diálogo com os passos do Safari.
-- Caso contrário (desktop sem suporte e não-iOS) → mostra texto "Para instalar, abra este site no Chrome/Edge no celular ou no Safari do iPhone." (sem botão).
+Em `src/components/InstallAppBanner.tsx`, hoje ele só monta se `canInstall || isIOS`. Vou mudar para também aparecer no estado "navegador sem suporte" exibindo um CTA "Como instalar" que abre o mesmo diálogo de instruções genéricas.
 
-### 3. Refator pequeno
+Continua respeitando:
+- Esconde se `isStandalone`
+- Esconde por 7 dias após "Agora não"
+- Esconde em `/login`
 
-Extrair o `<Dialog>` de instruções iOS para `src/components/IOSInstallInstructions.tsx` para ser reutilizado por `InstallAppMenuItem`, `InstallAppBanner` e o bloco do Perfil. Sem mudanças de comportamento no menu existente.
+### 3. Componente novo: `InstallInstructionsDialog`
 
-## Sem service worker
+`src/components/InstallInstructionsDialog.tsx` — diálogo único com **duas abas/seções** (Android e iPhone), reutilizado pelo banner e pelo bloco do Perfil. Substitui (e generaliza) o atual `IOSInstallInstructions` em chamadas que precisam cobrir ambas as plataformas; o componente iOS-only continua para o item do menu.
 
-Não vamos adicionar `vite-plugin-pwa` nem `service-worker.js`. A instalação a partir do manifest já funciona em Chrome/Edge/Android e o "Adicionar à Tela de Início" já funciona no Safari iOS. (Service worker traz risco de cache antigo no preview do Lovable e não é necessário só para tornar o app instalável.)
+## Onde testar
+
+Para ver o prompt nativo de verdade:
+1. Abra `https://torredeoracao.lovable.app` no Chrome/Edge do **celular Android** (fora do iframe do editor).
+2. Ou no Safari do **iPhone** (vai aparecer o botão "Como instalar no iPhone").
+
+Dentro do editor do Lovable, agora você verá o bloco com texto explicativo + botão "Ver instruções" — confirmando que está tudo no lugar.
 
 ## Arquivos alterados
 
-- `src/components/IOSInstallInstructions.tsx` — novo (markup compartilhado do diálogo iOS)
-- `src/components/InstallAppBanner.tsx` — novo (banner global)
-- `src/components/InstallAppMenuItem.tsx` — usar `IOSInstallInstructions`
-- `src/pages/Perfil.tsx` — novo bloco "Baixar app" abaixo do cartão de identidade
-- `src/App.tsx` — montar `<InstallAppBanner />`
+- `src/components/InstallInstructionsDialog.tsx` — novo (instruções Android + iPhone)
+- `src/components/InstallAppBanner.tsx` — mostrar também no estado "sem suporte" com CTA "Como instalar"
+- `src/pages/Perfil.tsx` — bloco "Baixar app" sempre visível (exceto se já instalado), com 3 estados
