@@ -4,7 +4,7 @@ import { Download, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useInstallPrompt } from "@/hooks/useInstallPrompt";
-import { InstallInstructionsDialog } from "@/components/InstallInstructionsDialog";
+
 import { cn } from "@/lib/utils";
 
 const DISMISS_KEY = "pwa-install-dismissed-at";
@@ -26,7 +26,6 @@ export const InstallAppBanner = () => {
   const { canInstall, isStandalone, isIOS, promptInstall } = useInstallPrompt();
   const { pathname } = useLocation();
   const [dismissed, setDismissed] = useState<boolean>(() => isDismissed());
-  const [showHelp, setShowHelp] = useState(false);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -46,9 +45,13 @@ export const InstallAppBanner = () => {
         toast.success("App instalado!");
         setDismissed(true);
       }
-    } else {
-      setShowHelp(true);
+      return;
     }
+    toast("Para instalar o app", {
+      description: isIOS
+        ? 'Abra o menu Compartilhar e toque em "Adicionar à Tela de Início".'
+        : 'Abra o menu do navegador e toque em "Instalar app".',
+    });
   };
 
   const handleDismiss = () => {
