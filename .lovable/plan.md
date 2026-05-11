@@ -1,9 +1,8 @@
-## Bump de versão para forçar atualização
+## Trocar favicon pela chama dourada
 
-Não há service worker no projeto — a versão é apenas exibida (Footer + Perfil) via `APP_VERSION` em `src/lib/app-version.ts`.
+### Passos
+1. Gerar imagem da chama dourada (estilo coerente com a marca: chama dourada vibrante, fundo transparente, formato quadrado, alta legibilidade em 32×32) e salvar em `public/favicon.png`.
+2. Deletar `public/favicon.ico` (browsers buscam `/favicon.ico` por padrão e ele sobrescreveria o novo).
+3. Atualizar `index.html` linha 27: `<link rel="icon" type="image/png" href="/favicon.png">`.
 
-### Mudança
-- `src/lib/app-version.ts`: `1.1.0` → `1.1.1` (patch bump).
-
-### Observação
-Sem service worker registrado, o navegador já busca os assets novos no próximo carregamento (Vite gera hashes nos arquivos a cada build). O bump serve para o usuário identificar visualmente a nova versão no rodapé/perfil. Se quiser invalidação ativa de cache (ex.: forçar reload em abas abertas), precisaria adicionar um SW — me avise.
+Ícones do PWA (`/icons/icon-192.png`, `icon-512.png`, maskable, apple-touch-icon) ficam como estão — me avise se quiser que eu também regenere todos com a chama dourada.
