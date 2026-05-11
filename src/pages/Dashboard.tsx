@@ -287,14 +287,52 @@ const Dashboard = () => {
           </div>
 
           {/* Conquistas */}
-          <div className="glass rounded-xl p-5 md:p-8">
-            <p className="text-xs uppercase tracking-wider text-secondary mb-3 md:mb-4">Conquistas</p>
-            <div className="space-y-3">
-              <Badge title="Sentinela da Madrugada" desc="Turnos entre 00h e 05h" earned={mySlots.some((s) => s.startMinutes < 5 * 60)} />
-              <Badge title="Atalaia Fiel" desc="30 dias consecutivos" earned={streak >= 30} />
-              <Badge title="Coração Disponível" desc="Apoiou pedidos de outros" earned={supportedCount > 0} />
-            </div>
-          </div>
+          {(() => {
+            const achievements = getAchievements({ streak, mySlots, supportedCount });
+            const earnedCount = achievements.filter((a) => a.earned).length;
+            const { next, pct, remaining } = progressToNext(streak);
+            return (
+              <div className="glass rounded-xl p-5 md:p-8">
+                <div className="flex items-baseline justify-between mb-4 md:mb-5">
+                  <p className="text-xs uppercase tracking-wider text-secondary">Conquistas</p>
+                  <p className="text-xs text-muted-foreground">
+                    <span className="text-gold font-semibold">{earnedCount}</span>/{achievements.length}
+                  </p>
+                </div>
+                <div className="grid grid-cols-4 sm:grid-cols-6 gap-3 md:gap-4">
+                  {achievements.map((a, i) => (
+                    <AchievementBadge
+                      key={a.id}
+                      icon={a.icon}
+                      title={a.title}
+                      description={a.description}
+                      criterion={a.criterion}
+                      earned={a.earned}
+                      index={i}
+                    />
+                  ))}
+                </div>
+                {next && (
+                  <div className="mt-5 pt-4 border-t border-border/50">
+                    <div className="flex items-center justify-between text-xs mb-2">
+                      <span className="text-muted-foreground">
+                        Faltam <span className="text-foreground font-medium">{remaining}</span>{" "}
+                        {remaining === 1 ? "dia" : "dias"} para{" "}
+                        <span className="text-gold">{next.title}</span>
+                      </span>
+                      <span className="text-gold font-semibold">{pct}%</span>
+                    </div>
+                    <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
+                      <div
+                        className="h-full bg-gradient-to-r from-amber-400 via-yellow-500 to-amber-600 transition-all"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
         </div>
 
         <NotesSection className="mt-4 md:mt-6" />
