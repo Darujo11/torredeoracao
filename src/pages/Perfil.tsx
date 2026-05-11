@@ -8,10 +8,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { Camera, RefreshCw } from "lucide-react";
+import { Camera, RefreshCw, Download } from "lucide-react";
 import { FavoritesSection } from "@/components/bible/FavoritesSection";
 import { PartnerInviteSection } from "@/components/PartnerInviteSection";
 import { forceAppRefresh } from "@/lib/refresh-app";
+import { useInstallPrompt } from "@/hooks/useInstallPrompt";
+import { IOSInstallInstructions } from "@/components/IOSInstallInstructions";
 
 interface ProfileRow {
   full_name: string | null;
@@ -30,11 +32,22 @@ const Perfil = () => {
   const [savingEmail, setSavingEmail] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const { canInstall, isStandalone, isIOS, promptInstall } = useInstallPrompt();
+  const [showIOS, setShowIOS] = useState(false);
 
   const handleRefresh = () => {
     if (refreshing) return;
     setRefreshing(true);
     forceAppRefresh();
+  };
+
+  const handleInstall = async () => {
+    if (canInstall) {
+      const outcome = await promptInstall();
+      if (outcome === "accepted") toast.success("App instalado!");
+    } else if (isIOS) {
+      setShowIOS(true);
+    }
   };
 
   const [pwd, setPwd] = useState({ next: "", confirm: "" });
