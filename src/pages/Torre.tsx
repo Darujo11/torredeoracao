@@ -175,7 +175,7 @@ const Torre = () => {
     finally { setLoading(false); }
   };
 
-  useEffect(() => { if (!authLoading) load(); }, [authLoading]);
+  useEffect(() => { if (!authLoading) load(); }, [authLoading, duration]);
 
   // Deep-link: ?reserve=NN abre o dialog do slot correspondente
   useEffect(() => {
