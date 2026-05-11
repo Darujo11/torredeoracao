@@ -565,7 +565,8 @@ export async function fetchBatonForUser(userId: string): Promise<BatonInfo | nul
   };
 
   const now = new Date();
-  const minutesLeftInCurrentSlot = 15 - ((now.getHours() * 60 + now.getMinutes()) % 15);
+  const dur = getSlotDuration();
+  const minutesLeftInCurrentSlot = dur - ((now.getHours() * 60 + now.getMinutes()) % dur);
 
   return {
     previous: pickName(prevIdx),
