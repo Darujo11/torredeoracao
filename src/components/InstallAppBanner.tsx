@@ -82,7 +82,7 @@ export const InstallAppBanner = () => {
                 onClick={handleInstall}
                 className="bg-gradient-gold text-secondary-foreground shadow-glow h-8"
               >
-                {canInstall ? "Instalar" : "Como instalar"}
+                Instalar
               </Button>
               <Button size="sm" variant="ghost" onClick={handleDismiss} className="h-8">
                 Agora não
@@ -99,7 +99,7 @@ export const InstallAppBanner = () => {
           </button>
         </div>
       </div>
-      <InstallInstructionsDialog open={showHelp} onOpenChange={setShowHelp} defaultTab={isIOS ? "ios" : "android"} />
+      
     </>
   );
 };
