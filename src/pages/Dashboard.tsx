@@ -200,10 +200,25 @@ const Dashboard = () => {
     <div className="min-h-screen">
       <Header />
       <div className="container py-6 md:py-12 px-3 sm:px-6 max-w-6xl">
-        <div className="mb-6 md:mb-10">
-          <p className="text-xs uppercase tracking-[0.25em] text-secondary mb-2">Shalom, irmão(ã)</p>
-          <h1 className="font-serif text-3xl md:text-5xl">Seu painel de vigília</h1>
+        <div className="mb-6 md:mb-10 flex items-start justify-between gap-3 flex-wrap">
+          <div>
+            <p className="text-xs uppercase tracking-[0.25em] text-secondary mb-2">Shalom, irmão(ã)</p>
+            <h1 className="font-serif text-3xl md:text-5xl">Seu painel de vigília</h1>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            className="glass border-secondary/30"
+            onClick={() =>
+              document.getElementById("aviso-admin")?.scrollIntoView({ behavior: "smooth", block: "start" })
+            }
+          >
+            <Megaphone className="mr-2 h-4 w-4" /> Avisos
+          </Button>
         </div>
+
+        <AdminAnnouncementBanner className="mb-6 md:mb-8 scroll-mt-24" />
+        <div id="aviso-admin" className="scroll-mt-24" />
 
         <PrayerEchoCard data={echo} />
         {user && (
