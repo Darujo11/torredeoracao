@@ -10,7 +10,6 @@ import { FavoritesSection } from "@/components/bible/FavoritesSection";
 import { NotesSection } from "@/components/bible/NotesSection";
 import { EngagementPanel } from "@/components/EngagementPanel";
 import { Calendar, Check, Clock, Flame, Heart, Megaphone, Trophy, Undo2 } from "lucide-react";
-import { AdminAnnouncementBanner } from "@/components/AdminAnnouncementBanner";
 import { AchievementBadge } from "@/components/AchievementBadge";
 import { getAchievements } from "@/lib/achievements";
 import { progressToNext } from "@/lib/streak-milestones";
