@@ -25,6 +25,7 @@ interface ProfileRow {
 
 const Perfil = () => {
   const { user, loading: authLoading } = useAuth();
+  const { isAdmin } = useUserRole();
   const navigate = useNavigate();
   const fileRef = useRef<HTMLInputElement>(null);
 
