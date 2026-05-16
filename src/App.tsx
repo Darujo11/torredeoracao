@@ -27,6 +27,7 @@ import Perfil from "./pages/Perfil.tsx";
 import Comunidade from "./pages/Comunidade.tsx";
 import Checkin from "./pages/Checkin.tsx";
 import Biblia from "./pages/Biblia.tsx";
+import Avisos from "./pages/Avisos.tsx";
 
 const queryClient = new QueryClient();
 
