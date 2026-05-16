@@ -1,7 +1,8 @@
-## Bump de versão → 1.3.0
+## Mostrar versão logo abaixo do botão "Baixar app"
 
-Atualizar `src/lib/app-version.ts` de `"1.2.0"` para `"1.3.0"`.
+**Em `src/pages/Perfil.tsx`:**
+- Adicionar `<p className="text-xs text-muted-foreground mt-3">Versão {APP_VERSION}</p>` logo após o `</Button>` do "Baixar app" (linha 264), antes do bloco condicional `{!canInstall && !isIOS && (...)}`.
+- Quando o app já estiver instalado (`isStandalone === true`), o card "Baixar app" não aparece. Para esses usuários, mostrar um pequeno bloco glass com "Versão {APP_VERSION}" no mesmo lugar, dentro do `else` lógico (`{isStandalone && <div>Versão {APP_VERSION}</div>}`).
+- Remover o `<p>Versão {APP_VERSION}</p>` da linha 378 (rodapé do perfil) para evitar duplicação.
 
-Isso aciona o fluxo de auto-refresh já existente (`src/lib/refresh-app.ts` + `src/main.tsx`) e força a atualização para todos os usuários na próxima visita.
-
-Sem outras mudanças.
+Resultado: versão visível ao abrir o perfil, junto do botão de baixar app.

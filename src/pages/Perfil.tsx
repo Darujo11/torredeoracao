@@ -262,12 +262,18 @@ const Perfil = () => {
                 <Download className="mr-2 h-4 w-4" />
                 {canInstall ? "Baixar app" : isIOS ? "Como instalar no iPhone" : "Ver instruções"}
               </Button>
+              <p className="text-xs text-muted-foreground mt-3">Versão {APP_VERSION}</p>
               {!canInstall && !isIOS && (
                 <p className="text-xs text-muted-foreground mt-2">
                   Abra este site no Chrome/Edge do Android ou no Safari do iPhone para o botão de instalação aparecer automaticamente.
                 </p>
               )}
             </div>
+          </div>
+        )}
+        {isStandalone && (
+          <div className="glass rounded-2xl p-4 mb-6 text-center">
+            <p className="text-xs text-muted-foreground">Versão {APP_VERSION}</p>
           </div>
         )}
         <InstallInstructionsDialog open={showHelp} onOpenChange={setShowHelp} defaultTab={isIOS ? "ios" : "android"} />
@@ -375,7 +381,7 @@ const Perfil = () => {
             <RefreshCw className={`mr-2 h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
             {refreshing ? "Atualizando…" : "Atualizar versão do app"}
           </Button>
-          <p className="text-xs text-muted-foreground pt-1">Versão {APP_VERSION}</p>
+          
         </div>
       </div>
     </div>
