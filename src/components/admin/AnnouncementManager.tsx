@@ -1,5 +1,5 @@
 // CRUD do mural de avisos (apenas admin).
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
@@ -32,6 +32,7 @@ export const AnnouncementManager = () => {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState("");
   const [editText, setEditText] = useState("");
+  const itemRefs = useRef<Record<string, HTMLLIElement | null>>({});
 
   const load = async () => {
     const { data, error } = await supabase
@@ -149,8 +150,15 @@ export const AnnouncementManager = () => {
         <p className="text-sm text-muted-foreground">Nenhum aviso ainda.</p>
       ) : (
         <ul className="space-y-3">
-          {items.map((a) => (
-            <li key={a.id} className="rounded-lg border border-border/60 p-4">
+          {items.map((a) => {
+            const setLiRef = (el: HTMLLIElement | null) => { itemRefs.current[a.id] = el; };
+            const keepInView = (id: string) => {
+              requestAnimationFrame(() => {
+                itemRefs.current[id]?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+              });
+            };
+            return (
+            <li key={a.id} ref={setLiRef} className="rounded-lg border border-border/60 p-4">
               <div className="flex items-baseline justify-between gap-3 mb-2">
                 <span className="text-xs text-muted-foreground">
                   {new Date(a.created_at).toLocaleString()}
@@ -182,7 +190,11 @@ export const AnnouncementManager = () => {
                     <Button size="sm" onClick={() => saveEdit(a)}>
                       <Save className="mr-1.5 h-3.5 w-3.5" /> Salvar
                     </Button>
-                    <Button size="sm" variant="outline" onClick={() => setEditingId(null)}>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => { setEditingId(null); keepInView(a.id); }}
+                    >
                       <X className="mr-1.5 h-3.5 w-3.5" /> Cancelar
                     </Button>
                   </div>
@@ -203,6 +215,7 @@ export const AnnouncementManager = () => {
                         setEditingId(a.id);
                         setEditTitle(a.title ?? "");
                         setEditText(a.message);
+                        keepInView(a.id);
                       }}
                     >
                       <Pencil className="mr-1.5 h-3.5 w-3.5" /> Editar
@@ -214,7 +227,8 @@ export const AnnouncementManager = () => {
                 </>
               )}
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
     </div>

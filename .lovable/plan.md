@@ -1,16 +1,10 @@
-## Mural: aumentar para 3000 caracteres
+## Editar aviso sem rolar a tela
 
-**1. `src/components/admin/AnnouncementManager.tsx`**
-- `messageSchema`: `.max(2000, ...)` → `.max(3000, "Máximo 3000 caracteres")`.
-- Dois `<Textarea maxLength={2000}>` → `maxLength={3000}`.
-- Contador `/2000` → `/3000`.
+Causa: ao clicar em "Editar", o `<li>` troca de modo (display → form). Como o form tem `Input` + `Textarea` com `rows={5}`, o card cresce e o conteúdo abaixo é empurrado. O navegador não rola por conta própria, mas o botão "Editar" (que estava na parte inferior do card) desaparece — visualmente parece que "a tela desceu".
 
-**2. Novo SQL `supabase/_pending_apply/2026_05_16_admin_announcements_3000.sql`:**
-```sql
-alter table public.admin_announcements
-  drop constraint if exists admin_announcements_message_check;
-alter table public.admin_announcements
-  add constraint admin_announcements_message_check
-  check (char_length(message) between 1 and 3000);
-```
-Usuário precisa rodar no SQL Editor.
+**Mudança em `src/components/admin/AnnouncementManager.tsx`:**
+- Capturar uma `ref` no `<li>` de cada aviso (via `useRef` map ou inline callback).
+- Logo após chamar `setEditingId(a.id)` no clique do botão "Editar", agendar (com `requestAnimationFrame`) `liRef.scrollIntoView({ block: "nearest", behavior: "smooth" })` para manter o card visível e estável na viewport.
+- Mesma técnica ao clicar em "Cancelar" (`setEditingId(null)`).
+
+Sem outras alterações — nada de layout fixo nem mudança de schema.
