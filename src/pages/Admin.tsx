@@ -245,10 +245,6 @@ const Admin = () => {
         </div>
 
         <div className="mt-6">
-          <AnnouncementManager />
-        </div>
-
-        <div className="mt-6">
           <SlotDurationManager />
         </div>
 
