@@ -219,6 +219,7 @@ const Perfil = () => {
             <div>
               <p className="font-serif text-2xl">{profile.full_name || "Intercessor"}</p>
               <p className="text-sm text-muted-foreground">{user?.email}</p>
+              <p className="text-[11px] text-muted-foreground mt-1">Versão {APP_VERSION}</p>
               {uploading && <p className="text-xs text-secondary mt-1">Enviando foto…</p>}
             </div>
           </div>
@@ -269,11 +270,6 @@ const Perfil = () => {
                 </p>
               )}
             </div>
-          </div>
-        )}
-        {isStandalone && (
-          <div className="glass rounded-2xl p-4 mb-6 text-center">
-            <p className="text-xs text-muted-foreground">Versão {APP_VERSION}</p>
           </div>
         )}
         <InstallInstructionsDialog open={showHelp} onOpenChange={setShowHelp} defaultTab={isIOS ? "ios" : "android"} />
