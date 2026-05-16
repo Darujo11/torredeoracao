@@ -126,12 +126,12 @@ export const AnnouncementManager = () => {
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           placeholder="Ex: Essa semana vamos orar pelo irmão Fulano e sua família."
-          maxLength={1500}
+          maxLength={2000}
           rows={5}
           className="bg-background/40"
         />
         <div className="flex items-center justify-between">
-          <span className="text-xs text-muted-foreground">{draft.length}/1500</span>
+          <span className="text-xs text-muted-foreground">{draft.length}/2000</span>
           <Button
             onClick={create}
             disabled={creating || !draft.trim()}
@@ -174,7 +174,7 @@ export const AnnouncementManager = () => {
                   <Textarea
                     value={editText}
                     onChange={(e) => setEditText(e.target.value)}
-                    maxLength={1500}
+                    maxLength={2000}
                     rows={5}
                     className="bg-background/40"
                   />
