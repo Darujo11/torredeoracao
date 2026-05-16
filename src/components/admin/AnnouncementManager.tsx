@@ -174,8 +174,8 @@ export const AnnouncementManager = () => {
                   <Textarea
                     value={editText}
                     onChange={(e) => setEditText(e.target.value)}
-                    maxLength={500}
-                    rows={3}
+                    maxLength={1500}
+                    rows={5}
                     className="bg-background/40"
                   />
                   <div className="flex gap-2">
