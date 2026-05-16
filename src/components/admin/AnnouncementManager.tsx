@@ -19,7 +19,7 @@ interface Announcement {
   updated_at: string;
 }
 
-const messageSchema = z.string().trim().min(1, "Escreva uma mensagem").max(500, "Máximo 500 caracteres");
+const messageSchema = z.string().trim().min(1, "Escreva uma mensagem").max(1500, "Máximo 1500 caracteres");
 const titleSchema = z.string().trim().max(80, "Título muito longo (máx. 80)").optional();
 
 export const AnnouncementManager = () => {
