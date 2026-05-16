@@ -109,7 +109,7 @@ const Login = () => {
         const { error } = await supabase.auth.signInWithPassword({ email, password: form.password });
         if (error) throw error;
         toast.success("Bem-vindo de volta à Torre!");
-        navigate("/dashboard");
+        navigate("/torre");
       }
     } catch (err: any) {
       toast.error(err.message ?? "Erro inesperado");
