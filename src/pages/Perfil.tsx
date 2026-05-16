@@ -381,7 +381,7 @@ const Perfil = () => {
             <RefreshCw className={`mr-2 h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
             {refreshing ? "Atualizando…" : "Atualizar versão do app"}
           </Button>
-          <p className="text-xs text-muted-foreground pt-1">Versão {APP_VERSION}</p>
+          
         </div>
       </div>
     </div>
