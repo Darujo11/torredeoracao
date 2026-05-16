@@ -126,12 +126,12 @@ export const AnnouncementManager = () => {
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           placeholder="Ex: Essa semana vamos orar pelo irmão Fulano e sua família."
-          maxLength={500}
-          rows={3}
+          maxLength={1500}
+          rows={5}
           className="bg-background/40"
         />
         <div className="flex items-center justify-between">
-          <span className="text-xs text-muted-foreground">{draft.length}/500</span>
+          <span className="text-xs text-muted-foreground">{draft.length}/1500</span>
           <Button
             onClick={create}
             disabled={creating || !draft.trim()}
