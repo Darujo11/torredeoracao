@@ -58,6 +58,7 @@ const App = () => (
             <Route path="/biblia" element={<Biblia />} />
             <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
             <Route path="/checkin" element={<ProtectedRoute><Checkin /></ProtectedRoute>} />
+            <Route path="/avisos" element={<ProtectedRoute><Avisos /></ProtectedRoute>} />
             <Route path="/perfil" element={<ProtectedRoute><Perfil /></ProtectedRoute>} />
             <Route path="/admin" element={<AdminRoute><Admin /></AdminRoute>} />
             <Route path="/admin/membros" element={<AdminRoute><AdminMembros /></AdminRoute>} />
