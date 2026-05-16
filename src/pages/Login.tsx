@@ -103,7 +103,7 @@ const Login = () => {
           setMode("login");
         } else {
           toast.success("Bem-vindo à Torre!");
-          navigate("/dashboard");
+          navigate("/torre");
         }
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password: form.password });
