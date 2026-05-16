@@ -1,10 +1,18 @@
-## Botão "Avisos" no topo do Painel
+## Página dedicada de Avisos
 
-**Onde:** `src/pages/Admin.tsx`, no cabeçalho do painel (ao lado do botão "Gerenciar admins").
+**1. Nova página `src/pages/Avisos.tsx`**
+- Lista todos os avisos ativos (`admin_announcements` onde `active = true`), ordenados do mais recente para o mais antigo.
+- Cada item mostra: título (se houver), mensagem completa (preserva quebras de linha), data de publicação e indicação "(editado)" se aplicável.
+- Realtime via Supabase channel para refletir novos avisos sem refresh.
+- Estado vazio amigável ("Nenhum aviso no momento.").
+- Botão "Voltar ao painel" no topo.
+- Usa `Header` + estilo glass/serif do resto do app.
 
-**O que fazer:**
-1. Adicionar `id="mural-avisos"` na `<div className="mb-8">` que envolve o `<AnnouncementManager />`.
-2. Adicionar um botão `<Button>` com ícone `Megaphone` e label "Avisos" que, ao clicar, faz scroll suave até `#mural-avisos` (`document.getElementById('mural-avisos')?.scrollIntoView({ behavior: 'smooth', block: 'start' })`).
-3. Posicionar o botão no header do painel, ao lado de "Gerenciar admins", com o mesmo estilo (`variant="outline" className="glass border-secondary/30"`).
+**2. Rota em `src/App.tsx`**
+- Adicionar `<Route path="/avisos" element={<ProtectedRoute><Avisos /></ProtectedRoute>} />` (seguindo o padrão das outras rotas autenticadas).
 
-Sem mudanças de lógica/backend — só UI e navegação interna.
+**3. Ajustar Dashboard (`src/pages/Dashboard.tsx`)**
+- Trocar o `onClick` que rolava até `#aviso-admin` por `navigate("/avisos")`.
+- Remover o `<AdminAnnouncementBanner />` e a âncora `#aviso-admin` que adicionei no Dashboard (não são mais necessários — o banner segue só na Torre).
+
+**4. Não mexer em `src/pages/Torre.tsx`** — o `AdminAnnouncementBanner` continua lá.
