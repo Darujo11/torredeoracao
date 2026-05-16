@@ -272,11 +272,6 @@ const Perfil = () => {
             </div>
           </div>
         )}
-        {isStandalone && (
-          <div className="glass rounded-2xl p-4 mb-6 text-center">
-            <p className="text-xs text-muted-foreground">Versão {APP_VERSION}</p>
-          </div>
-        )}
         <InstallInstructionsDialog open={showHelp} onOpenChange={setShowHelp} defaultTab={isIOS ? "ios" : "android"} />
 
         <PartnerInviteSection />
