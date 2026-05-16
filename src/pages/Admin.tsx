@@ -157,12 +157,23 @@ const Admin = () => {
               Acompanhe em tempo real os turnos vagos e convoque os intercessores.
             </p>
           </div>
-          <Button asChild variant="outline" className="glass border-secondary/30">
-            <Link to="/admin/membros"><Users className="mr-2 h-4 w-4" /> Gerenciar admins</Link>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              className="glass border-secondary/30"
+              onClick={() =>
+                document.getElementById("mural-avisos")?.scrollIntoView({ behavior: "smooth", block: "start" })
+              }
+            >
+              <Megaphone className="mr-2 h-4 w-4" /> Avisos
+            </Button>
+            <Button asChild variant="outline" className="glass border-secondary/30">
+              <Link to="/admin/membros"><Users className="mr-2 h-4 w-4" /> Gerenciar admins</Link>
+            </Button>
+          </div>
         </div>
 
-        <div className="mb-8">
+        <div id="mural-avisos" className="mb-8 scroll-mt-24">
           <AnnouncementManager />
         </div>
 
