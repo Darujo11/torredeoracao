@@ -32,6 +32,7 @@ export const AnnouncementManager = () => {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState("");
   const [editText, setEditText] = useState("");
+  const itemRefs = useRef<Record<string, HTMLLIElement | null>>({});
 
   const load = async () => {
     const { data, error } = await supabase
