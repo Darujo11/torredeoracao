@@ -1,8 +1,9 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Flame, Heart, Users, LayoutDashboard, Check, Loader2 } from "lucide-react";
+import { Flame, Heart, Users, LayoutDashboard, Check, Loader2, Shield } from "lucide-react";
 import { useEffect, useState, useCallback } from "react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
+import { useUserRole } from "@/hooks/useUserRole";
 import { supabase } from "@/integrations/supabase/client";
 import { userHasAnyReservation } from "@/lib/prayer-data";
 import { getSlotDuration } from "@/lib/prayer-settings";
@@ -12,15 +13,18 @@ const leftTabs = [
   { to: "/torre", label: "Torre", icon: Flame },
   { to: "/pedidos", label: "Pedidos", icon: Heart },
 ];
-const rightTabs = [
-  { to: "/comunidade", label: "Comunidade", icon: Users },
-  { to: "/dashboard", label: "Painel", icon: LayoutDashboard },
-];
 
 export const MobileTabBar = () => {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { isAdmin } = useUserRole();
+  const rightTabs = [
+    { to: "/comunidade", label: "Comunidade", icon: Users },
+    isAdmin
+      ? { to: "/admin", label: "Admin", icon: Shield }
+      : { to: "/dashboard", label: "Painel", icon: LayoutDashboard },
+  ];
   const [prayedToday, setPrayedToday] = useState(false);
   const [hasReservation, setHasReservation] = useState<boolean | null>(null);
   const [marking, setMarking] = useState(false);

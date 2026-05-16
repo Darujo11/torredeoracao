@@ -8,7 +8,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { Camera, RefreshCw, Download } from "lucide-react";
+import { Camera, RefreshCw, Download, LayoutDashboard } from "lucide-react";
+import { useUserRole } from "@/hooks/useUserRole";
 import { FavoritesSection } from "@/components/bible/FavoritesSection";
 import { PartnerInviteSection } from "@/components/PartnerInviteSection";
 import { forceAppRefresh } from "@/lib/refresh-app";
@@ -24,6 +25,7 @@ interface ProfileRow {
 
 const Perfil = () => {
   const { user, loading: authLoading } = useAuth();
+  const { isAdmin } = useUserRole();
   const navigate = useNavigate();
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -221,6 +223,27 @@ const Perfil = () => {
             </div>
           </div>
         </div>
+
+        {isAdmin && (
+          <div className="glass rounded-2xl p-6 mb-6 flex items-start gap-4 ring-1 ring-secondary/30 shadow-[0_0_24px_-8px_hsl(var(--secondary)/0.45)]">
+            <div className="h-11 w-11 rounded-xl bg-gradient-gold text-secondary-foreground flex items-center justify-center shrink-0">
+              <LayoutDashboard className="h-5 w-5" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="font-serif text-lg leading-tight">Painel de Vigília</p>
+              <p className="text-sm text-muted-foreground mb-3">
+                Sua agenda, sequência e conquistas.
+              </p>
+              <Button
+                onClick={() => navigate("/dashboard")}
+                className="bg-gradient-gold text-secondary-foreground shadow-glow"
+              >
+                <LayoutDashboard className="mr-2 h-4 w-4" />
+                Abrir painel
+              </Button>
+            </div>
+          </div>
+        )}
 
         {!isStandalone && (
           <div className="glass rounded-2xl p-6 mb-6 flex items-start gap-4">
