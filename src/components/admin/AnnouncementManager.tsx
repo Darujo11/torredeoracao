@@ -19,7 +19,7 @@ interface Announcement {
   updated_at: string;
 }
 
-const messageSchema = z.string().trim().min(1, "Escreva uma mensagem").max(2000, "Máximo 2000 caracteres");
+const messageSchema = z.string().trim().min(1, "Escreva uma mensagem").max(3000, "Máximo 3000 caracteres");
 const titleSchema = z.string().trim().max(80, "Título muito longo (máx. 80)").optional();
 
 export const AnnouncementManager = () => {
@@ -126,12 +126,12 @@ export const AnnouncementManager = () => {
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           placeholder="Ex: Essa semana vamos orar pelo irmão Fulano e sua família."
-          maxLength={2000}
+          maxLength={3000}
           rows={5}
           className="bg-background/40"
         />
         <div className="flex items-center justify-between">
-          <span className="text-xs text-muted-foreground">{draft.length}/2000</span>
+          <span className="text-xs text-muted-foreground">{draft.length}/3000</span>
           <Button
             onClick={create}
             disabled={creating || !draft.trim()}
@@ -174,7 +174,7 @@ export const AnnouncementManager = () => {
                   <Textarea
                     value={editText}
                     onChange={(e) => setEditText(e.target.value)}
-                    maxLength={2000}
+                    maxLength={3000}
                     rows={5}
                     className="bg-background/40"
                   />
