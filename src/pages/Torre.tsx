@@ -291,9 +291,11 @@ const Torre = () => {
   return (
     <div className="min-h-screen">
       <Header />
+      <div className="container px-3 sm:px-6 pt-3">
+        <AdminAnnouncementBanner />
+      </div>
       <TorreHero gender={gender} />
       <div className="container py-6 md:py-12 px-3 sm:px-6">
-        <AdminAnnouncementBanner className="mb-4" />
         <MobilizationAlertCard className="mb-4" />
 
         {loading ? (
