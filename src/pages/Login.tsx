@@ -91,7 +91,7 @@ const Login = () => {
           email,
           password: form.password,
           options: {
-            emailRedirectTo: `${window.location.origin}/dashboard`,
+            emailRedirectTo: `${window.location.origin}/torre`,
             data: { phone: digits, full_name: fullName },
           },
         });
@@ -103,13 +103,13 @@ const Login = () => {
           setMode("login");
         } else {
           toast.success("Bem-vindo à Torre!");
-          navigate("/dashboard");
+          navigate("/torre");
         }
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password: form.password });
         if (error) throw error;
         toast.success("Bem-vindo de volta à Torre!");
-        navigate("/dashboard");
+        navigate("/torre");
       }
     } catch (err: any) {
       toast.error(err.message ?? "Erro inesperado");
