@@ -91,7 +91,7 @@ const Login = () => {
           email,
           password: form.password,
           options: {
-            emailRedirectTo: `${window.location.origin}/dashboard`,
+            emailRedirectTo: `${window.location.origin}/torre`,
             data: { phone: digits, full_name: fullName },
           },
         });
