@@ -18,6 +18,13 @@ export const MobileTabBar = () => {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { isAdmin } = useUserRole();
+  const rightTabs = [
+    { to: "/comunidade", label: "Comunidade", icon: Users },
+    isAdmin
+      ? { to: "/admin", label: "Admin", icon: Shield }
+      : { to: "/dashboard", label: "Painel", icon: LayoutDashboard },
+  ];
   const [prayedToday, setPrayedToday] = useState(false);
   const [hasReservation, setHasReservation] = useState<boolean | null>(null);
   const [marking, setMarking] = useState(false);
