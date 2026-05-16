@@ -1,8 +1,15 @@
-## Mostrar versão logo abaixo do botão "Baixar app"
+## Mostrar versão sempre visível no Perfil
+
+Hoje a "Versão {APP_VERSION}" só aparece dentro do card "Baixar app" (quando `!isStandalone`) ou em um card separado quando `isStandalone`. Em alguns dispositivos a detecção falha ou o card fica abaixo da dobra e o usuário não vê.
 
 **Em `src/pages/Perfil.tsx`:**
-- Adicionar `<p className="text-xs text-muted-foreground mt-3">Versão {APP_VERSION}</p>` logo após o `</Button>` do "Baixar app" (linha 264), antes do bloco condicional `{!canInstall && !isIOS && (...)}`.
-- Quando o app já estiver instalado (`isStandalone === true`), o card "Baixar app" não aparece. Para esses usuários, mostrar um pequeno bloco glass com "Versão {APP_VERSION}" no mesmo lugar, dentro do `else` lógico (`{isStandalone && <div>Versão {APP_VERSION}</div>}`).
-- Remover o `<p>Versão {APP_VERSION}</p>` da linha 378 (rodapé do perfil) para evitar duplicação.
+- Adicionar um badge sempre visível logo abaixo do nome/email do usuário no header (depois da linha 223 — `{uploading && ...}`):
+  ```tsx
+  <p className="text-[11px] text-muted-foreground mt-1">
+    Versão {APP_VERSION}
+  </p>
+  ```
+- Remover o card `{isStandalone && (...)}` que adicionei antes (não precisa mais — versão fica garantida no header).
+- Manter a linha "Versão {APP_VERSION}" abaixo do botão "Baixar app" (informativa para quem está vendo o card de instalação).
 
-Resultado: versão visível ao abrir o perfil, junto do botão de baixar app.
+Resultado: ao abrir o perfil, a versão aparece imediatamente no topo, junto dos dados do usuário.

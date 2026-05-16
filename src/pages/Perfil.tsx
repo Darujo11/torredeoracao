@@ -219,6 +219,7 @@ const Perfil = () => {
             <div>
               <p className="font-serif text-2xl">{profile.full_name || "Intercessor"}</p>
               <p className="text-sm text-muted-foreground">{user?.email}</p>
+              <p className="text-[11px] text-muted-foreground mt-1">Versão {APP_VERSION}</p>
               {uploading && <p className="text-xs text-secondary mt-1">Enviando foto…</p>}
             </div>
           </div>
