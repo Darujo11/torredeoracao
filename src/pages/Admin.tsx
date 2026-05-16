@@ -162,6 +162,10 @@ const Admin = () => {
           </Button>
         </div>
 
+        <div className="mb-8">
+          <AnnouncementManager />
+        </div>
+
         <div className="grid sm:grid-cols-3 gap-4 mb-8">
           <Stat label="Turnos cobertos" value={stats.covered} />
           <Stat label="Turnos vagos" value={stats.empty} highlight />
@@ -238,10 +242,6 @@ const Admin = () => {
               {sending ? "Enviando…" : "Enviar mobilização"}
             </Button>
           </aside>
-        </div>
-
-        <div className="mt-6">
-          <AnnouncementManager />
         </div>
 
         <div className="mt-6">
