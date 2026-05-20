@@ -18,6 +18,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { StreakFlame } from "@/components/StreakFlame";
 import { InstallAppMenuItem } from "@/components/InstallAppMenuItem";
 import { RefreshAppMenuItem } from "@/components/RefreshAppMenuItem";
+import { APP_VERSION } from "@/lib/app-version";
 
 const baseLinks = [
   { to: "/torre", label: "Torre 24h" },
@@ -123,6 +124,10 @@ export const Header = () => {
               </DropdownMenuItem>
               <RefreshAppMenuItem />
               <InstallAppMenuItem />
+              <DropdownMenuSeparator />
+              <div className="px-2 py-1.5 text-[11px] text-muted-foreground">
+                Versão {APP_VERSION}
+              </div>
               <DropdownMenuItem
                 onClick={async () => {
                   await signOut();

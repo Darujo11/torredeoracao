@@ -1,6 +1,7 @@
-Mover o `<AdminAnnouncementBanner />` em `src/pages/Torre.tsx` para baixo do `<TorreHero />`:
+1. **Bumpar versão** em `src/lib/app-version.ts`: `1.3.0` → `1.4.0`.
 
-- Remover o bloco atual nas linhas 295–297 (que renderiza o banner acima do hero).
-- Inserir o banner imediatamente após `<TorreHero gender={gender} />`, dentro de um wrapper `<div className="container px-3 sm:px-6 pt-3"><AdminAnnouncementBanner /></div>`, para que apareça abaixo do hero.
+2. **Mostrar versão no popup do perfil (Header dropdown)** em `src/components/Header.tsx`:
+   - Importar `APP_VERSION` de `@/lib/app-version`.
+   - Inserir, logo antes do `DropdownMenuItem` do "Sair" (linha 126), um `<DropdownMenuSeparator />` seguido de uma `<div className="px-2 py-1.5 text-[11px] text-muted-foreground">Versão {APP_VERSION}</div>`.
 
-Também aplicar o mesmo padrão consistente na home (`/index`) já feita anteriormente — nenhuma mudança extra é necessária lá.
+A versão na página `/perfil` já está visível abaixo do email (não muda).
