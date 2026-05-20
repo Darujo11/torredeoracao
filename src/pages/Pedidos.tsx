@@ -1,6 +1,6 @@
 import { Header } from "@/components/Header";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -16,12 +16,13 @@ import {
   type PrayerComment,
   type PrayerRequest,
 } from "@/lib/prayer-data";
-import { Plus } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Plus, Filter } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 
 import { useAuth } from "@/hooks/useAuth";
 import { useUserRole } from "@/hooks/useUserRole";
 import { useNavigate } from "react-router-dom";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { PedidoCard } from "@/components/pedidos/PedidoCard";
@@ -40,6 +41,7 @@ const Pedidos = () => {
   const [mySupports, setMySupports] = useState<Set<string>>(new Set());
   const [justPrayed, setJustPrayed] = useState<string | null>(null);
   const [justLiked, setJustLiked] = useState<string | null>(null);
+  const [categoryFilter, setCategoryFilter] = useState<string>("Todos");
 
   useEffect(() => {
     if (!user) return;
@@ -230,10 +232,52 @@ const Pedidos = () => {
 
   const currentUser = user ? { id: user.id, name: me.name, avatar: me.avatar } : null;
 
+  const CATEGORIES = ["Todos", "Saúde", "Família", "Trabalho", "Espiritual", "Gratidão", "Outro"] as const;
+
+  const filtered = useMemo(() => {
+    if (categoryFilter === "Todos") return requests;
+    return requests.filter((r) => r.category === categoryFilter);
+  }, [requests, categoryFilter]);
+
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = { Todos: requests.length };
+    for (const r of requests) counts[r.category] = (counts[r.category] ?? 0) + 1;
+    return counts;
+  }, [requests]);
+
+  const newRequestForm = (
+    <form onSubmit={submit} className="space-y-4">
+      <div className="space-y-1.5">
+        <Label>Título</Label>
+        <Input value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} required />
+      </div>
+      <div className="space-y-1.5">
+        <Label>Descrição</Label>
+        <Textarea value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} required />
+      </div>
+      <div className="space-y-1.5">
+        <Label>Categoria</Label>
+        <Select value={draft.category} onValueChange={(v: any) => setDraft({ ...draft, category: v })}>
+          <SelectTrigger><SelectValue /></SelectTrigger>
+          <SelectContent>
+            {(["Saúde","Família","Trabalho","Espiritual","Gratidão","Outro"] as const).map((c) => (
+              <SelectItem key={c} value={c}>{c}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <label className="flex items-center gap-2 text-sm">
+        <Checkbox checked={draft.isAnonymous} onCheckedChange={(v) => setDraft({ ...draft, isAnonymous: !!v })} />
+        Publicar como anônimo
+      </label>
+      <Button type="submit" className="w-full bg-gradient-gold text-secondary-foreground shadow-glow">Publicar</Button>
+    </form>
+  );
+
   return (
     <div className="min-h-screen pb-24">
       <Header />
-      <div className="container py-10 max-w-2xl">
+      <div className="container py-10 max-w-5xl">
         <div className="text-center mb-8">
           <p className="text-xs uppercase tracking-[0.25em] text-secondary mb-2">Mural</p>
           <h1 className="font-serif text-3xl md:text-4xl mb-2">Pedidos de oração</h1>
@@ -242,70 +286,71 @@ const Pedidos = () => {
           </p>
         </div>
 
-        <div className="flex justify-end mb-5">
-          <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger asChild>
-              <Button className="hidden md:inline-flex bg-gradient-gold text-secondary-foreground shadow-glow shrink-0">
-                <Plus className="h-4 w-4 mr-1" /> Novo pedido
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="glass border-secondary/30">
-              <DialogHeader><DialogTitle className="font-serif text-2xl">Compartilhe um pedido</DialogTitle></DialogHeader>
-              <form onSubmit={submit} className="space-y-4">
-                <div className="space-y-1.5">
-                  <Label>Título</Label>
-                  <Input value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} required />
-                </div>
-                <div className="space-y-1.5">
-                  <Label>Descrição</Label>
-                  <Textarea value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} required />
-                </div>
-                <div className="space-y-1.5">
-                  <Label>Categoria</Label>
-                  <Select value={draft.category} onValueChange={(v: any) => setDraft({ ...draft, category: v })}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {(["Saúde","Família","Trabalho","Espiritual","Gratidão","Outro"] as const).map((c) => (
-                        <SelectItem key={c} value={c}>{c}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <label className="flex items-center gap-2 text-sm">
-                  <Checkbox checked={draft.isAnonymous} onCheckedChange={(v) => setDraft({ ...draft, isAnonymous: !!v })} />
-                  Publicar como anônimo
-                </label>
-                <Button type="submit" className="w-full bg-gradient-gold text-secondary-foreground shadow-glow">Publicar</Button>
-              </form>
-            </DialogContent>
-          </Dialog>
-        </div>
-
-        {loading ? (
-          <p className="text-center text-muted-foreground py-12">Carregando…</p>
-        ) : requests.length === 0 ? (
-          <p className="text-center text-muted-foreground py-12">Nenhum pedido ainda.</p>
-        ) : (
-          <div className="space-y-5">
-            {requests.map((r) => (
-              <PedidoCard
-                key={r.id}
-                request={r}
-                prayed={mySupports.has(r.id)}
-                pulse={justPrayed === r.id}
-                likePulse={justLiked === r.id}
-                currentUser={currentUser}
-                isAdmin={isAdmin}
-                onPray={support}
-                onToggleLike={toggleLike}
-                onCommentAdded={handleCommentAdded}
-                onCommentDeleted={handleCommentDeleted}
-                onRequireLogin={() => navigate("/login")}
-                onRequestDeleted={(id) => setRequests((prev) => prev.filter((x) => x.id !== id))}
-              />
-            ))}
+        <div className="lg:grid lg:grid-cols-[1fr_260px] lg:gap-8 lg:items-start">
+          {/* Main feed */}
+          <div>
+            {loading ? (
+              <p className="text-center text-muted-foreground py-12">Carregando…</p>
+            ) : filtered.length === 0 ? (
+              <p className="text-center text-muted-foreground py-12">
+                {categoryFilter === "Todos" ? "Nenhum pedido ainda." : `Nenhum pedido em "${categoryFilter}".`}
+              </p>
+            ) : (
+              <div className="space-y-5">
+                {filtered.map((r) => (
+                  <PedidoCard
+                    key={r.id}
+                    request={r}
+                    prayed={mySupports.has(r.id)}
+                    pulse={justPrayed === r.id}
+                    likePulse={justLiked === r.id}
+                    currentUser={currentUser}
+                    isAdmin={isAdmin}
+                    onPray={support}
+                    onToggleLike={toggleLike}
+                    onCommentAdded={handleCommentAdded}
+                    onCommentDeleted={handleCommentDeleted}
+                    onRequireLogin={() => navigate("/login")}
+                    onRequestDeleted={(id) => setRequests((prev) => prev.filter((x) => x.id !== id))}
+                  />
+                ))}
+              </div>
+            )}
           </div>
-        )}
+
+          {/* Sidebar — desktop only */}
+          <aside className="hidden lg:flex flex-col gap-4 sticky top-20">
+            <Button
+              onClick={() => setOpen(true)}
+              className="w-full bg-gradient-gold text-secondary-foreground shadow-glow"
+            >
+              <Plus className="h-4 w-4 mr-1" /> Novo pedido
+            </Button>
+
+            <div className="glass rounded-xl p-4">
+              <p className="text-xs uppercase tracking-wider text-muted-foreground mb-3 flex items-center gap-1.5">
+                <Filter className="h-3 w-3" /> Filtrar por categoria
+              </p>
+              <div className="space-y-0.5">
+                {CATEGORIES.map((cat) => (
+                  <button
+                    key={cat}
+                    onClick={() => setCategoryFilter(cat)}
+                    className={cn(
+                      "w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm transition-colors",
+                      categoryFilter === cat
+                        ? "bg-secondary/20 text-secondary font-medium"
+                        : "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
+                    )}
+                  >
+                    <span>{cat}</span>
+                    <span className="text-xs opacity-60">{categoryCounts[cat] ?? 0}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </aside>
+        </div>
       </div>
 
       {/* Mobile FAB */}
@@ -316,6 +361,14 @@ const Pedidos = () => {
       >
         <Plus className="h-6 w-6" />
       </button>
+
+      {/* Single dialog for new prayer request */}
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="glass border-secondary/30">
+          <DialogHeader><DialogTitle className="font-serif text-2xl">Compartilhe um pedido</DialogTitle></DialogHeader>
+          {newRequestForm}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

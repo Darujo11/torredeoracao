@@ -32,36 +32,18 @@ const Login = () => {
     if (!adminPassword) { toast.error("Informe a senha do admin."); return; }
     setLoading(true);
     try {
-      // Tenta login; se não existir, cria a conta admin com essa senha
-      let { error } = await supabase.auth.signInWithPassword({
+      const { error } = await supabase.auth.signInWithPassword({
         email: ADMIN_EMAIL,
         password: adminPassword,
       });
-      if (error && /invalid/i.test(error.message)) {
-        const { error: signUpErr } = await supabase.auth.signUp({
-          email: ADMIN_EMAIL,
-          password: adminPassword,
-          options: {
-            emailRedirectTo: `${window.location.origin}/admin`,
-            data: { full_name: "Admin" },
-          },
-        });
-        if (signUpErr) throw signUpErr;
-        const retry = await supabase.auth.signInWithPassword({
-          email: ADMIN_EMAIL,
-          password: adminPassword,
-        });
-        if (retry.error) throw retry.error;
-      } else if (error) {
-        throw error;
-      }
-      // Promove a admin (idempotente, só funciona se email = admin@torre.local)
+      if (error) throw error;
+      // Concede role admin (idempotente, só funciona se email = admin@torre.local)
       const { error: rpcErr } = await supabase.rpc("bootstrap_fixed_admin" as any);
       if (rpcErr) console.warn("bootstrap_fixed_admin:", rpcErr);
       toast.success("Bem-vindo, admin.");
       navigate("/admin");
-    } catch (err: any) {
-      toast.error(err?.message ?? "Erro ao entrar como admin");
+    } catch {
+      toast.error("Credenciais inválidas.");
     } finally {
       setLoading(false);
     }

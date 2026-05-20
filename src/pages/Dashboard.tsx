@@ -144,7 +144,10 @@ const Dashboard = () => {
         slot_id: slotId,
         prayed_at: new Date().toISOString(),
       } as any).select("id").single();
-      if (error) throw error;
+      if (error) {
+        if (error.code === "23505") { setJustMarked(true); window.dispatchEvent(new CustomEvent("prayer:logged")); await loadAll(); return; }
+        throw error;
+      }
       toast.success("Oração registrada — Deus ouviu sua vigília 🔥");
       setJustMarked(true);
       setTimeout(() => setJustMarked(false), 1400);

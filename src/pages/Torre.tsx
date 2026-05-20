@@ -171,7 +171,7 @@ const Torre = () => {
       const ms = next.getTime() - now.getTime();
       timer = setTimeout(async () => {
         setPrayedSlotIds(new Set());
-        try { setPrayedSlotIds(await fetchPrayedSlotIdsToday()); } catch {}
+        try { setPrayedSlotIds(await fetchPrayedSlotIdsToday()); } catch { /* ignore */ }
         scheduleMidnight();
       }, ms);
     };
@@ -301,9 +301,10 @@ const Torre = () => {
 
           if (ts < mountedAt.current - 5000) return;
 
-          if (row.slot_id) flashSlot(row.slot_id);
-
+          // Não flashar para o próprio usuário — isPrayed já colore o slot imediatamente
           if (user && row.user_id === user.id) return;
+
+          if (row.slot_id) flashSlot(row.slot_id);
 
           let name = nameCache.current.get(row.user_id) ?? "";
           if (!name && row.user_id) {
@@ -326,7 +327,7 @@ const Torre = () => {
         { event: "DELETE", schema: "public", table: "prayer_logs" },
         async () => {
           // Recarrega o conjunto do dia para refletir desfazer
-          try { setPrayedSlotIds(await fetchPrayedSlotIdsToday()); } catch {}
+          try { setPrayedSlotIds(await fetchPrayedSlotIdsToday()); } catch { /* ignore */ }
         }
       )
       .subscribe();
@@ -362,6 +363,39 @@ const Torre = () => {
       window.dispatchEvent(new CustomEvent("reservation:changed"));
     } catch (e: any) {
       toast.error(e.message ?? "Não foi possível reservar.");
+    }
+  };
+
+  const [marking, setMarking] = useState(false);
+
+  const markPrayed = async () => {
+    if (!selected || !user || marking) return;
+    setMarking(true);
+    try {
+      const { error } = await supabase.from("prayer_logs").insert({
+        user_id: user.id,
+        slot_id: selected.id,
+        prayed_at: new Date().toISOString(),
+      } as any);
+      if (error) {
+        if (error.code === "23505") {
+          // Já marcado hoje — apenas atualiza o estado local
+          setPrayedSlotIds((prev) => new Set(prev).add(selected.id));
+          return;
+        }
+        throw error;
+      }
+      setPrayedSlotIds((prev) => new Set(prev).add(selected.id));
+      window.dispatchEvent(new CustomEvent("prayer:logged"));
+      toast.success("Glória a Deus! Oração registrada.", {
+        description: `Turno ${formatSlotTime(selected.startMinutes)} confirmado.`,
+        icon: <Flame className="h-4 w-4 text-secondary" />,
+      });
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Não foi possível registrar a oração.";
+      toast.error(msg);
+    } finally {
+      setMarking(false);
     }
   };
 
@@ -511,41 +545,84 @@ const Torre = () => {
 
       <Dialog open={!!selected} onOpenChange={() => setSelected(null)}>
         <DialogContent className="glass border-secondary/30">
-          {selected && (
-            <>
-              <DialogHeader>
-                <DialogTitle className="font-serif text-3xl">
-                  {formatSlotTime(selected.startMinutes)}
-                </DialogTitle>
-                <DialogDescription>Turno de 15 minutos de intercessão</DialogDescription>
-              </DialogHeader>
-              {selected.intercessors.length > 0 ? (
-                <div>
-                  <p className="text-xs uppercase tracking-wider text-muted-foreground mb-3">Intercessores</p>
-                  {selected.intercessors.map((i) => (
-                    <div key={i.id} className="flex items-center gap-3 py-2">
-                      <div className="h-9 w-9 rounded-full bg-gradient-gold flex items-center justify-center text-secondary-foreground font-medium">
-                        {i.name[0]}
+          {selected && (() => {
+            const isSelectedMine = mySlotIds.has(selected.id);
+            const isSelectedPrayed = prayedSlotIds.has(selected.id);
+            return (
+              <>
+                <DialogHeader>
+                  <DialogTitle className="font-serif text-3xl">
+                    {formatSlotTime(selected.startMinutes)}
+                  </DialogTitle>
+                  <DialogDescription>Turno de 15 minutos de intercessão</DialogDescription>
+                </DialogHeader>
+
+                {/* Marcar como orado — só aparece para o próprio turno reservado */}
+                {isSelectedMine && (
+                  <div className={cn(
+                    "rounded-xl p-4 flex items-center gap-3",
+                    isSelectedPrayed
+                      ? "bg-flag-green/10 border border-flag-green/30"
+                      : "bg-gradient-gold/10 border border-secondary/30",
+                  )}>
+                    {isSelectedPrayed ? (
+                      <>
+                        <Check className="h-5 w-5 text-flag-green shrink-0" />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium text-flag-green">Oração registrada hoje</p>
+                          <p className="text-xs text-muted-foreground">Sua chama está acesa. Amém!</p>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <Flame className="h-5 w-5 text-secondary shrink-0" />
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium">Este é seu turno</p>
+                          <p className="text-xs text-muted-foreground">Confirme sua oração de hoje.</p>
+                        </div>
+                        <Button
+                          size="sm"
+                          onClick={markPrayed}
+                          disabled={marking}
+                          className="bg-gradient-gold text-secondary-foreground shadow-glow shrink-0"
+                        >
+                          {marking ? "…" : "Já orei"}
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                )}
+
+                {selected.intercessors.length > 0 ? (
+                  <div>
+                    <p className="text-xs uppercase tracking-wider text-muted-foreground mb-3">Intercessores</p>
+                    {selected.intercessors.map((i) => (
+                      <div key={i.id} className="flex items-center gap-3 py-2">
+                        <div className="h-9 w-9 rounded-full bg-gradient-gold flex items-center justify-center text-secondary-foreground font-medium">
+                          {i.name[0]}
+                        </div>
+                        <span>{i.name}</span>
                       </div>
-                      <span>{i.name}</span>
-                    </div>
-                  ))}
-                  <Button onClick={reserve} variant="outline" className="w-full mt-4 glass border-secondary/30">
-                    <Users className="mr-2 h-4 w-4" /> Orar junto neste turno
-                  </Button>
-                </div>
-              ) : (
-                <div className="text-center py-2">
-                  <p className="verse text-muted-foreground mb-4">
-                    "A seara é grande, mas os trabalhadores são poucos." — Lucas 10:2
-                  </p>
-                  <Button onClick={reserve} className="w-full bg-gradient-gold text-secondary-foreground shadow-glow">
-                    Reservar este turno
-                  </Button>
-                </div>
-              )}
-            </>
-          )}
+                    ))}
+                    {!isSelectedMine && (
+                      <Button onClick={reserve} variant="outline" className="w-full mt-4 glass border-secondary/30">
+                        <Users className="mr-2 h-4 w-4" /> Orar junto neste turno
+                      </Button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="text-center py-2">
+                    <p className="verse text-muted-foreground mb-4">
+                      "A seara é grande, mas os trabalhadores são poucos." — Lucas 10:2
+                    </p>
+                    <Button onClick={reserve} className="w-full bg-gradient-gold text-secondary-foreground shadow-glow">
+                      Reservar este turno
+                    </Button>
+                  </div>
+                )}
+              </>
+            );
+          })()}
         </DialogContent>
       </Dialog>
     </div>
@@ -582,7 +659,7 @@ const SlotButton = memo(function SlotButton({
       title={historyTitle}
       aria-label={`Turno ${formatSlotTime(s.startMinutes)}, ${isNow ? "agora" : covered ? `coberto por ${firstName}` : "vago"}${isMine ? ", seu turno" : ""}${isPrayed ? ", já orado hoje" : wasPrayedBefore ? ", você já orou aqui antes" : ""}`}
       className={cn(
-        "relative rounded-lg p-1.5 sm:p-2 text-left border transition-all hover:scale-[1.03] hover:shadow-glow min-w-0 min-h-[56px] overflow-hidden",
+        "relative rounded-lg p-1.5 sm:p-2 text-left border transition-all hover:scale-[1.03] hover:shadow-glow min-w-0 min-h-[64px] lg:min-h-[72px] overflow-hidden",
         isFlash
           ? "border-flag-green bg-flag-green ring-2 ring-flag-green text-flag-green-foreground shadow-[0_0_28px_hsl(var(--flag-green)/0.7)] animate-pulse-glow"
           : isNow
@@ -653,7 +730,7 @@ const GradeSkeleton = () => (
         </div>
         <div className="px-3 pb-3 grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-12 gap-1.5 sm:gap-2">
           {Array.from({ length: 24 }).map((_, i) => (
-            <div key={i} className="min-h-[56px] rounded-lg bg-muted/40 animate-pulse" />
+            <div key={i} className="min-h-[64px] lg:min-h-[72px] rounded-lg bg-muted/40 animate-pulse" />
           ))}
         </div>
       </div>

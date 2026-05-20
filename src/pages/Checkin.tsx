@@ -91,7 +91,10 @@ const Checkin = () => {
         slot_id: slotId,
         prayed_at: new Date().toISOString(),
       } as any);
-      if (error) throw error;
+      if (error) {
+        if (error.code === "23505") { setPrayedToday(true); window.dispatchEvent(new CustomEvent("prayer:logged")); return; }
+        throw error;
+      }
 
       setPrayedToday(true);
       setJustMarked(true);

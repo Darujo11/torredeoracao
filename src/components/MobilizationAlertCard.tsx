@@ -27,6 +27,7 @@ export const MobilizationAlertCard = ({ className }: Props) => {
   const [dismissedId, setDismissedId] = useState<string | null>(() => {
     try { return localStorage.getItem(DISMISS_KEY); } catch { return null; }
   });
+  const [expandedMsg, setExpandedMsg] = useState(false);
 
   const load = async () => {
     const { data } = await supabase
@@ -86,9 +87,21 @@ export const MobilizationAlertCard = ({ className }: Props) => {
           <p className="text-xs uppercase tracking-wider text-secondary font-semibold mb-1">
             Mobilização
           </p>
-          <p className="text-sm text-foreground/90 whitespace-pre-line break-words mb-2">
+          <p className={cn(
+            "text-sm text-foreground/90 whitespace-pre-line break-words",
+            !expandedMsg && item.message.length > 200 && "line-clamp-3",
+            item.message.length > 200 ? "mb-1" : "mb-2",
+          )}>
             {item.message}
           </p>
+          {item.message.length > 200 && (
+            <button
+              onClick={() => setExpandedMsg((v) => !v)}
+              className="text-xs text-secondary hover:underline mb-2"
+            >
+              {expandedMsg ? "ver menos" : "ver mais"}
+            </button>
+          )}
           {slots.length > 0 && (
             <p className="text-xs text-muted-foreground mb-3">
               Turnos vagos: <span className="text-foreground/80">{preview.join(" • ")}</span>

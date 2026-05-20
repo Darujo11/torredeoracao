@@ -100,7 +100,10 @@ export const MobileTabBar = () => {
         slot_id: slotId,
         prayed_at: now.toISOString(),
       } as any).select("id").single();
-      if (error) throw error;
+      if (error) {
+        if (error.code === "23505") { setPrayedToday(true); window.dispatchEvent(new CustomEvent("prayer:logged")); return; }
+        throw error;
+      }
       setPrayedToday(true);
       setPulse(true);
       setTimeout(() => setPulse(false), 1400);

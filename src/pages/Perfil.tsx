@@ -89,9 +89,10 @@ const Perfil = () => {
     if (!user) return;
     setSavingProfile(true);
     try {
+      const phone = profile.phone?.replace(/\D/g, "") || null;
       const { error } = await supabase
         .from("profiles")
-        .update({ full_name: profile.full_name?.trim() || null })
+        .update({ full_name: profile.full_name?.trim() || null, phone })
         .eq("id", user.id);
       if (error) throw error;
       toast.success("Perfil atualizado");
@@ -291,12 +292,21 @@ const Perfil = () => {
               className="glass border-border/60"
             />
           </div>
-          {profile.phone && (
-            <div className="space-y-1.5">
-              <Label>WhatsApp</Label>
-              <Input value={profile.phone} disabled className="glass border-border/60 opacity-70" />
-            </div>
-          )}
+          <div className="space-y-1.5">
+            <Label htmlFor="phone">WhatsApp (para receber lembretes)</Label>
+            <Input
+              id="phone"
+              type="tel"
+              value={profile.phone ?? ""}
+              onChange={(e) => setProfile({ ...profile, phone: e.target.value })}
+              placeholder="5511999999999"
+              maxLength={20}
+              className="glass border-border/60"
+            />
+            <p className="text-xs text-muted-foreground">
+              Inclua código do país + DDD. Ex: 5511999999999
+            </p>
+          </div>
           <Button
             onClick={saveProfile}
             disabled={savingProfile}

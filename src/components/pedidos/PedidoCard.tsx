@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Pin, MessageCircle, Share2, Trash2, HandHeart, Heart, Shield } from "lucide-react";
+import { Pin, MessageCircle, Share2, Trash2, HandHeart, Heart, Shield, Flame } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   addComment,
@@ -171,9 +171,12 @@ export function PedidoCard({
       {/* Header */}
       <header className="flex items-center gap-3 px-4 pt-4 pb-3">
         <Avatar className="h-10 w-10 ring-1 ring-secondary/30">
-          {r.authorAvatar && <AvatarImage src={r.authorAvatar} alt={r.author} />}
-          <AvatarFallback className="bg-gradient-gold text-secondary-foreground text-xs font-semibold">
-            {initials(r.author)}
+          {!r.isAnonymous && r.authorAvatar && <AvatarImage src={r.authorAvatar} alt={r.author} />}
+          <AvatarFallback className={cn(
+            "text-xs font-semibold flex items-center justify-center",
+            r.isAnonymous ? "bg-muted text-muted-foreground" : "bg-gradient-gold text-secondary-foreground",
+          )}>
+            {r.isAnonymous ? <Flame className="h-4 w-4" /> : initials(r.author)}
           </AvatarFallback>
         </Avatar>
         <div className="min-w-0 flex-1">
@@ -220,52 +223,56 @@ export function PedidoCard({
         )}
       </div>
 
-      {/* Action bar */}
-      <div className="flex items-center gap-1 px-2 border-t border-border/40">
+      {/* Primary action */}
+      <div className="px-3 pb-3 pt-2 border-t border-border/40">
         <Button
-          variant="ghost"
-          size="sm"
           onClick={() => onPray(r.id)}
           disabled={prayed}
           className={cn(
-            "flex-1 gap-2 h-12 rounded-none disabled:opacity-100",
-            prayed ? "text-secondary" : "text-foreground/80",
+            "w-full gap-2 h-11 disabled:opacity-100",
+            prayed
+              ? "bg-secondary/15 text-secondary border border-secondary/30 hover:bg-secondary/20"
+              : "bg-gradient-gold text-secondary-foreground shadow-glow",
             pulse && "animate-scale-in",
           )}
         >
-          <HandHeart className={cn("h-5 w-5", prayed && "fill-secondary/30")} />
-          <span className="text-sm">{prayed ? "Você orou" : "Orar"}</span>
+          <HandHeart className={cn("h-5 w-5", prayed && "fill-secondary/40")} />
+          {prayed ? "Você orou por este pedido" : "Orar por este pedido"}
         </Button>
+      </div>
+
+      {/* Secondary actions */}
+      <div className="flex items-center border-t border-border/40">
         <Button
           variant="ghost"
           size="sm"
           onClick={() => (currentUser ? onToggleLike(r.id) : onRequireLogin())}
           className={cn(
-            "flex-1 gap-2 h-12 rounded-none",
-            r.likedByMe ? "text-secondary" : "text-foreground/80",
+            "flex-1 gap-1.5 h-10 rounded-none text-xs font-normal",
+            r.likedByMe ? "text-secondary" : "text-muted-foreground",
             likePulse && "animate-scale-in",
           )}
         >
-          <Heart className={cn("h-5 w-5", r.likedByMe && "fill-secondary")} />
-          <span className="text-sm">{r.likedByMe ? "Curtido" : "Curtir"}</span>
+          <Heart className={cn("h-4 w-4", r.likedByMe && "fill-secondary")} />
+          {r.likesCount > 0 ? r.likesCount : "Curtir"}
         </Button>
         <Button
           variant="ghost"
           size="sm"
           onClick={openComments}
-          className="flex-1 gap-2 h-12 rounded-none text-foreground/80"
+          className="flex-1 gap-1.5 h-10 rounded-none text-xs font-normal text-muted-foreground"
         >
-          <MessageCircle className="h-5 w-5" />
-          <span className="text-sm">Comentar</span>
+          <MessageCircle className="h-4 w-4" />
+          {r.commentsCount > 0 ? r.commentsCount : "Comentar"}
         </Button>
         <Button
           variant="ghost"
           size="sm"
           onClick={share}
-          className="flex-1 gap-2 h-12 rounded-none text-foreground/80"
+          className="h-10 px-4 rounded-none text-muted-foreground"
+          aria-label="Compartilhar"
         >
-          <Share2 className="h-5 w-5" />
-          <span className="text-sm">Compartilhar</span>
+          <Share2 className="h-4 w-4" />
         </Button>
       </div>
 

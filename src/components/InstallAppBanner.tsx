@@ -8,6 +8,7 @@ import { useInstallPrompt } from "@/hooks/useInstallPrompt";
 import { cn } from "@/lib/utils";
 
 const DISMISS_KEY = "pwa-install-dismissed-at";
+const SESSION_KEY = "pwa-install-shown";
 const DISMISS_DAYS = 7;
 
 const isDismissed = () => {
@@ -29,7 +30,13 @@ export const InstallAppBanner = () => {
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    const t = setTimeout(() => setMounted(true), 800);
+    // Não mostrar novamente na mesma sessão
+    if (sessionStorage.getItem(SESSION_KEY)) return;
+    // Aguardar 30s antes de exibir para não interromper o fluxo inicial
+    const t = setTimeout(() => {
+      setMounted(true);
+      try { sessionStorage.setItem(SESSION_KEY, "1"); } catch { /* storage unavailable */ }
+    }, 30_000);
     return () => clearTimeout(t);
   }, []);
 

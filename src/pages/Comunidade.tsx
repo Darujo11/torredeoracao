@@ -179,7 +179,7 @@ const Comunidade = () => {
   return (
     <div className="min-h-screen">
       <Header />
-      <div className="container py-12 max-w-3xl">
+      <div className="container py-12 max-w-5xl">
         <div className="text-center mb-8">
           <p className="text-xs uppercase tracking-[0.25em] text-secondary mb-2">Comunidade</p>
           <h1 className="font-serif text-4xl md:text-5xl mb-3">Mural dos intercessores</h1>
@@ -188,8 +188,9 @@ const Comunidade = () => {
           </p>
         </div>
 
+        {/* Compose box — full width */}
         {user ? (
-          <form onSubmit={submit} className="glass rounded-2xl p-5 mb-6 space-y-3">
+          <form onSubmit={submit} className="glass rounded-2xl p-5 mb-8 space-y-3">
             <Textarea
               value={draft.content}
               onChange={(e) => setDraft({ ...draft, content: e.target.value })}
@@ -225,12 +226,12 @@ const Comunidade = () => {
                 type="submit"
                 className="ml-auto bg-gradient-gold text-secondary-foreground shadow-glow"
               >
-                Publicar
+                <Send className="h-4 w-4 mr-1.5" /> Publicar
               </Button>
             </div>
           </form>
         ) : (
-          <div className="glass rounded-2xl p-5 mb-6 text-center text-sm text-muted-foreground">
+          <div className="glass rounded-2xl p-5 mb-8 text-center text-sm text-muted-foreground">
             <button onClick={() => navigate("/login")} className="text-secondary underline">
               Entre
             </button>{" "}
@@ -238,53 +239,103 @@ const Comunidade = () => {
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-2 mb-6">
-          <div className="flex flex-wrap gap-2 flex-1">
-            {FILTERS.map((c) => (
-              <button
-                key={c}
-                onClick={() => setFilter(c)}
-                className={cn(
-                  "px-3 py-1 rounded-full text-xs transition-all",
-                  filter === c
-                    ? "bg-gradient-gold text-secondary-foreground shadow-glow"
-                    : "glass text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {c}
-              </button>
-            ))}
-          </div>
-          <Select value={sort} onValueChange={(v: any) => setSort(v)}>
-            <SelectTrigger className="w-[160px]">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="recentes">Mais recentes</SelectItem>
-              <SelectItem value="curtidos">Mais curtidos</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
+        {/* Two-column layout: feed + sidebar */}
+        <div className="lg:grid lg:grid-cols-[1fr_220px] lg:gap-8 lg:items-start">
+          {/* Feed */}
+          <div>
+            {/* Mobile filters */}
+            <div className="flex flex-wrap items-center gap-2 mb-4 lg:hidden">
+              <div className="flex flex-wrap gap-2 flex-1">
+                {FILTERS.map((c) => (
+                  <button
+                    key={c}
+                    onClick={() => setFilter(c)}
+                    className={cn(
+                      "px-3 py-1 rounded-full text-xs transition-all",
+                      filter === c
+                        ? "bg-gradient-gold text-secondary-foreground shadow-glow"
+                        : "glass text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {c}
+                  </button>
+                ))}
+              </div>
+              <Select value={sort} onValueChange={(v: any) => setSort(v)}>
+                <SelectTrigger className="w-[140px]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="recentes">Mais recentes</SelectItem>
+                  <SelectItem value="curtidos">Mais curtidos</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
 
-        {loading ? (
-          <p className="text-center text-muted-foreground">Carregando…</p>
-        ) : visible.length === 0 ? (
-          <p className="text-center text-muted-foreground">Ainda não há publicações.</p>
-        ) : (
-          <div className="space-y-4">
-            {visible.map((p) => (
-              <PostCard
-                key={p.id}
-                post={p}
-                currentUserId={user?.id ?? null}
-                isAdmin={isAdmin}
-                onLike={() => onLike(p)}
-                onDelete={() => onDelete(p)}
-                onChange={load}
-              />
-            ))}
+            {loading ? (
+              <p className="text-center text-muted-foreground">Carregando…</p>
+            ) : visible.length === 0 ? (
+              <p className="text-center text-muted-foreground">Ainda não há publicações.</p>
+            ) : (
+              <div className="space-y-4">
+                {visible.map((p) => (
+                  <PostCard
+                    key={p.id}
+                    post={p}
+                    currentUserId={user?.id ?? null}
+                    isAdmin={isAdmin}
+                    onLike={() => onLike(p)}
+                    onDelete={() => onDelete(p)}
+                    onChange={load}
+                  />
+                ))}
+              </div>
+            )}
           </div>
-        )}
+
+          {/* Sidebar — desktop only */}
+          <aside className="hidden lg:flex flex-col gap-4 sticky top-20">
+            <div className="glass rounded-xl p-4">
+              <p className="text-xs uppercase tracking-wider text-muted-foreground mb-3">Categorias</p>
+              <div className="space-y-0.5">
+                {FILTERS.map((c) => (
+                  <button
+                    key={c}
+                    onClick={() => setFilter(c)}
+                    className={cn(
+                      "w-full text-left px-3 py-2 rounded-lg text-sm transition-colors",
+                      filter === c
+                        ? "bg-secondary/20 text-secondary font-medium"
+                        : "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
+                    )}
+                  >
+                    {c}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="glass rounded-xl p-4">
+              <p className="text-xs uppercase tracking-wider text-muted-foreground mb-3">Ordenar</p>
+              <div className="space-y-0.5">
+                {(["recentes", "curtidos"] as const).map((s) => (
+                  <button
+                    key={s}
+                    onClick={() => setSort(s)}
+                    className={cn(
+                      "w-full text-left px-3 py-2 rounded-lg text-sm transition-colors",
+                      sort === s
+                        ? "bg-secondary/20 text-secondary font-medium"
+                        : "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
+                    )}
+                  >
+                    {s === "recentes" ? "Mais recentes" : "Mais curtidos"}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </aside>
+        </div>
       </div>
     </div>
   );
