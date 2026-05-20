@@ -283,6 +283,7 @@ const Torre = () => {
       });
       setSelected(null);
       load();
+      window.dispatchEvent(new CustomEvent("reservation:changed"));
     } catch (e: any) {
       toast.error(e.message ?? "Não foi possível reservar.");
     }
