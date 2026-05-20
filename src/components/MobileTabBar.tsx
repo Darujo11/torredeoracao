@@ -51,7 +51,11 @@ export const MobileTabBar = () => {
   useEffect(() => {
     const onLogged = () => checkToday();
     window.addEventListener("prayer:logged", onLogged);
-    return () => window.removeEventListener("prayer:logged", onLogged);
+    window.addEventListener("reservation:changed", onLogged);
+    return () => {
+      window.removeEventListener("prayer:logged", onLogged);
+      window.removeEventListener("reservation:changed", onLogged);
+    };
   }, [checkToday]);
 
   const handleQuickPray = async () => {
@@ -60,11 +64,9 @@ export const MobileTabBar = () => {
       toast("Você já orou hoje 🔥", { description: "Volte amanhã para manter sua sequência." });
       return;
     }
-    let allowed = hasReservation;
-    if (allowed === null) {
-      allowed = await userHasAnyReservation(user.id).catch(() => false);
-      setHasReservation(allowed);
-    }
+    // Sempre re-checa no servidor para evitar cache desatualizado após reservar
+    const allowed = await userHasAnyReservation(user.id).catch(() => false);
+    setHasReservation(allowed);
     if (!allowed) {
       toast.info("Reserve um turno antes de marcar sua oração", {
         description: "Escolha pelo menos 1 horário na agenda da Torre.",
