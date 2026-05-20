@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 import heroImg from "@/assets/torre-hero.jpg";
 import { useAuth } from "@/hooks/useAuth";
 import { OrphanSlotCallout } from "@/components/OrphanSlotCallout";
+import { AdminAnnouncementBanner } from "@/components/AdminAnnouncementBanner";
 import { DailyDevotional } from "@/components/DailyDevotional";
 import { useNavigate } from "react-router-dom";
 
@@ -94,6 +95,11 @@ const Index = () => {
           </motion.div>
         </div>
       </section>
+
+      {/* MURAL DE AVISOS */}
+      <div className="container px-4 pt-6">
+        <AdminAnnouncementBanner />
+      </div>
 
       {/* CLOCK + STATS */}
       <section className="container py-12 md:py-20 px-4">
