@@ -125,7 +125,13 @@ export async function reserveSlot(slotId: string, userId: string) {
   const { error } = await supabase.from("slot_reservations").insert({
     slot_id: slotId, user_id: userId, recurring: true,
   } as any);
-  if (error) throw error;
+  if (error) {
+    const msg = `${error.message ?? ""}`.toLowerCase();
+    if ((error as any).code === "23505" || msg.includes("duplicate") || msg.includes("unique")) {
+      throw new Error("Você já reservou este turno.");
+    }
+    throw error;
+  }
 }
 
 // ---------- Supabase: pedidos ----------
