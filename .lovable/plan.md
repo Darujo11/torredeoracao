@@ -1,118 +1,53 @@
-# Atualizar README.md com a documentação completa do app
+# Dividir a grade em 4 períodos do dia + acelerar o carregamento
 
 ## Objetivo
-Substituir o `README.md` atual (que só tem um TODO) por uma documentação completa, em português, explicando todas as funcionalidades da **Torre de Oração**.
+1. Reorganizar a grade de turnos em **4 seções**: Madrugada, Manhã, Tarde, Noite.
+2. Reduzir o tempo até a grade aparecer.
 
-## Estrutura proposta do README
+## Mudanças visuais (Torre.tsx)
 
-### 1. Visão geral
-- O que é a Torre de Oração: PWA de vigília 24h de intercessão.
-- Conceito de "turnos" cobrindo as 24 horas do dia.
-- Construído com React + Vite + Tailwind + shadcn/ui + Supabase (Lovable Cloud).
+Agrupar os slots por faixa horária:
+- **Madrugada** — 00:00 às 05:59
+- **Manhã** — 06:00 às 11:59
+- **Tarde** — 12:00 às 17:59
+- **Noite** — 18:00 às 23:59
 
-### 2. Páginas e rotas
-- `/torre` — grade 24h de turnos, hero em vídeo, mural "Orando agora", versículos rotativos, alerta de mobilização, anúncios admin.
-- `/pedidos` — pedidos de oração da comunidade (curtir, comentar, apoiar).
-- `/comunidade` — mural da comunidade, parcerias de oração, painel de engajamento.
-- `/biblia` — Bíblia completa com busca, favoritos, marcadores/destaques e notas.
-- `/dashboard` — painel pessoal do intercessor (protegido).
-- `/checkin` — check-in de oração no turno (protegido).
-- `/avisos` — avisos e comunicados (protegido).
-- `/perfil` — perfil do usuário, conquistas, versão do app (protegido).
-- `/admin` e `/admin/membros` — painel administrativo (anúncios, duração de turnos, membros).
-- `/login` — autenticação.
+Para cada período renderizar um bloco com:
+- Cabeçalho com nome + ícone (Moon/Sunrise/Sun/Sunset da `lucide-react`) + contador "X/Y cobertos".
+- O mesmo grid responsivo de botões atual (mesmas classes, mesmo dialog, mesmas legendas).
+- O período que contém o turno **atual** abre automaticamente expandido; os outros podem ficar colapsáveis (usando `<details>` nativo para zero JS extra) — fechado por padrão no mobile, aberto no desktop.
 
-### 3. Funcionalidades principais
+Scroll automático continua levando ao slot atual; antes de fazer o scroll garantimos que o período dele esteja aberto.
 
-**Torre de Oração (vigília 24h)**
-- Grade de turnos (duração configurável pelo admin) cobrindo 1440 min do dia.
-- Reserva de turno, visualização de intercessores por horário.
-- Destaque do turno atual, scroll automático até ele.
-- Marcadores visuais: agora, coberto, vago, "meu turno", "orado hoje", "já orei aqui antes".
-- Reset automático à meia-noite do estado "orado hoje".
-- Convocação para turnos órfãos (sem intercessor).
-- Hero em vídeo adaptado por gênero detectado pelo nome.
+Legendas e seção "Estado da Torre" permanecem como estão, abaixo dos 4 blocos.
 
-**Tempo real (Supabase Realtime)**
-- Atualização imediata quando alguém reserva ou ora.
-- Toast "Fulano acabou de orar" + flash visual no slot.
-- Listeners globais: mobilização, apoio à oração, "cutucada" de parceiro.
+## Otimizações de carregamento
 
-**Mural "Orando agora"**
-- Mostra em tempo real quem está orando neste momento.
+**1. Render imediato com placeholder leve**
+- Trocar o `<p>Carregando a Torre…</p>` por um **skeleton da grade** (4 cabeçalhos + grade de blocos cinza) para sensação instantânea.
 
-**Versículos**
-- Rotator de versículos a partir de pool pré-gerado (`verses-pool.json`).
-- Devocional diário.
+**2. Quebrar o `load()` em duas fases**
+Hoje `load()` faz em paralelo: slots + reservas + orados-hoje + reservas-próprias + **histórico de 90 dias**. O bloqueio são os joins/perfis e o histórico longo.
 
-**Bíblia**
-- Leitura completa por capítulo, com cache local.
-- Busca textual.
-- Favoritos, destaques coloridos e notas por versículo.
-- Seleção de versão e tema de leitura.
+- Fase 1 (crítica, libera a grade): `fetchSlotsWithReservations()` + `fetchPrayedSlotIdsToday()`. `setLoading(false)` assim que voltar.
+- Fase 2 (em background, sem bloquear a UI): reservas do usuário + `fetchPrayedSlotIdsHistory(user.id, 90)`. Os marcadores "meu" e "já orei aqui antes" aparecem assim que chegam.
 
-**Pedidos de oração**
-- Criar, listar, curtir e comentar pedidos.
-- Folha lateral mostrando quem está apoiando o pedido.
+**3. Cache em sessão (sessionStorage)**
+- Em entrada na página, hidratar `slots`, `prayedSlotIds` e `mySlotIds` a partir de `sessionStorage` (se existirem e tiverem <60s). Em paralelo dispara o fetch real — quando chega, substitui. Isso torna re-visitas instantâneas dentro da mesma sessão.
 
-**Comunidade e parcerias**
-- Cards de parceiros de oração.
-- Convite para novos parceiros.
-- Painel de engajamento e ecos de oração.
+**4. Memoizações**
+- `useMemo` para o agrupamento por período (`{madrugada, manha, tarde, noite}` derivado de `slots`).
+- Extrair o botão do slot em componente `SlotButton` envolto em `React.memo` para evitar re-render de 96 botões quando só um slot muda (flash, prayed, etc.).
+- Mover handlers comuns para `useCallback`.
 
-**Conquistas e gamificação**
-- Badges de conquistas (`achievements.ts`).
-- Marcos de sequência (streak) e chama de streak.
-- Relógio de oração.
+**5. Reduzir trabalho no realtime**
+- O handler de `prayer_logs` INSERT hoje busca o `full_name` do autor via Supabase em cada evento. Manter um cache local (`Map<userId, name>`) já populado pelas reservas para evitar a query na maioria dos casos.
 
-**Anúncios administrativos**
-- Banner de anúncios gerenciado pelo admin.
-- Card de alerta de mobilização.
-- Baton banner para campanhas.
+**6. Carregamento progressivo de assets**
+- Manter o `<video>` do hero com `preload="metadata"` (já está). Adicionar `loading="lazy"` e `decoding="async"` nas imagens do poster — não bloqueia a grade.
 
-**Autenticação e papéis**
-- Login via Supabase Auth.
-- Rotas protegidas (`ProtectedRoute`) e rotas de admin (`AdminRoute`) com hook `useUserRole`.
-- Detecção de gênero pelo nome para personalizar conteúdo.
+## Arquivos a alterar
+- `src/pages/Torre.tsx` — agrupar grade em 4 períodos, skeleton, fases de load, sessionStorage, memo do `SlotButton`.
 
-**Admin**
-- Gerenciador de anúncios (com variações de tamanho).
-- Configuração da duração de cada turno.
-- Gestão de membros.
-
-**PWA / Instalação**
-- Banner e item de menu para instalar o app.
-- Instruções específicas para iOS.
-- Manifest, atualização do app (`refresh-app.ts`), item de menu para refresh.
-
-**Navegação e UI**
-- Header com dropdown de perfil (exibe versão do app acima do "Sair").
-- Tab bar mobile fixa.
-- Footer.
-- Fundo aurora animado.
-- Scroll-to-top em troca de rota.
-- Toaster duplo (shadcn + sonner) para notificações.
-
-### 4. Stack técnica
-- React 18, Vite 5, TypeScript 5, Tailwind v3, shadcn/ui (Radix).
-- React Router 6, TanStack Query, React Hook Form + Zod.
-- Framer Motion para animações.
-- Supabase JS (auth, postgres, realtime, RLS) via Lovable Cloud.
-- Lucide icons, date-fns, recharts, embla-carousel.
-
-### 5. Estrutura de pastas (resumo)
-- `src/pages` — páginas das rotas.
-- `src/components` — componentes (incluindo `ui/` do shadcn, `admin/`, `bible/`, `pedidos/`).
-- `src/hooks` — `useAuth`, `useUserRole`, `useInstallPrompt`, etc.
-- `src/lib` — domínio: `prayer-data`, `prayer-settings`, `bible/`, `achievements`, `gender`, `app-version`, etc.
-- `src/integrations/supabase` — cliente Supabase.
-- `supabase/` — schema e migrations pendentes.
-
-### 6. Scripts npm
-- `dev`, `build`, `build:dev`, `preview`, `lint`, `test`, `test:watch`.
-
-### 7. Versão atual
-- Referência a `src/lib/app-version.ts` (hoje `1.4.0`), exibida no perfil e no popup do header.
-
-## Arquivos alterados
-- `README.md` (sobrescrito).
+## Não muda
+- Esquema do banco, RLS, queries existentes, dialog de reserva, lógica de check-in, mural, anúncios, hero.

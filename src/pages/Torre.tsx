@@ -4,11 +4,12 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { currentSlotIndex, fetchPrayedSlotIdsToday, fetchPrayedSlotIdsHistory, fetchSlotsWithReservations, formatSlotTime, reserveSlot, type PrayedSlotHistoryEntry, type PrayerSlot } from "@/lib/prayer-data";
 import { useSlotDuration } from "@/lib/prayer-settings";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-import { Users, Flame, Check, Sparkle, BookOpen, ChevronRight } from "lucide-react";
+import { Users, Flame, Check, Sparkle, BookOpen, ChevronRight, Moon, Sunrise, Sun, Sunset } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { detectGender } from "@/lib/gender";
@@ -18,26 +19,66 @@ import { VerseRotator } from "@/components/VerseRotator";
 import { AdminAnnouncementBanner } from "@/components/AdminAnnouncementBanner";
 import { MobilizationAlertCard } from "@/components/MobilizationAlertCard";
 
+// Faixas do dia (minutos desde 00:00)
+const PERIODS = [
+  { key: "madrugada", label: "Madrugada", hint: "00h – 06h", icon: Moon,    start: 0,    end: 360  },
+  { key: "manha",     label: "Manhã",     hint: "06h – 12h", icon: Sunrise, start: 360,  end: 720  },
+  { key: "tarde",     label: "Tarde",     hint: "12h – 18h", icon: Sun,     start: 720,  end: 1080 },
+  { key: "noite",     label: "Noite",     hint: "18h – 24h", icon: Sunset,  start: 1080, end: 1440 },
+] as const;
+
+const SLOTS_CACHE_KEY = "torre:slots-cache:v1";
+const CACHE_TTL_MS = 60_000;
+
+type CachedShape = {
+  ts: number;
+  slots: PrayerSlot[];
+  prayedSlotIds: string[];
+  mySlotIds: string[];
+};
+
+const readCache = (): CachedShape | null => {
+  try {
+    const raw = sessionStorage.getItem(SLOTS_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as CachedShape;
+    if (!parsed?.ts || Date.now() - parsed.ts > CACHE_TTL_MS) return null;
+    return parsed;
+  } catch { return null; }
+};
+
+const writeCache = (data: Omit<CachedShape, "ts">) => {
+  try {
+    sessionStorage.setItem(SLOTS_CACHE_KEY, JSON.stringify({ ts: Date.now(), ...data }));
+  } catch { /* ignore */ }
+};
+
 const Torre = () => {
   const duration = useSlotDuration();
   const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
+  const isMobile = useIsMobile();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [slots, setSlots] = useState<PrayerSlot[]>([]);
+
+  // Hidratação síncrona a partir do sessionStorage para sensação instantânea
+  const initialCache = useMemo(() => readCache(), []);
+  const [slots, setSlots] = useState<PrayerSlot[]>(initialCache?.slots ?? []);
   const [selected, setSelected] = useState<PrayerSlot | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState<boolean>(!initialCache);
   const [nowIndex, setNowIndex] = useState(currentSlotIndex());
   const [gender, setGender] = useState<"f" | "m">("f");
   const mountedAt = useRef<number>(Date.now());
   const currentRef = useRef<HTMLButtonElement | null>(null);
   const didScroll = useRef(false);
-  const [mySlotIds, setMySlotIds] = useState<Set<string>>(new Set());
+  const [mySlotIds, setMySlotIds] = useState<Set<string>>(new Set(initialCache?.mySlotIds ?? []));
   const [flashSlotIds, setFlashSlotIds] = useState<Set<string>>(new Set());
-  const [prayedSlotIds, setPrayedSlotIds] = useState<Set<string>>(new Set());
+  const [prayedSlotIds, setPrayedSlotIds] = useState<Set<string>>(new Set(initialCache?.prayedSlotIds ?? []));
   const [prayedHistory, setPrayedHistory] = useState<Map<string, PrayedSlotHistoryEntry>>(new Map());
   const flashTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  // Cache de nomes em memória para evitar consulta a profiles em cada evento realtime
+  const nameCache = useRef<Map<string, string>>(new Map());
 
-  const flashSlot = (slotId: string) => {
+  const flashSlot = useCallback((slotId: string) => {
     if (!slotId) return;
     setFlashSlotIds((prev) => {
       const next = new Set(prev);
@@ -55,7 +96,7 @@ const Torre = () => {
       flashTimers.current.delete(slotId);
     }, 2500);
     flashTimers.current.set(slotId, t);
-  };
+  }, []);
 
   useEffect(() => () => {
     flashTimers.current.forEach((t) => clearTimeout(t));
@@ -69,9 +110,9 @@ const Torre = () => {
     };
     window.addEventListener("prayer:flash-slot", handler);
     return () => window.removeEventListener("prayer:flash-slot", handler);
-  }, []);
+  }, [flashSlot]);
 
-  const cancelFlash = (slotId: string) => {
+  const cancelFlash = useCallback((slotId: string) => {
     if (!slotId) return;
     const t = flashTimers.current.get(slotId);
     if (t) { clearTimeout(t); flashTimers.current.delete(slotId); }
@@ -81,7 +122,7 @@ const Torre = () => {
       next.delete(slotId);
       return next;
     });
-  };
+  }, []);
 
   useEffect(() => {
     const handler = (e: Event) => {
@@ -90,7 +131,7 @@ const Torre = () => {
     };
     window.addEventListener("prayer:flash-cancel", handler);
     return () => window.removeEventListener("prayer:flash-cancel", handler);
-  }, []);
+  }, [cancelFlash]);
 
   useEffect(() => {
     let cancel = false;
@@ -148,7 +189,9 @@ const Torre = () => {
     }
   }, [loading, slots]);
 
-  const load = async () => {
+  // Fase 1: crítica — slots + orados hoje. Libera a grade rapidamente.
+  // Fase 2: secundária — reservas próprias + histórico 90 dias (não bloqueia).
+  const load = useCallback(async () => {
     try {
       const [slotsData, prayed] = await Promise.all([
         fetchSlotsWithReservations(),
@@ -156,26 +199,49 @@ const Torre = () => {
       ]);
       setSlots(slotsData);
       setPrayedSlotIds(prayed);
+      setLoading(false);
+
+      // Popula o cache de nomes a partir das reservas (evita consulta a profiles no realtime)
+      slotsData.forEach((s) => s.intercessors.forEach((i) => {
+        if (i.name && i.name !== "Intercessor") {
+          // i.id é o id da reserva, não do user — não dá pra mapear direto aqui.
+          // O cache será alimentado por queries pontuais quando necessário.
+        }
+      }));
+
+      // Fase 2: dados secundários do usuário (background)
       if (user) {
-        const [{ data: mine }, history] = await Promise.all([
+        Promise.all([
           supabase.from("slot_reservations").select("slot_id").eq("user_id", user.id),
           fetchPrayedSlotIdsHistory(user.id, 90).catch(() => new Map()),
-        ]);
-        setMySlotIds(new Set((mine ?? []).map((r: any) => r.slot_id).filter(Boolean)));
-        setPrayedHistory(history);
+        ]).then(([{ data: mine }, history]) => {
+          const mineSet = new Set((mine ?? []).map((r: any) => r.slot_id).filter(Boolean));
+          setMySlotIds(mineSet);
+          setPrayedHistory(history as Map<string, PrayedSlotHistoryEntry>);
+          writeCache({
+            slots: slotsData,
+            prayedSlotIds: Array.from(prayed),
+            mySlotIds: Array.from(mineSet),
+          });
+        }).catch((e) => console.warn("Fase 2 falhou:", e));
       } else {
         setMySlotIds(new Set());
         setPrayedHistory(new Map());
+        writeCache({
+          slots: slotsData,
+          prayedSlotIds: Array.from(prayed),
+          mySlotIds: [],
+        });
       }
     }
     catch (e: any) {
       console.error(e);
       toast.error(e.message ?? "Erro ao carregar a Torre");
+      setLoading(false);
     }
-    finally { setLoading(false); }
-  };
+  }, [user?.id]);
 
-  useEffect(() => { if (!authLoading) load(); }, [authLoading, duration]);
+  useEffect(() => { if (!authLoading) load(); }, [authLoading, duration, load]);
 
   // Deep-link: ?reserve=NN abre o dialog do slot correspondente
   useEffect(() => {
@@ -239,16 +305,17 @@ const Torre = () => {
 
           if (user && row.user_id === user.id) return;
 
-          let name = "Um irmão";
-          if (row.user_id) {
+          let name = nameCache.current.get(row.user_id) ?? "";
+          if (!name && row.user_id) {
             const { data: p } = await supabase
               .from("profiles")
               .select("full_name")
               .eq("id", row.user_id)
               .maybeSingle();
-            if (p?.full_name) name = p.full_name;
+            name = p?.full_name ?? "Um irmão";
+            nameCache.current.set(row.user_id, name);
           }
-          toast(`${name} acabou de orar`, {
+          toast(`${name || "Um irmão"} acabou de orar`, {
             description: "Glória a Deus! A intercessão continua.",
             icon: <Flame className="h-4 w-4 text-secondary" />,
           });
@@ -258,20 +325,29 @@ const Torre = () => {
         "postgres_changes",
         { event: "DELETE", schema: "public", table: "prayer_logs" },
         async () => {
-          // Recarrega o conjunto do dia para refletir desfazer (DELETE não traz a linha completa via RLS)
+          // Recarrega o conjunto do dia para refletir desfazer
           try { setPrayedSlotIds(await fetchPrayedSlotIdsToday()); } catch {}
         }
       )
       .subscribe();
 
     return () => { supabase.removeChannel(channel); };
-  }, [user?.id]);
+  }, [user?.id, flashSlot, load]);
 
   const stats = useMemo(() => {
     const covered = slots.filter((s) => s.intercessors.length > 0).length;
     const total = slots.length || (1440 / duration);
     return { covered, empty: total - covered, pct: Math.round((covered / total) * 100) };
   }, [slots, duration]);
+
+  // Agrupamento por período do dia
+  const grouped = useMemo(() => {
+    return PERIODS.map((p) => {
+      const items = slots.filter((s) => s.startMinutes >= p.start && s.startMinutes < p.end);
+      const covered = items.filter((s) => s.intercessors.length > 0).length;
+      return { ...p, items, covered };
+    });
+  }, [slots]);
 
   const reserve = async () => {
     if (!selected) return;
@@ -289,6 +365,8 @@ const Torre = () => {
     }
   };
 
+  const handleSelect = useCallback((s: PrayerSlot) => setSelected(s), []);
+
   return (
     <div className="min-h-screen">
       <Header />
@@ -299,8 +377,8 @@ const Torre = () => {
       <div className="container py-6 md:py-12 px-3 sm:px-6">
         <MobilizationAlertCard className="mb-4" />
 
-        {loading ? (
-          <p className="text-center text-muted-foreground">Carregando a Torre…</p>
+        {loading && slots.length === 0 ? (
+          <GradeSkeleton />
         ) : (
         <>
         {/* Convocação: turno órfão mais próximo */}
@@ -323,7 +401,7 @@ const Torre = () => {
           className="mb-8"
         />
 
-        {/* Grade completa de turnos com slot atual em destaque */}
+        {/* Grade completa de turnos, agrupada por período do dia */}
         <section id="grade-slots" className="mb-16">
           <div className="flex items-end justify-between mb-6 flex-wrap gap-4">
             <div>
@@ -340,80 +418,71 @@ const Torre = () => {
               <Legend color="bg-destructive/60" label="Vago" />
             </div>
           </div>
-          <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-12 gap-1.5 sm:gap-2">
-            {slots.map((s) => {
-              const isNow = s.index === nowIndex;
-              const covered = s.intercessors.length > 0;
-              const firstName = covered ? s.intercessors[0].name.trim().split(" ")[0] : "";
-              const extra = s.intercessors.length - 1;
-              const isMine = mySlotIds.has(s.id);
-              const isFlash = flashSlotIds.has(s.id);
-              const isPrayed = prayedSlotIds.has(s.id);
-              const history = prayedHistory.get(s.id);
-              const wasPrayedBefore = !!history && !isPrayed;
-              const historyTitle = wasPrayedBefore
-                ? `Você já orou neste turno ${history!.count} vez${history!.count === 1 ? "" : "es"} — última em ${new Date(history!.lastAt).toLocaleDateString("pt-BR")}`
-                : undefined;
+
+          <div className="space-y-4">
+            {grouped.map((p) => {
+              const Icon = p.icon;
+              const hasNow = p.items.some((s) => s.index === nowIndex);
+              const openByDefault = hasNow || !isMobile;
               return (
-                <button
-                  key={s.index}
-                  ref={isNow ? currentRef : undefined}
-                  onClick={() => setSelected(s)}
-                  title={historyTitle}
-                  aria-label={`Turno ${formatSlotTime(s.startMinutes)}, ${isNow ? "agora" : covered ? `coberto por ${firstName}` : "vago"}${isMine ? ", seu turno" : ""}${isPrayed ? ", já orado hoje" : wasPrayedBefore ? ", você já orou aqui antes" : ""}`}
-                  className={cn(
-                    "relative rounded-lg p-1.5 sm:p-2 text-left border transition-all hover:scale-[1.03] hover:shadow-glow min-w-0 min-h-[56px] overflow-hidden",
-                    isFlash
-                      ? "border-flag-green bg-flag-green ring-2 ring-flag-green text-flag-green-foreground shadow-[0_0_28px_hsl(var(--flag-green)/0.7)] animate-pulse-glow"
-                      : isNow
-                        ? "border-secondary bg-gradient-gold/20 ring-2 ring-secondary shadow-glow animate-pulse-glow"
-                        : covered
-                          ? "border-success/30 bg-success/10 hover:border-success/60"
-                          : "border-destructive/30 bg-destructive/5 hover:border-destructive/60",
-                    isPrayed && !isFlash && !isNow && "border-flag-green bg-flag-green/15 ring-2 ring-flag-green/70 shadow-[0_0_18px_hsl(var(--flag-green)/0.45)]",
-                    isMine && !isPrayed && !isFlash && !isNow && "border-flag-green/60 bg-flag-green/5 ring-1 ring-flag-green/40",
-                  )}
+                <details
+                  key={p.key}
+                  open={openByDefault}
+                  className="group rounded-xl border border-border/40 bg-card/40 overflow-hidden"
                 >
-                  {isMine && (
-                    <span className={cn(
-                      "absolute top-1 right-1 text-[8px] uppercase tracking-wider font-medium",
-                      isFlash || isNow ? "text-secondary" : "text-flag-green",
-                    )}>
-                      meu
+                  <summary className="flex items-center justify-between gap-3 px-4 py-3 cursor-pointer select-none list-none [&::-webkit-details-marker]:hidden hover:bg-muted/30 transition">
+                    <span className="flex items-center gap-3 min-w-0">
+                      <span className={cn(
+                        "h-9 w-9 rounded-lg flex items-center justify-center shrink-0",
+                        hasNow ? "bg-gradient-gold text-secondary-foreground" : "bg-muted text-muted-foreground",
+                      )}>
+                        <Icon className="h-4 w-4" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block font-serif text-lg leading-tight truncate">
+                          {p.label}
+                          {hasNow && (
+                            <span className="ml-2 text-[10px] uppercase tracking-[0.25em] text-secondary align-middle">
+                              · agora
+                            </span>
+                          )}
+                        </span>
+                        <span className="block text-[11px] text-muted-foreground">{p.hint}</span>
+                      </span>
                     </span>
-                  )}
-                  {isPrayed && !isFlash && (
-                    <span className="pointer-events-none absolute bottom-1 right-1">
-                      <Check className="h-3 w-3 text-flag-green" />
+                    <span className="flex items-center gap-2 text-xs text-muted-foreground shrink-0">
+                      <span className="hidden sm:inline">
+                        {p.covered}/{p.items.length} cobertos
+                      </span>
+                      <span className="sm:hidden">{p.covered}/{p.items.length}</span>
+                      <ChevronRight className="h-4 w-4 transition-transform group-open:rotate-90" />
                     </span>
-                  )}
-                  {wasPrayedBefore && !isFlash && (
-                    <span className="pointer-events-none absolute bottom-1 left-1 opacity-60">
-                      <Sparkle className="h-2.5 w-2.5 text-flag-green fill-flag-green" />
-                    </span>
-                  )}
-                  {isFlash && (
-                    <span className="pointer-events-none absolute inset-0 flex items-center justify-center animate-scale-in">
-                      <Check className="h-7 w-7 text-flag-green-foreground drop-shadow-[0_1px_3px_rgba(0,0,0,0.45)]" />
-                    </span>
-                  )}
-                  <p className={cn(
-                    "font-serif text-xs sm:text-sm leading-tight",
-                    isFlash ? "text-flag-green-foreground" : isNow ? "text-secondary" : (isPrayed || isMine) ? "text-flag-green" : covered ? "text-foreground" : "text-muted-foreground",
-                  )}>
-                    {formatSlotTime(s.startMinutes)}
-                  </p>
-                  {covered ? (
-                    <p className="text-[10px] sm:text-[11px] font-medium mt-1 truncate" title={s.intercessors.map((i) => i.name).join(", ")}>
-                      {isNow ? `Agora · ${firstName}` : firstName}
-                      {extra > 0 && <span className="opacity-60"> +{extra}</span>}
-                    </p>
-                  ) : (
-                    <p className="text-[10px] uppercase tracking-wider mt-1 opacity-70">
-                      {isNow ? "Agora" : "Vago"}
-                    </p>
-                  )}
-                </button>
+                  </summary>
+                  <div className="px-2 pb-3 pt-1 sm:px-3">
+                    <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-12 gap-1.5 sm:gap-2">
+                      {p.items.map((s) => {
+                        const isNow = s.index === nowIndex;
+                        const isMine = mySlotIds.has(s.id);
+                        const isFlash = flashSlotIds.has(s.id);
+                        const isPrayed = prayedSlotIds.has(s.id);
+                        const history = prayedHistory.get(s.id);
+                        return (
+                          <SlotButton
+                            key={s.index}
+                            slot={s}
+                            isNow={isNow}
+                            isMine={isMine}
+                            isFlash={isFlash}
+                            isPrayed={isPrayed}
+                            history={history}
+                            onSelect={handleSelect}
+                            currentRef={isNow ? currentRef : undefined}
+                          />
+                        );
+                      })}
+                    </div>
+                  </div>
+                </details>
               );
             })}
           </div>
@@ -483,6 +552,115 @@ const Torre = () => {
   );
 };
 
+// ---------- Componentes auxiliares ----------
+
+interface SlotButtonProps {
+  slot: PrayerSlot;
+  isNow: boolean;
+  isMine: boolean;
+  isFlash: boolean;
+  isPrayed: boolean;
+  history?: PrayedSlotHistoryEntry;
+  onSelect: (s: PrayerSlot) => void;
+  currentRef?: React.RefObject<HTMLButtonElement>;
+}
+
+const SlotButton = memo(function SlotButton({
+  slot: s, isNow, isMine, isFlash, isPrayed, history, onSelect, currentRef,
+}: SlotButtonProps) {
+  const covered = s.intercessors.length > 0;
+  const firstName = covered ? s.intercessors[0].name.trim().split(" ")[0] : "";
+  const extra = s.intercessors.length - 1;
+  const wasPrayedBefore = !!history && !isPrayed;
+  const historyTitle = wasPrayedBefore
+    ? `Você já orou neste turno ${history!.count} vez${history!.count === 1 ? "" : "es"} — última em ${new Date(history!.lastAt).toLocaleDateString("pt-BR")}`
+    : undefined;
+  return (
+    <button
+      ref={currentRef}
+      onClick={() => onSelect(s)}
+      title={historyTitle}
+      aria-label={`Turno ${formatSlotTime(s.startMinutes)}, ${isNow ? "agora" : covered ? `coberto por ${firstName}` : "vago"}${isMine ? ", seu turno" : ""}${isPrayed ? ", já orado hoje" : wasPrayedBefore ? ", você já orou aqui antes" : ""}`}
+      className={cn(
+        "relative rounded-lg p-1.5 sm:p-2 text-left border transition-all hover:scale-[1.03] hover:shadow-glow min-w-0 min-h-[56px] overflow-hidden",
+        isFlash
+          ? "border-flag-green bg-flag-green ring-2 ring-flag-green text-flag-green-foreground shadow-[0_0_28px_hsl(var(--flag-green)/0.7)] animate-pulse-glow"
+          : isNow
+            ? "border-secondary bg-gradient-gold/20 ring-2 ring-secondary shadow-glow animate-pulse-glow"
+            : covered
+              ? "border-success/30 bg-success/10 hover:border-success/60"
+              : "border-destructive/30 bg-destructive/5 hover:border-destructive/60",
+        isPrayed && !isFlash && !isNow && "border-flag-green bg-flag-green/15 ring-2 ring-flag-green/70 shadow-[0_0_18px_hsl(var(--flag-green)/0.45)]",
+        isMine && !isPrayed && !isFlash && !isNow && "border-flag-green/60 bg-flag-green/5 ring-1 ring-flag-green/40",
+      )}
+    >
+      {isMine && (
+        <span className={cn(
+          "absolute top-1 right-1 text-[8px] uppercase tracking-wider font-medium",
+          isFlash || isNow ? "text-secondary" : "text-flag-green",
+        )}>
+          meu
+        </span>
+      )}
+      {isPrayed && !isFlash && (
+        <span className="pointer-events-none absolute bottom-1 right-1">
+          <Check className="h-3 w-3 text-flag-green" />
+        </span>
+      )}
+      {wasPrayedBefore && !isFlash && (
+        <span className="pointer-events-none absolute bottom-1 left-1 opacity-60">
+          <Sparkle className="h-2.5 w-2.5 text-flag-green fill-flag-green" />
+        </span>
+      )}
+      {isFlash && (
+        <span className="pointer-events-none absolute inset-0 flex items-center justify-center animate-scale-in">
+          <Check className="h-7 w-7 text-flag-green-foreground drop-shadow-[0_1px_3px_rgba(0,0,0,0.45)]" />
+        </span>
+      )}
+      <p className={cn(
+        "font-serif text-xs sm:text-sm leading-tight",
+        isFlash ? "text-flag-green-foreground" : isNow ? "text-secondary" : (isPrayed || isMine) ? "text-flag-green" : covered ? "text-foreground" : "text-muted-foreground",
+      )}>
+        {formatSlotTime(s.startMinutes)}
+      </p>
+      {covered ? (
+        <p className="text-[10px] sm:text-[11px] font-medium mt-1 truncate" title={s.intercessors.map((i) => i.name).join(", ")}>
+          {isNow ? `Agora · ${firstName}` : firstName}
+          {extra > 0 && <span className="opacity-60"> +{extra}</span>}
+        </p>
+      ) : (
+        <p className="text-[10px] uppercase tracking-wider mt-1 opacity-70">
+          {isNow ? "Agora" : "Vago"}
+        </p>
+      )}
+    </button>
+  );
+});
+
+const GradeSkeleton = () => (
+  <div className="space-y-4" aria-hidden="true">
+    {PERIODS.map((p) => (
+      <div key={p.key} className="rounded-xl border border-border/40 bg-card/40 overflow-hidden">
+        <div className="flex items-center justify-between px-4 py-3">
+          <div className="flex items-center gap-3">
+            <div className="h-9 w-9 rounded-lg bg-muted animate-pulse" />
+            <div className="space-y-2">
+              <div className="h-4 w-24 bg-muted rounded animate-pulse" />
+              <div className="h-3 w-16 bg-muted/60 rounded animate-pulse" />
+            </div>
+          </div>
+          <div className="h-3 w-16 bg-muted/60 rounded animate-pulse" />
+        </div>
+        <div className="px-3 pb-3 grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-12 gap-1.5 sm:gap-2">
+          {Array.from({ length: 24 }).map((_, i) => (
+            <div key={i} className="min-h-[56px] rounded-lg bg-muted/40 animate-pulse" />
+          ))}
+        </div>
+      </div>
+    ))}
+  </div>
+);
+
 const Row = ({ label, value }: { label: string; value: any }) => (
   <div className="flex justify-between items-baseline py-2 border-b border-border/40 last:border-0">
     <span className="text-sm text-muted-foreground">{label}</span>
@@ -527,6 +705,8 @@ const TorreHero = ({ gender = "f" }: { gender?: "f" | "m" }) => {
           src={posterSrc}
           alt=""
           aria-hidden="true"
+          loading="lazy"
+          decoding="async"
           className="absolute inset-0 h-full w-full object-cover"
         />
       )}
