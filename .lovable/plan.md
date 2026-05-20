@@ -1,26 +1,28 @@
-## Objetivo
+## Bug 1 — "Preciso escolher um turno" mesmo após reservar
 
-No menu do avatar (canto superior direito), o item **"Baixar app"** — logo abaixo de "Atualizar app" — precisa:
+**Causa:** Em `src/components/MobileTabBar.tsx`, o estado `hasReservation` é carregado uma vez no mount e só é re-consultado quando `pathname` muda. Quando o usuário reserva um slot na própria página `/torre` e em seguida toca no FAB central "Orar", o estado continua `false` (cache) e o toast pede para reservar um turno.
 
-1. Disparar a instalação PWA real quando o navegador suportar.
-2. Aparecer **sempre**, inclusive para o admin e mesmo quando o app já está instalado (hoje ele some nesses casos).
+Além disso, `Torre.tsx` (função `reserve`) não emite nenhum evento global avisando que uma reserva foi criada.
 
-## Mudanças
+**Correção:**
+1. Em `src/pages/Torre.tsx`, após `reserveSlot(...)` bem-sucedido, disparar `window.dispatchEvent(new CustomEvent("reservation:changed"))`.
+2. Em `src/components/MobileTabBar.tsx`:
+   - Adicionar um `useEffect` que escuta `"reservation:changed"` e chama `checkToday()`.
+   - Em `handleQuickPray`, **sempre re-checar** `userHasAnyReservation(user.id)` antes de bloquear (não confiar no cache), garantindo que o usuário recém-cadastrado que acabou de reservar veja o estado atualizado.
 
-### `src/components/InstallAppMenuItem.tsx`
-- Remover o `if (isStandalone) return null;` — o item passa a aparecer sempre (admin incluso, já que o menu é o mesmo para todos).
-- Comportamento ao clicar:
-  - Se `canInstall` (evento `beforeinstallprompt` capturado) → chama `promptInstall()` (instala via PWA nativo) e mostra toast de sucesso/cancelado.
-  - Se `isStandalone` → toast informando "App já instalado".
-  - Se iOS → toast com instrução "Compartilhar → Adicionar à Tela de Início".
-  - Caso contrário (desktop/navegador sem suporte) → toast "Abra no Chrome/Edge (Android) ou Safari (iPhone) para instalar".
-- O texto do item continua "Baixar app" com ícone `Download`.
+## Bug 2 — Mesmo usuário pode se inscrever várias vezes no mesmo turno
 
-### Nada mais muda
-- `Header.tsx` já renderiza `<InstallAppMenuItem />` logo após `<RefreshAppMenuItem />` para todos os usuários autenticados — admin incluso.
-- A página `/perfil` e seu card "Baixar app" ficam como estão.
-- Manifest PWA (`public/manifest.webmanifest`) já está configurado — sem necessidade de adicionar service worker.
+**Causa:** A `unique (slot_id, user_id, weekday)` em `public.slot_reservations` não previne duplicatas quando `weekday IS NULL` (o cliente sempre insere sem `weekday`), pois NULLs não são considerados iguais pelo PostgreSQL. Os dados em produção já mostram duplicatas (ex.: `a494b0bb...` reservado 4× pelo mesmo usuário).
 
-## Detalhe técnico
+**Correção (migração de schema):**
+1. Criar migração que:
+   - Remove duplicatas existentes mantendo apenas a primeira por `(slot_id, user_id)`.
+   - Cria índice único parcial: `create unique index slot_reservations_user_slot_unique on public.slot_reservations (slot_id, user_id) where weekday is null;`
+2. Em `src/lib/prayer-data.ts`, dentro de `reserveSlot`, capturar erro de duplicidade do Postgres (código `23505`) e lançar uma mensagem amigável: "Você já reservou este turno." Em vez de erro genérico.
 
-O hook `useInstallPrompt` já captura `beforeinstallprompt` e expõe `canInstall`, `isStandalone`, `isIOS`, `promptInstall()`. A instalação PWA real depende do navegador disparar esse evento — funciona em Chrome/Edge Android e desktop; iOS exige o fluxo manual de "Adicionar à Tela de Início" (instrução via toast).
+## Arquivos afetados
+
+- `src/pages/Torre.tsx` — dispatch do evento após reservar.
+- `src/components/MobileTabBar.tsx` — listener + re-check no clique.
+- `src/lib/prayer-data.ts` — tratamento do erro de duplicidade em `reserveSlot`.
+- Nova migração Supabase — limpeza de duplicatas + índice único parcial.
