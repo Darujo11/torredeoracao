@@ -1,3 +1,6 @@
-Adicionar `<AdminAnnouncementBanner />` na home (`src/pages/Index.tsx`) logo abaixo da seção HERO (entre o `</section>` do hero e a seção CLOCK + STATS), envolto em um `<div className="container px-4 pt-6">` para manter o alinhamento de largura usado nas demais seções.
+Mover o `<AdminAnnouncementBanner />` em `src/pages/Torre.tsx` para baixo do `<TorreHero />`:
 
-Esse é o mesmo componente já exibido em `/torre` e `/pedidos`, então o aviso ativo aparecerá automaticamente na página inicial sem nenhuma alteração de dados ou backend.
+- Remover o bloco atual nas linhas 295–297 (que renderiza o banner acima do hero).
+- Inserir o banner imediatamente após `<TorreHero gender={gender} />`, dentro de um wrapper `<div className="container px-3 sm:px-6 pt-3"><AdminAnnouncementBanner /></div>`, para que apareça abaixo do hero.
+
+Também aplicar o mesmo padrão consistente na home (`/index`) já feita anteriormente — nenhuma mudança extra é necessária lá.
