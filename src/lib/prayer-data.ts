@@ -46,6 +46,23 @@ export interface PrayerComment {
   createdAtIso: string;
 }
 
+const PROFILE_NAME_CACHE_TTL_MS = 5 * 60 * 1000;
+const profileNameCache = new Map<string, { name: string; ts: number }>();
+
+function getCachedProfileName(userId: string): string | null {
+  const hit = profileNameCache.get(userId);
+  if (!hit) return null;
+  if (Date.now() - hit.ts > PROFILE_NAME_CACHE_TTL_MS) {
+    profileNameCache.delete(userId);
+    return null;
+  }
+  return hit.name;
+}
+
+function setCachedProfileName(userId: string, name: string) {
+  profileNameCache.set(userId, { name, ts: Date.now() });
+}
+
 // ---------- Utilitários locais ----------
 import { getSlotDuration, getSlotsPerDay } from "./prayer-settings";
 
@@ -97,13 +114,24 @@ export async function fetchSlotsWithReservations(): Promise<PrayerSlot[]> {
   const reservList = reservs ?? [];
   const userIds = Array.from(new Set(reservList.map((r: any) => r.user_id).filter(Boolean)));
   const nameById = new Map<string, string>();
-  if (userIds.length > 0) {
+  const missingUserIds: string[] = [];
+  userIds.forEach((uid) => {
+    const cached = getCachedProfileName(uid);
+    if (cached) nameById.set(uid, cached);
+    else missingUserIds.push(uid);
+  });
+
+  if (missingUserIds.length > 0) {
     const { data: profiles, error: e3 } = await supabase
       .from("profiles")
       .select("id, full_name")
-      .in("id", userIds);
+      .in("id", missingUserIds);
     if (e3) console.warn("profiles:", e3);
-    (profiles ?? []).forEach((p: any) => nameById.set(p.id, p.full_name ?? "Intercessor"));
+    (profiles ?? []).forEach((p: any) => {
+      const name = p.full_name ?? "Intercessor";
+      nameById.set(p.id, name);
+      setCachedProfileName(p.id, name);
+    });
   }
 
   const byId = new Map<string, Intercessor[]>();

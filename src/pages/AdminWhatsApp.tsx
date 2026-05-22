@@ -50,6 +50,7 @@ async function callManager(action: string, body?: unknown) {
 const AdminWhatsApp = () => {
   const [state, setState] = useState<State>("loading");
   const [qr, setQr] = useState<string | null>(null);
+  const [pairingCode, setPairingCode] = useState<string | null>(null);
   const [connectedPhone, setConnectedPhone] = useState<string | null>(null);
 
   const [intercessors, setIntercessors] = useState<Intercessor[]>([]);
@@ -73,6 +74,8 @@ const AdminWhatsApp = () => {
       const s: string = res?.state ?? "not_created";
       if (s === "open") {
         setState("open");
+        setQr(null);
+        setPairingCode(null);
         setConnectedPhone(res?.phone ?? null);
       } else {
         setState("not_created");
@@ -96,6 +99,8 @@ const AdminWhatsApp = () => {
       const s: string = res?.state ?? "close";
       if (s === "open") {
         setState("open");
+        setQr(null);
+        setPairingCode(null);
         setConnectedPhone(res?.phone ?? null);
         stopPolling();
         toast.success("WhatsApp conectado com sucesso!");
@@ -107,16 +112,20 @@ const AdminWhatsApp = () => {
       const res = await callManager("qr");
       if (res?.state === "open") {
         setState("open");
+        setQr(null);
+        setPairingCode(null);
         stopPolling();
         return;
       }
       if (res?.qr) setQr(res.qr);
+      if (res?.pairingCode) setPairingCode(res.pairingCode);
     }, 20_000);
   };
 
   const handleConnect = async () => {
     setState("connecting");
     setQr(null);
+    setPairingCode(null);
     const res = await callManager("start");
     if (res?.error) {
       toast.error(res.error);
@@ -125,16 +134,20 @@ const AdminWhatsApp = () => {
     }
     if (res?.state === "open") {
       setState("open");
+      setQr(null);
+      setPairingCode(null);
       return;
     }
     if (res?.qr) setQr(res.qr);
+    if (res?.pairingCode) setPairingCode(res.pairingCode);
     startPolling();
     // If start didn't return a QR, fetch one immediately so the user doesn't wait
     if (!res?.qr) {
       setTimeout(async () => {
         const r2 = await callManager("qr");
         if (r2?.qr) setQr(r2.qr);
-        if (r2?.state === "open") { setState("open"); stopPolling(); }
+        if (r2?.pairingCode) setPairingCode(r2.pairingCode);
+        if (r2?.state === "open") { setState("open"); setQr(null); setPairingCode(null); stopPolling(); }
       }, 1500);
     }
   };
@@ -142,7 +155,8 @@ const AdminWhatsApp = () => {
   const handleRefreshQr = async () => {
     const res = await callManager("qr");
     if (res?.qr) setQr(res.qr);
-    if (res?.state === "open") { setState("open"); stopPolling(); }
+    if (res?.pairingCode) setPairingCode(res.pairingCode);
+    if (res?.state === "open") { setState("open"); setQr(null); setPairingCode(null); stopPolling(); }
   };
 
   const handleDisconnect = async () => {
@@ -151,6 +165,7 @@ const AdminWhatsApp = () => {
     setState("not_created");
     setConnectedPhone(null);
     setQr(null);
+    setPairingCode(null);
     toast.success("WhatsApp desconectado");
   };
 
@@ -287,8 +302,18 @@ const AdminWhatsApp = () => {
                   </div>
                 </div>
               ) : (
-                <div className="h-56 w-56 rounded-2xl bg-muted/20 border border-border/40 flex items-center justify-center">
-                  <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                <div className="h-56 w-56 rounded-2xl bg-muted/20 border border-border/40 flex items-center justify-center p-4 text-center">
+                  <div>
+                    <Loader2 className="h-8 w-8 animate-spin text-muted-foreground mx-auto mb-2" />
+                    <p className="text-xs text-muted-foreground">
+                      Gerando QR code...
+                    </p>
+                    {pairingCode && (
+                      <p className="text-[11px] text-secondary mt-2">
+                        Código de pareamento: <span className="font-mono">{pairingCode}</span>
+                      </p>
+                    )}
+                  </div>
                 </div>
               )}
 

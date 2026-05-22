@@ -29,6 +29,7 @@ const PERIODS = [
 
 const SLOTS_CACHE_KEY = "torre:slots-cache:v1";
 const CACHE_TTL_MS = 60_000;
+const REALTIME_RELOAD_COOLDOWN_MS = 1200;
 
 type CachedShape = {
   ts: number;
@@ -77,6 +78,7 @@ const Torre = () => {
   const flashTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   // Cache de nomes em memória para evitar consulta a profiles em cada evento realtime
   const nameCache = useRef<Map<string, string>>(new Map());
+  const lastRealtimeReloadRef = useRef<number>(0);
 
   const flashSlot = useCallback((slotId: string) => {
     if (!slotId) return;
@@ -262,7 +264,15 @@ const Torre = () => {
   useEffect(() => {
     const reloadDebounced = (() => {
       let t: any;
-      return () => { clearTimeout(t); t = setTimeout(load, 250); };
+      return () => {
+        clearTimeout(t);
+        t = setTimeout(() => {
+          const now = Date.now();
+          if (now - lastRealtimeReloadRef.current < REALTIME_RELOAD_COOLDOWN_MS) return;
+          lastRealtimeReloadRef.current = now;
+          load();
+        }, 450);
+      };
     })();
 
     const channel = supabase
