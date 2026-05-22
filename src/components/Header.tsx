@@ -130,8 +130,8 @@ export const Header = () => {
               </div>
               <DropdownMenuItem
                 onClick={async () => {
+                  navigate("/", { replace: true });
                   await signOut();
-                  navigate("/");
                 }}
               >
                 <LogOut className="mr-2 h-4 w-4" /> Sair

@@ -28,8 +28,19 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     return () => subscription.unsubscribe();
   }, []);
 
+  const signOut = async () => {
+    // Fast local logout first: avoid UI hanging when network/auth endpoint is slow.
+    setSession(null);
+    setLoading(false);
+    try {
+      await supabase.auth.signOut({ scope: "local" });
+    } catch {
+      // Session already cleared locally; ignore remote/network hiccups.
+    }
+  };
+
   return (
-    <Ctx.Provider value={{ user: session?.user ?? null, session, loading, signOut: async () => { await supabase.auth.signOut(); } }}>
+    <Ctx.Provider value={{ user: session?.user ?? null, session, loading, signOut }}>
       {children}
     </Ctx.Provider>
   );
