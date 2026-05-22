@@ -201,6 +201,20 @@ const AdminWhatsApp = () => {
   };
 
   const [runningCron, setRunningCron] = useState(false);
+  const [reminderEnabled, setReminderEnabled] = useState(true);
+  const [reminderTemplate, setReminderTemplate] = useState("");
+  const [savingReminder, setSavingReminder] = useState(false);
+
+  const loadReminderSettings = async () => {
+    try {
+      const res = await callManager("reminder-settings");
+      if (res?.error) return;
+      setReminderEnabled(res?.enabled ?? true);
+      setReminderTemplate(res?.template ?? "");
+    } catch {
+      // keep defaults; avoid noisy error on first load
+    }
+  };
   const handleRunCron = async () => {
     setRunningCron(true);
     try {
@@ -214,6 +228,22 @@ const AdminWhatsApp = () => {
       toast.error("Erro ao executar lembretes");
     } finally {
       setRunningCron(false);
+    }
+  };
+
+  const handleSaveReminderSettings = async () => {
+    setSavingReminder(true);
+    try {
+      const res = await callManager("reminder-settings", {
+        enabled: reminderEnabled,
+        template: reminderTemplate.trim() || null,
+      });
+      if (res?.error) { toast.error(res.error); return; }
+      toast.success("Configuração de lembrete salva");
+    } catch {
+      toast.error("Erro ao salvar configuração");
+    } finally {
+      setSavingReminder(false);
     }
   };
 
@@ -235,6 +265,13 @@ const AdminWhatsApp = () => {
       setSending(false);
     }
   };
+
+  useEffect(() => {
+    if (state === "open") {
+      loadReminderSettings();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state]);
 
   return (
     <div className="min-h-screen">
@@ -388,6 +425,60 @@ const AdminWhatsApp = () => {
                   : <><Bell className="mr-2 h-3.5 w-3.5" />Testar agora</>}
               </Button>
             </div>
+          </div>
+        )}
+
+        {state === "open" && (
+          <div className="glass rounded-2xl p-8 mb-6 space-y-4">
+            <div className="flex items-start gap-3">
+              <Bell className="h-5 w-5 text-secondary mt-0.5" />
+              <div>
+                <p className="font-serif text-xl">Mensagem automática (30 min antes)</p>
+                <p className="text-sm text-muted-foreground mt-1">
+                  O sistema envia automaticamente para o WhatsApp usado no cadastro do usuário.
+                </p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Placeholders disponíveis: {"{{nome}}"}, {"{{horario}}"}, {"{{saudacao}}"}, {"{{telefone}}"}, {"{{email}}"}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <input
+                id="reminder-enabled"
+                type="checkbox"
+                checked={reminderEnabled}
+                onChange={(e) => setReminderEnabled(e.target.checked)}
+              />
+              <Label htmlFor="reminder-enabled">Ativar lembrete automático</Label>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="reminder-template">Mensagem manual (opcional)</Label>
+              <Textarea
+                id="reminder-template"
+                value={reminderTemplate}
+                onChange={(e) => setReminderTemplate(e.target.value)}
+                placeholder={"{{saudacao}}, {{nome}}.\nSeu turno começa às {{horario}} (em 30 min)."}
+                rows={5}
+                maxLength={1200}
+                className="bg-background/40 resize-none"
+              />
+              <p className="text-xs text-muted-foreground text-right">{reminderTemplate.length}/1200</p>
+              <p className="text-xs text-muted-foreground">
+                Se deixar em branco, o sistema usa mensagens automáticas variadas.
+              </p>
+            </div>
+
+            <Button
+              variant="outline"
+              onClick={handleSaveReminderSettings}
+              disabled={savingReminder}
+            >
+              {savingReminder
+                ? <><Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />Salvando…</>
+                : "Salvar configuração"}
+            </Button>
           </div>
         )}
 
