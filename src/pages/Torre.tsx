@@ -363,6 +363,11 @@ const Torre = () => {
   const reserve = async () => {
     if (!selected) return;
     if (!user) { toast.info("Faça login para reservar um turno."); navigate("/login"); return; }
+    const isSelectedMine = mySlotIds.has(selected.id);
+    if (!isSelectedMine && mySlotIds.size > 0) {
+      const proceed = confirm("Você já tem um turno reservado. Quer cobrir outro?");
+      if (!proceed) return;
+    }
     try {
       await reserveSlot(selected.id, user.id);
       toast.success("Que bênção! Você foi separado(a) para vigiar.", {
@@ -378,27 +383,55 @@ const Torre = () => {
 
   const [marking, setMarking] = useState(false);
 
+  const askPrayedSlotId = (): string | null => {
+    const mineSlots = slots
+      .filter((s) => mySlotIds.has(s.id))
+      .sort((a, b) => a.startMinutes - b.startMinutes);
+
+    if (mineSlots.length === 0) return null;
+    if (mineSlots.length === 1) return mineSlots[0].id;
+
+    const options = mineSlots
+      .map((s, i) => `${i + 1} - ${formatSlotTime(s.startMinutes)}`)
+      .join("\n");
+
+    const answer = prompt(
+      `Você tem mais de um turno reservado. Em qual turno você orou?\n\n${options}\n\nDigite o número da opção:`,
+      "1",
+    );
+    if (!answer) return null;
+    const idx = Number(answer.trim()) - 1;
+    if (!Number.isInteger(idx) || idx < 0 || idx >= mineSlots.length) {
+      toast.error("Opção inválida.");
+      return null;
+    }
+    return mineSlots[idx].id;
+  };
+
   const markPrayed = async () => {
     if (!selected || !user || marking) return;
+    const chosenSlotId = askPrayedSlotId();
+    if (!chosenSlotId) return;
+    const chosenSlot = slots.find((s) => s.id === chosenSlotId) ?? selected;
     setMarking(true);
     try {
       const { error } = await supabase.from("prayer_logs").insert({
         user_id: user.id,
-        slot_id: selected.id,
+        slot_id: chosenSlotId,
         prayed_at: new Date().toISOString(),
       } as any);
       if (error) {
         if (error.code === "23505") {
           // Já marcado hoje — apenas atualiza o estado local
-          setPrayedSlotIds((prev) => new Set(prev).add(selected.id));
+          setPrayedSlotIds((prev) => new Set(prev).add(chosenSlotId));
           return;
         }
         throw error;
       }
-      setPrayedSlotIds((prev) => new Set(prev).add(selected.id));
+      setPrayedSlotIds((prev) => new Set(prev).add(chosenSlotId));
       window.dispatchEvent(new CustomEvent("prayer:logged"));
       toast.success("Glória a Deus! Oração registrada.", {
-        description: `Turno ${formatSlotTime(selected.startMinutes)} confirmado.`,
+        description: `Turno ${formatSlotTime(chosenSlot.startMinutes)} confirmado.`,
         icon: <Flame className="h-4 w-4 text-secondary" />,
       });
     } catch (e: unknown) {
