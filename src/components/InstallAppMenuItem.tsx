@@ -1,11 +1,14 @@
 // Item do menu para instalar o PWA. Sempre visível (admin incluso).
+import { useState } from "react";
 import { Download } from "lucide-react";
 import { toast } from "sonner";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { useInstallPrompt } from "@/hooks/useInstallPrompt";
+import { InstallInstructionsDialog } from "@/components/InstallInstructionsDialog";
 
 export const InstallAppMenuItem = () => {
   const { canInstall, isStandalone, isIOS, promptInstall } = useInstallPrompt();
+  const [showDialog, setShowDialog] = useState(false);
 
   const handleClick = async (e: Event) => {
     e.preventDefault();
@@ -27,16 +30,19 @@ export const InstallAppMenuItem = () => {
       return;
     }
 
-    toast("Para instalar o app", {
-      description: isIOS
-        ? 'Toque em Compartilhar e depois em "Adicionar à Tela de Início".'
-        : 'Abra este site no Chrome/Edge (Android) ou Safari (iPhone) para instalar.',
-    });
+    setShowDialog(true);
   };
 
   return (
-    <DropdownMenuItem onSelect={handleClick}>
-      <Download className="mr-2 h-4 w-4" /> Baixar app
-    </DropdownMenuItem>
+    <>
+      <DropdownMenuItem onSelect={handleClick}>
+        <Download className="mr-2 h-4 w-4" /> Baixar app
+      </DropdownMenuItem>
+      <InstallInstructionsDialog
+        open={showDialog}
+        onOpenChange={setShowDialog}
+        defaultTab={isIOS ? "ios" : "android"}
+      />
+    </>
   );
 };

@@ -710,8 +710,8 @@ const SlotButton = memo(function SlotButton({
             : covered
               ? "border-success/30 bg-success/10 hover:border-success/60"
               : "border-destructive/30 bg-destructive/5 hover:border-destructive/60",
-        isPrayed && !isFlash && !isNow && "border-flag-green bg-flag-green/15 ring-2 ring-flag-green/70 shadow-[0_0_18px_hsl(var(--flag-green)/0.45)]",
-        isMine && !isPrayed && !isFlash && !isNow && "border-flag-green/60 bg-flag-green/5 ring-1 ring-flag-green/40",
+        isPrayed && covered && !isFlash && !isNow && "border-flag-green bg-flag-green/15 ring-2 ring-flag-green/70 shadow-[0_0_18px_hsl(var(--flag-green)/0.45)]",
+        isMine && !isPrayed && covered && !isFlash && !isNow && "border-flag-green/60 bg-flag-green/5 ring-1 ring-flag-green/40",
       )}
     >
       {isMine && (
@@ -739,7 +739,7 @@ const SlotButton = memo(function SlotButton({
       )}
       <p className={cn(
         "font-serif text-xs sm:text-sm leading-tight",
-        isFlash ? "text-flag-green-foreground" : isNow ? "text-secondary" : (isPrayed || isMine) ? "text-flag-green" : covered ? "text-foreground" : "text-muted-foreground",
+        isFlash ? "text-flag-green-foreground" : isNow ? "text-secondary" : covered && (isPrayed || isMine) ? "text-flag-green" : covered ? "text-foreground" : "text-muted-foreground",
       )}>
         {formatSlotTime(s.startMinutes)}
       </p>
