@@ -162,6 +162,15 @@ export async function reserveSlot(slotId: string, userId: string) {
   }
 }
 
+export async function cancelReservation(slotId: string, userId: string) {
+  const { error } = await supabase
+    .from("slot_reservations")
+    .delete()
+    .eq("slot_id", slotId)
+    .eq("user_id", userId);
+  if (error) throw error;
+}
+
 // ---------- Supabase: pedidos ----------
 export async function fetchPrayerRequests(currentUserId?: string): Promise<PrayerRequest[]> {
   const { data: rows, error } = await supabase

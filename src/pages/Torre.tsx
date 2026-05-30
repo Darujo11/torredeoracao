@@ -2,12 +2,12 @@ import { Header } from "@/components/Header";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { currentSlotIndex, fetchPrayedSlotIdsToday, fetchPrayedSlotIdsHistory, fetchSlotsWithReservations, formatSlotTime, reserveSlot, type PrayedSlotHistoryEntry, type PrayerSlot } from "@/lib/prayer-data";
+import { currentSlotIndex, fetchPrayedSlotIdsToday, fetchPrayedSlotIdsHistory, fetchSlotsWithReservations, formatSlotTime, reserveSlot, cancelReservation, type PrayedSlotHistoryEntry, type PrayerSlot } from "@/lib/prayer-data";
 import { useSlotDuration } from "@/lib/prayer-settings";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-import { Users, Flame, Check, Sparkle, BookOpen, ChevronRight, Moon, Sunrise, Sun, Sunset } from "lucide-react";
+import { Users, Flame, Check, Sparkle, BookOpen, ChevronRight, Moon, Sunrise, Sun, Sunset, Trash2 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -382,6 +382,7 @@ const Torre = () => {
   };
 
   const [marking, setMarking] = useState(false);
+  const [canceling, setCanceling] = useState(false);
 
   const askPrayedSlotId = (): string | null => {
     const mineSlots = slots
@@ -439,6 +440,29 @@ const Torre = () => {
       toast.error(msg);
     } finally {
       setMarking(false);
+    }
+  };
+
+  const cancelMyReservation = async () => {
+    if (!selected || !user || canceling) return;
+    setCanceling(true);
+    try {
+      await cancelReservation(selected.id, user.id);
+      setMySlotIds((prev) => {
+        const next = new Set(prev);
+        next.delete(selected.id);
+        return next;
+      });
+      toast.success("Reserva removida.", {
+        description: "O turno está vago novamente.",
+      });
+      setSelected(null);
+      load();
+      window.dispatchEvent(new CustomEvent("reservation:changed"));
+    } catch (e: any) {
+      toast.error(e.message ?? "Não foi possível remover a reserva.");
+    } finally {
+      setCanceling(false);
     }
   };
 
@@ -662,6 +686,19 @@ const Torre = () => {
                       Reservar este turno
                     </Button>
                   </div>
+                )}
+
+                {isSelectedMine && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={cancelMyReservation}
+                    disabled={canceling}
+                    className="w-full text-muted-foreground hover:text-destructive hover:bg-destructive/10 mt-1"
+                  >
+                    <Trash2 className="mr-2 h-3.5 w-3.5" />
+                    {canceling ? "Removendo…" : "Remover minha reserva"}
+                  </Button>
                 )}
               </>
             );
