@@ -251,11 +251,9 @@ const AdminWhatsApp = () => {
     const recipients = buildRecipients();
     if (!message.trim()) { toast.error("Escreva a mensagem antes de enviar"); return; }
     if (recipients.length === 0) { toast.error("Selecione ao menos um destinatário"); return; }
-    if (!confirm(`Enviar para ${recipients.length} número(s)?`)) return;
-
     setSending(true);
     try {
-      const res = await callManager("send-reminders", { text: message.trim(), numbers: recipients });
+      const res = await callManager("send-reminders", { text: message.trim(), numbers: recipients, jobId: crypto.randomUUID() });
       if (res?.error) { toast.error(res.error); return; }
       toast.success(`Enviado para ${res.sent} de ${res.total} contatos`);
       if (res.failed > 0) toast.warning(`${res.failed} envio(s) falharam`);
