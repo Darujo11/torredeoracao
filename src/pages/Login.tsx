@@ -2,10 +2,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Flame } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+
+interface Church {
+  id: string;
+  name: string;
+  slug: string;
+}
 
 // Supabase Auth exige e-mail. Geramos um pseudo-e-mail a partir do
 // WhatsApp (apenas dígitos) para que o usuário só precise informar
@@ -22,8 +28,15 @@ const Login = () => {
   const navigate = useNavigate();
   const [mode, setMode] = useState<"login" | "signup" | "admin">("login");
   const [loading, setLoading] = useState(false);
-  const [form, setForm] = useState({ name: "", phone: "", password: "" });
+  const [form, setForm] = useState({ name: "", phone: "", password: "", churchId: "" });
   const [adminPassword, setAdminPassword] = useState("");
+  const [churches, setChurches] = useState<Church[]>([]);
+
+  useEffect(() => {
+    supabase.from("churches").select("id, name, slug").order("name").then(({ data }) => {
+      if (data) setChurches(data as Church[]);
+    });
+  }, []);
 
   const onChange = (k: string) => (e: any) => setForm({ ...form, [k]: e.target.value });
 
@@ -65,6 +78,10 @@ const Login = () => {
       toast.error("Informe seu nome completo.");
       return;
     }
+    if (mode === "signup" && !form.churchId) {
+      toast.error("Selecione a sua comunidade.");
+      return;
+    }
     const email = phoneToEmail(form.phone);
     setLoading(true);
     try {
@@ -79,11 +96,15 @@ const Login = () => {
         });
         if (error) throw error;
         // Tenta logar imediatamente (caso "Confirm email" esteja desligado no Supabase).
-        const { error: signInErr } = await supabase.auth.signInWithPassword({ email, password: form.password });
+        const { data: signInData, error: signInErr } = await supabase.auth.signInWithPassword({ email, password: form.password });
         if (signInErr) {
           toast.success("Cadastro realizado! Faça login para continuar.");
           setMode("login");
         } else {
+          // Salva church_id no profile recém-criado
+          if (signInData.user && form.churchId) {
+            await supabase.from("profiles").update({ church_id: form.churchId }).eq("id", signInData.user.id);
+          }
           toast.success("Bem-vindo à Torre!");
           navigate("/torre");
         }
@@ -145,19 +166,46 @@ const Login = () => {
           ) : (
             <form className="space-y-4" onSubmit={submit}>
               {mode === "signup" && (
-                <div className="space-y-1.5">
-                  <Label htmlFor="name">Nome completo</Label>
-                  <Input
-                    id="name"
-                    autoComplete="name"
-                    placeholder="Como devemos te chamar?"
-                    value={form.name}
-                    onChange={onChange("name")}
-                    className="glass border-border/60"
-                    maxLength={120}
-                    required
-                  />
-                </div>
+                <>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="name">Nome completo</Label>
+                    <Input
+                      id="name"
+                      autoComplete="name"
+                      placeholder="Como devemos te chamar?"
+                      value={form.name}
+                      onChange={onChange("name")}
+                      className="glass border-border/60"
+                      maxLength={120}
+                      required
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Minha comunidade</Label>
+                    <div className="grid gap-2">
+                      {churches.map((c) => (
+                        <label
+                          key={c.id}
+                          className={`flex items-center gap-3 rounded-xl border px-4 py-3 cursor-pointer transition-colors ${
+                            form.churchId === c.id
+                              ? "border-secondary/60 bg-secondary/10 text-foreground"
+                              : "border-border/50 bg-background/20 text-muted-foreground hover:border-border"
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name="church"
+                            value={c.id}
+                            checked={form.churchId === c.id}
+                            onChange={() => setForm({ ...form, churchId: c.id })}
+                            className="accent-secondary h-4 w-4 shrink-0"
+                          />
+                          <span className="text-sm font-medium">{c.name}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                </>
               )}
               <div className="space-y-1.5">
                 <Label htmlFor="phone">WhatsApp</Label>
