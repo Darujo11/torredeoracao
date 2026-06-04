@@ -51,6 +51,7 @@ A Torre de Oração organiza o dia em **turnos de intercessão** (duração conf
 | `/perfil` | `Perfil` | autenticado | dados do usuário, conquistas, versão |
 | `/admin` | `Admin` | admin | anúncios, duração dos turnos |
 | `/admin/membros` | `AdminMembros` | admin | gestão de membros e papéis |
+| `/admin/geral` | `AdminGeral` | admin | webhook, igrejas e pastores admins |
 
 Rotas protegidas usam `ProtectedRoute`; rotas de admin usam `AdminRoute` (via `useUserRole`).
 
@@ -113,14 +114,29 @@ Rotas protegidas usam `ProtectedRoute`; rotas de admin usam `AdminRoute` (via `u
 
 ### Autenticação e papéis
 - **Supabase Auth** via `useAuth` / `AuthProvider`.
-- **Papéis** (admin/usuário) em tabela separada `user_roles` com função `has_role` (segurança via RLS, sem risco de escalada).
+- **Papéis** (`admin`, `leader`, `intercessor`) em tabela `user_roles` com função `has_role` (security definer, sem risco de escalada).
 - `ProtectedRoute` e `AdminRoute` para guardas de rota.
 - `detectGender` para personalização de copy e mídia.
+- Login especial para **Admin Geral** (`Admingeral` / `admingeral123`) que acessa `/admin/geral`.
+
+### Multi-igreja
+- Tabela `churches` com as comunidades participantes.
+- Campo `church_id` em `profiles` — membro escolhe sua comunidade no cadastro (radio buttons carregados do banco).
+- Membros existentes migrados automaticamente para **Comunidade Vida Nova**.
+- `user_roles.church_id` vincula pastores (`role = leader`) à sua igreja.
 
 ### Painel administrativo
 - `AnnouncementManager` — criar/editar anúncios (com variantes de tamanho 1500/2000/3000).
 - `SlotDurationManager` — configurar duração global dos turnos.
 - `AdminMembros` — gestão de membros e atribuição de papéis.
+- `AdminGeral` (`/admin/geral`) — webhook configurável, gestão de igrejas, criação de pastores admins.
+
+### Webhook de reservas (n8n / automação)
+- Trigger Postgres `on_slot_reservation_insert` dispara a cada nova reserva via `pg_net`.
+- URL do webhook configurável em tempo real pelo Admin Geral (tabela `app_settings`).
+- Payload: `{ evento, reserva_id, slot_id, horario, nome, telefone, comunidade, timestamp }`.
+- Função `send_all_reservations_to_webhook()` disponível para reenvio em massa.
+- Edge Function `create-pastor-admin` — cria usuário Auth + atribui role `leader` com `church_id`.
 
 ### PWA / Instalação
 - `manifest.webmanifest` + ícones.

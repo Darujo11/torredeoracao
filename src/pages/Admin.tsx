@@ -14,7 +14,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
-import { Megaphone, Send, Clock, Users, Flag, Trash2, X } from "lucide-react";
+import { Megaphone, Send, Clock, Users, Flag, Trash2, X, Settings2 } from "lucide-react";
 import { AnnouncementManager } from "@/components/admin/AnnouncementManager";
 import { SlotDurationManager } from "@/components/admin/SlotDurationManager";
 import { Link } from "react-router-dom";
@@ -169,6 +169,9 @@ const Admin = () => {
             </Button>
             <Button asChild variant="outline" className="glass border-secondary/30">
               <Link to="/admin/membros"><Users className="mr-2 h-4 w-4" /> Gerenciar admins</Link>
+            </Button>
+            <Button asChild variant="outline" className="glass border-secondary/30">
+              <Link to="/admin/geral"><Settings2 className="mr-2 h-4 w-4" /> Admin Geral</Link>
             </Button>
           </div>
         </div>

@@ -23,10 +23,11 @@ const phoneToEmail = (phone: string) => {
 };
 
 const ADMIN_EMAIL = "admin@torre.local";
+const ADMINGERAL_EMAIL = "admingeral@torre.local";
 
 const Login = () => {
   const navigate = useNavigate();
-  const [mode, setMode] = useState<"login" | "signup" | "admin">("login");
+  const [mode, setMode] = useState<"login" | "signup" | "admin" | "admingeral">("login");
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState({ name: "", phone: "", password: "", churchId: "" });
   const [adminPassword, setAdminPassword] = useState("");
@@ -45,16 +46,15 @@ const Login = () => {
     if (!adminPassword) { toast.error("Informe a senha do admin."); return; }
     setLoading(true);
     try {
-      const { error } = await supabase.auth.signInWithPassword({
-        email: ADMIN_EMAIL,
-        password: adminPassword,
-      });
+      const email = mode === "admingeral" ? ADMINGERAL_EMAIL : ADMIN_EMAIL;
+      const { error } = await supabase.auth.signInWithPassword({ email, password: adminPassword });
       if (error) throw error;
-      // Concede role admin (idempotente, só funciona se email = admin@torre.local)
-      const { error: rpcErr } = await supabase.rpc("bootstrap_fixed_admin" as any);
-      if (rpcErr) console.warn("bootstrap_fixed_admin:", rpcErr);
-      toast.success("Bem-vindo, admin.");
-      navigate("/admin");
+      if (mode === "admin") {
+        const { error: rpcErr } = await supabase.rpc("bootstrap_fixed_admin" as any);
+        if (rpcErr) console.warn("bootstrap_fixed_admin:", rpcErr);
+      }
+      toast.success(mode === "admingeral" ? "Bem-vindo, Admin Geral." : "Bem-vindo, admin.");
+      navigate(mode === "admingeral" ? "/admin/geral" : "/admin");
     } catch {
       toast.error("Credenciais inválidas.");
     } finally {
@@ -140,11 +140,11 @@ const Login = () => {
               : "Una-se à corrente de oração"}
           </p>
 
-          {mode === "admin" ? (
+          {(mode === "admin" || mode === "admingeral") ? (
             <form className="space-y-4" onSubmit={adminSubmit}>
               <div className="space-y-1.5">
                 <Label>Usuário</Label>
-                <Input value="admin" disabled className="glass border-border/60" />
+                <Input value={mode === "admingeral" ? "Admingeral" : "admin"} disabled className="glass border-border/60" />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="adminPassword">Senha</Label>
@@ -160,7 +160,7 @@ const Login = () => {
                 />
               </div>
               <Button type="submit" disabled={loading} className="w-full bg-gradient-gold text-secondary-foreground shadow-glow h-11">
-                {loading ? "Aguarde…" : "Entrar como admin"}
+                {loading ? "Aguarde…" : mode === "admingeral" ? "Entrar como Admin Geral" : "Entrar como admin"}
               </Button>
             </form>
           ) : (
@@ -242,7 +242,7 @@ const Login = () => {
           )}
 
           <p className="text-center text-sm text-muted-foreground mt-6">
-            {mode === "admin" ? (
+            {(mode === "admin" || mode === "admingeral") ? (
               <button onClick={() => setMode("login")} className="text-secondary hover:underline font-medium">
                 Voltar ao login normal
               </button>
@@ -258,10 +258,13 @@ const Login = () => {
               </>
             )}
           </p>
-          {mode !== "admin" && (
-            <p className="text-center text-xs text-muted-foreground mt-3">
+          {mode !== "admin" && mode !== "admingeral" && (
+            <p className="text-center text-xs text-muted-foreground mt-3 flex justify-center gap-4">
               <button onClick={() => setMode("admin")} className="hover:text-foreground underline">
-                Entrar como admin
+                Admin
+              </button>
+              <button onClick={() => setMode("admingeral")} className="hover:text-foreground underline">
+                Admin Geral
               </button>
             </p>
           )}
