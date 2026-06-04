@@ -283,7 +283,7 @@ const AdminDocumentos = () => {
           >
             {uploading
               ? <><Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />Enviando…</>
-              : <><Plus className="mr-2 h-3.5 w-3.5" />Enviar ao Google Drive</>}
+              : <><Plus className="mr-2 h-3.5 w-3.5" />Enviar Alvo de Oração</>}
           </Button>
         </div>
 
