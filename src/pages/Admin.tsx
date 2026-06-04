@@ -15,7 +15,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
 import { Megaphone, Send, Clock, Users, Flag, Trash2, X, FileText } from "lucide-react";
-import { SlotDurationManager } from "@/components/admin/SlotDurationManager";
 import { Link } from "react-router-dom";
 import { z } from "zod";
 import {
@@ -281,10 +280,6 @@ const Admin = () => {
               {sending ? "Enviando…" : "Enviar mobilização"}
             </Button>
           </aside>
-        </div>
-
-        <div className="mt-6">
-          <SlotDurationManager />
         </div>
 
         <div className="glass rounded-2xl p-6 mt-6">

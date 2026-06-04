@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
+import { SlotDurationManager } from "@/components/admin/SlotDurationManager";
 
 interface Church { id: string; name: string; slug: string; }
 interface PastorAdmin { userId: string; name: string; phone: string; churchName: string; churchId: string; }
@@ -334,6 +335,11 @@ const AdminGeral = () => {
           <p className="text-xs text-muted-foreground">
             Payload enviado: <span className="font-mono">evento, mensagem, igreja, timestamp</span>
           </p>
+        </div>
+
+        {/* ── Duração dos turnos ───────────────────────────────────────── */}
+        <div className="mb-6">
+          <SlotDurationManager />
         </div>
 
         {/* ── Igrejas ───────────────────────────────────────────────────── */}
