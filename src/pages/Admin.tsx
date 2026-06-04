@@ -36,7 +36,7 @@ const Admin = () => {
   const [slots, setSlots] = useState<PrayerSlot[]>([]);
   const [alerts, setAlerts] = useState<MobilizationAlert[]>([]);
   const [message, setMessage] = useState("");
-  const [includeList, setIncludeList] = useState(true);
+  const [includeList, setIncludeList] = useState(false);
   const [sending, setSending] = useState(false);
   const [loading, setLoading] = useState(true);
   const [reports, setReports] = useState<CommunityReport[]>([]);
