@@ -2,7 +2,7 @@
 
 Aplicativo PWA de **vigília 24 horas de intercessão**: a comunidade cobre todos os turnos do dia em oração, com painel em tempo real, Bíblia integrada, pedidos, conquistas e ferramentas administrativas.
 
-Construído com **React 18 + Vite + TypeScript + Tailwind + shadcn/ui** e backend em **Supabase (Lovable Cloud)** com Auth, Postgres, Realtime e RLS.
+Construído com **React 18 + Vite + TypeScript + Tailwind + shadcn/ui** e backend em **Supabase** com Auth, Postgres, Realtime, Storage e Edge Functions.
 
 URL pública: https://torredeoracao.lovable.app
 
@@ -41,7 +41,7 @@ A Torre de Oração organiza o dia em **turnos de intercessão** (duração conf
 |------|--------|--------|-----------|
 | `/` | — | público | redireciona para `/torre` |
 | `/login` | `Login` | público | login/cadastro via Supabase Auth |
-| `/torre` | `Torre` | público | grade 24h, hero em vídeo, mural "Orando agora", versículos, anúncios |
+| `/torre` | `Torre` | público | grade 24h, hero em vídeo, Alvos de Oração, mural "Orando agora" |
 | `/pedidos` | `Pedidos` | público | pedidos de oração da comunidade |
 | `/comunidade` | `Comunidade` | público | mural, parcerias, engajamento |
 | `/biblia` | `Biblia` | público | Bíblia completa com busca/favoritos/notas |
@@ -49,9 +49,11 @@ A Torre de Oração organiza o dia em **turnos de intercessão** (duração conf
 | `/checkin` | `Checkin` | autenticado | registrar oração no turno |
 | `/avisos` | `Avisos` | autenticado | comunicados ao corpo |
 | `/perfil` | `Perfil` | autenticado | dados do usuário, conquistas, versão |
-| `/admin` | `Admin` | admin | anúncios, duração dos turnos |
+| `/admin` | `Admin` | admin | mobilização, turnos vagos, duração |
 | `/admin/membros` | `AdminMembros` | admin | gestão de membros e papéis |
-| `/admin/geral` | `AdminGeral` | admin | webhook, igrejas e pastores admins |
+| `/admin/whatsapp` | `AdminWhatsApp` | admin | integração WhatsApp via Evolution API |
+| `/admin/documentos` | `AdminDocumentos` | admin/leader | upload de Alvos de Oração para Google Drive |
+| `/admin/geral` | `AdminGeral` | admingeral | webhooks, igrejas, pastores admins, duração de turnos, anúncios |
 
 Rotas protegidas usam `ProtectedRoute`; rotas de admin usam `AdminRoute` (via `useUserRole`).
 
@@ -65,9 +67,17 @@ Rotas protegidas usam `ProtectedRoute`; rotas de admin usam `AdminRoute` (via `u
 - **Destaque do turno atual** com scroll automático até ele ao carregar.
 - Marcadores visuais por slot: *Agora*, *Coberto*, *Vago*, *Meu turno*, *Orado hoje*, *Já orei aqui antes* (histórico dos últimos 90 dias).
 - **Reset automático à meia-noite** do estado "orado hoje".
+- **Slot 23:45 (índice 95)** tem reset especial ao meio-dia — evita que oração da meia-noite deixe o slot verde o dia todo.
 - **Convocação para turnos órfãos** (sem intercessor) destacando o mais próximo.
 - **Hero em vídeo** adaptado por gênero detectado pelo nome do usuário (`detectGender`).
 - Deep-link `?reserve=NN` abre direto o dialog do turno.
+
+### Alvos de Oração
+- Admin ou líder faz upload de PDF/DOCX em `/admin/documentos`.
+- Arquivo enviado ao **Google Drive** via Edge Function `google-drive-upload` (OAuth2 refresh token).
+- Arquivo fica público e o link é salvo em `documents.drive_link`.
+- Componente `AlvosOracao` exibe botões por igreja abaixo do hero em `/torre`, ordenados por `churches.sort_order`.
+- Atualização em tempo real via Supabase Realtime.
 
 ### Tempo real (Supabase Realtime)
 - Atualização imediata quando alguém reserva ou ora.
@@ -81,7 +91,7 @@ Rotas protegidas usam `ProtectedRoute`; rotas de admin usam `AdminRoute` (via `u
 - Componente `PrayingNowMural` mostrando, em tempo real, quem está orando neste momento.
 
 ### Versículos e devocional
-- `VerseRotator` exibe versículos rotativos a partir de um pool pré-gerado (`src/lib/bible/verses-pool.json`, gerado por `scripts/build-verse-pool.ts`).
+- `VerseRotator` exibe versículos rotativos a partir de um pool pré-gerado (`src/lib/bible/verses-pool.json`).
 - `DailyDevotional` traz um devocional diário.
 
 ### Bíblia
@@ -90,7 +100,7 @@ Rotas protegidas usam `ProtectedRoute`; rotas de admin usam `AdminRoute` (via `u
 - **Favoritos** por versículo (`FavoriteButton`, `FavoritesSection`).
 - **Destaques coloridos** (`HighlightToolbar`, `HighlightedVerse`).
 - **Notas** por versículo (`NotesSection`).
-- Seleção de **versão** (`use-version`) e **tema de leitura** (`use-reader-theme`).
+- Seleção de **versão** e **tema de leitura**.
 
 ### Pedidos de oração
 - Criar, listar, **curtir** e **comentar** pedidos.
@@ -112,31 +122,32 @@ Rotas protegidas usam `ProtectedRoute`; rotas de admin usam `AdminRoute` (via `u
 - `MobilizationAlertCard` — alerta de mobilização urgente.
 - `BatonBanner` — campanhas tipo "passar o bastão".
 
+### Integração WhatsApp (Evolution API)
+- Página `/admin/whatsapp` → `src/pages/AdminWhatsApp.tsx`.
+- Edge Function `whatsapp-manager` gerencia envio e filas de mensagens.
+- **Lembretes automáticos** via cron Supabase a cada 5 min, enviados 30 min antes do turno.
+- Placeholders disponíveis: `{{nome}}`, `{{horario}}`, `{{saudacao}}`, `{{telefone}}`, `{{email}}`.
+
 ### Autenticação e papéis
 - **Supabase Auth** via `useAuth` / `AuthProvider`.
-- **Papéis** (`admin`, `leader`, `intercessor`) em tabela `user_roles` com função `has_role` (security definer, sem risco de escalada).
+- **Papéis** (`admin`, `leader`, `intercessor`) em tabela `user_roles` com função `has_role` (security definer).
 - `ProtectedRoute` e `AdminRoute` para guardas de rota.
-- `detectGender` para personalização de copy e mídia.
-- Login especial para **Admin Geral** (`Admingeral` / `admingeral123`) que acessa `/admin/geral`.
+- Login especial para **Admin Geral** (`admingeral@torre.local`) que acessa `/admin/geral`.
 
 ### Multi-igreja
-- Tabela `churches` com as comunidades participantes.
-- Campo `church_id` em `profiles` — membro escolhe sua comunidade no cadastro (radio buttons carregados do banco).
-- Membros existentes migrados automaticamente para **Comunidade Vida Nova**.
-- `user_roles.church_id` vincula pastores (`role = leader`) à sua igreja.
+- Tabela `churches` com as comunidades participantes (`sort_order` define ordem na exibição).
+- Campo `church_id` em `profiles` — membro escolhe sua comunidade no cadastro.
+- `user_roles.church_id` vincula líderes (`role = leader`) à sua igreja.
+- Líder vê e gerencia apenas documentos da própria igreja; admin global acessa todas.
 
-### Painel administrativo
-- `AnnouncementManager` — criar/editar anúncios (com variantes de tamanho 1500/2000/3000).
-- `SlotDurationManager` — configurar duração global dos turnos.
-- `AdminMembros` — gestão de membros e atribuição de papéis.
-- `AdminGeral` (`/admin/geral`) — webhook configurável, gestão de igrejas, criação de pastores admins.
-
-### Webhook de reservas (n8n / automação)
-- Trigger Postgres `on_slot_reservation_insert` dispara a cada nova reserva via `pg_net`.
-- URL do webhook configurável em tempo real pelo Admin Geral (tabela `app_settings`).
-- Payload: `{ evento, reserva_id, slot_id, horario, nome, telefone, comunidade, timestamp }`.
-- Função `send_all_reservations_to_webhook()` disponível para reenvio em massa.
-- Edge Function `create-pastor-admin` — cria usuário Auth + atribui role `leader` com `church_id`.
+### Painel Admin Geral (`/admin/geral`)
+Consolida todas as ferramentas de administração global:
+- **Webhook de reservas** — URL configurável; trigger Postgres `on_slot_reservation_insert` dispara via `pg_net`. Payload: `{ evento, reserva_id, slot_id, horario, nome, telefone, comunidade, timestamp }`. Função `send_all_reservations_to_webhook()` para reenvio em massa.
+- **Webhook de avisos** — URL configurável para notificações de novos comunicados.
+- **Igrejas** — cadastro e gestão de comunidades parceiras.
+- **Pastores admins** — Edge Function `create-pastor-admin` cria usuário Auth e atribui role `leader` com `church_id`.
+- **Duração dos turnos** (`SlotDurationManager`).
+- **Anúncios** (`AnnouncementManager`) com variantes 1500/2000/3000.
 
 ### PWA / Instalação
 - `manifest.webmanifest` + ícones.
@@ -167,9 +178,11 @@ Rotas protegidas usam `ProtectedRoute`; rotas de admin usam `AdminRoute` (via `u
 - Lucide React (ícones)
 - date-fns, recharts, embla-carousel, cmdk, vaul, sonner
 
-**Backend (Lovable Cloud / Supabase)**
+**Backend (Supabase)**
 - `@supabase/supabase-js` — Auth, Postgres, Realtime, Storage
 - RLS em todas as tabelas; papéis via tabela `user_roles` + função `has_role` security definer
+- **Edge Functions:** `google-drive-upload`, `whatsapp-manager`, `create-pastor-admin`
+- **Integrações externas:** Google Drive (OAuth2 refresh token), Evolution API (WhatsApp)
 
 **Qualidade**
 - ESLint 9, TypeScript strict
@@ -182,11 +195,17 @@ Rotas protegidas usam `ProtectedRoute`; rotas de admin usam `AdminRoute` (via `u
 ```
 src/
 ├── pages/                # rotas (Torre, Pedidos, Biblia, Perfil, Admin, …)
+│   ├── Torre.tsx         # grade + hero + AlvosOracao
+│   ├── Admin.tsx         # mobilização, turnos vagos
+│   ├── AdminGeral.tsx    # painel Admin Geral (webhooks, igrejas, pastores)
+│   ├── AdminDocumentos.tsx# upload de Alvos de Oração
+│   └── AdminWhatsApp.tsx # integração WhatsApp
 ├── components/
 │   ├── ui/               # primitivos shadcn
 │   ├── admin/            # AnnouncementManager, SlotDurationManager
 │   ├── bible/            # leitor, busca, favoritos, destaques, notas
-│   └── pedidos/          # PedidoCard, SupportersSheet
+│   ├── pedidos/          # PedidoCard, SupportersSheet
+│   └── AlvosOracao.tsx   # botões de Alvo por igreja (abaixo do hero)
 ├── hooks/                # useAuth, useUserRole, useInstallPrompt, use-mobile, use-toast
 ├── lib/
 │   ├── prayer-data.ts    # slots, reservas, logs de oração
@@ -201,8 +220,10 @@ src/
 ├── integrations/supabase/# cliente
 └── test/                 # setup vitest
 supabase/
-├── _pending_apply/       # migrations a aplicar
-└── supabase-schema.sql
+└── functions/
+    ├── google-drive-upload/index.ts   # upload para Google Drive
+    ├── whatsapp-manager/index.ts      # envio WhatsApp via Evolution API
+    └── create-pastor-admin/           # criação de pastor admin
 public/                   # manifest, ícones, vídeos do hero
 scripts/build-verse-pool.ts
 ```
@@ -230,4 +251,4 @@ A versão atual é definida em [`src/lib/app-version.ts`](src/lib/app-version.ts
 - Na página **/perfil**, logo abaixo do e-mail.
 - No **dropdown de perfil** do header, logo acima do botão "Sair".
 
-Versão atual: **1.4.0**.
+Versão atual: **1.4.1**.
