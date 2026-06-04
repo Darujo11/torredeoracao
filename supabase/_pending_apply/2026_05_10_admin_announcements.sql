@@ -1,5 +1,5 @@
 -- =====================================================================
--- Aplicar no Lovable Cloud → SQL editor
+-- Aplicar no Supabase → SQL editor
 -- Mural global de avisos do admin + políticas extras de admin
 -- =====================================================================
 

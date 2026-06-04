@@ -1,5 +1,5 @@
 -- =====================================================================
--- APLIQUE ESTE SQL no painel do Lovable Cloud (Supabase) → SQL editor
+-- APLIQUE ESTE SQL no painel do Supabase → SQL editor
 -- Cria tabelas de comentários e curtidas do mural com retenção de 24h
 -- =====================================================================
 
