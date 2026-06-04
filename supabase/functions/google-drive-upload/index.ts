@@ -137,9 +137,12 @@ Deno.serve(async (req) => {
 
     const { data: doc } = await supa
       .from("documents")
-      .select("drive_file_id")
+      .select("drive_file_id, uploaded_by")
       .eq("id", docId)
       .maybeSingle();
+
+    if (!doc) return json({ error: "Documento não encontrado" }, 404);
+    if (doc.uploaded_by !== user.id) return json({ error: "Você só pode remover seus próprios documentos" }, 403);
 
     if (doc?.drive_file_id) {
       try {

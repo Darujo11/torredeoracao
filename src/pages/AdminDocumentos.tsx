@@ -22,6 +22,7 @@ interface Document {
   mime_type: string | null;
   size_bytes: number | null;
   church_id: string | null;
+  uploaded_by: string;
   created_at: string;
 }
 
@@ -345,13 +346,15 @@ const AdminDocumentos = () => {
                           <ExternalLink className="h-3.5 w-3.5" />
                         </a>
                       </Button>
-                      <Button size="sm" variant="outline"
-                        className="h-8 px-2.5 hover:border-destructive/60 hover:text-destructive"
-                        disabled={deleting === doc.id} onClick={() => deleteDoc(doc)} title="Remover">
-                        {deleting === doc.id
-                          ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          : <Trash2 className="h-3.5 w-3.5" />}
-                      </Button>
+                      {doc.uploaded_by === user?.id && (
+                        <Button size="sm" variant="outline"
+                          className="h-8 px-2.5 hover:border-destructive/60 hover:text-destructive"
+                          disabled={deleting === doc.id} onClick={() => deleteDoc(doc)} title="Remover">
+                          {deleting === doc.id
+                            ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            : <Trash2 className="h-3.5 w-3.5" />}
+                        </Button>
+                      )}
                     </div>
                   </div>
                 );
