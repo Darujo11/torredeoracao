@@ -11,7 +11,7 @@ import { NotesSection } from "@/components/bible/NotesSection";
 import { EngagementPanel } from "@/components/EngagementPanel";
 import { Calendar, Check, Clock, Flame, Heart, Megaphone, Trophy, Undo2 } from "lucide-react";
 import { AchievementBadge } from "@/components/AchievementBadge";
-import { getAchievements } from "@/lib/achievements";
+import { getAchievements, type Achievement } from "@/lib/achievements";
 import { progressToNext } from "@/lib/streak-milestones";
 import { Link, useNavigate } from "react-router-dom";
 import { useEffect, useState, useCallback } from "react";
@@ -44,6 +44,7 @@ const Dashboard = () => {
   const [selected, setSelected] = useState<PrayerSlot | null>(null);
   const [baton, setBaton] = useState<BatonInfo | null>(null);
   const [echo, setEcho] = useState<PrayerEcho | null>(null);
+  const [selectedAchievement, setSelectedAchievement] = useState<Achievement | null>(null);
 
   const loadAll = useCallback(async () => {
     if (!user) return;
@@ -324,6 +325,7 @@ const Dashboard = () => {
                       criterion={a.criterion}
                       earned={a.earned}
                       index={i}
+                      onClick={() => setSelectedAchievement(a)}
                     />
                   ))}
                 </div>
@@ -430,6 +432,48 @@ const Dashboard = () => {
               )}
             </>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog de detalhes da conquista */}
+      <Dialog open={!!selectedAchievement} onOpenChange={() => setSelectedAchievement(null)}>
+        <DialogContent className="glass border-secondary/30 max-w-sm">
+          {selectedAchievement && (() => {
+            const A = selectedAchievement;
+            const Icon = A.icon;
+            return (
+              <>
+                <DialogHeader className="items-center text-center pt-2">
+                  <div className={`h-20 w-20 rounded-full flex items-center justify-center mb-3 mx-auto ${
+                    A.earned
+                      ? "bg-gradient-to-br from-amber-400 via-yellow-500 to-amber-600 ring-2 ring-gold/40 shadow-[0_0_28px_-4px_hsl(var(--hl-gold)/0.6)]"
+                      : "bg-gradient-to-br from-muted to-muted/60 ring-1 ring-border opacity-70"
+                  }`}>
+                    <Icon className={`h-9 w-9 ${A.earned ? "text-background drop-shadow-sm" : "text-muted-foreground"}`} strokeWidth={A.earned ? 2.2 : 1.8} />
+                  </div>
+                  <DialogTitle className="font-serif text-2xl">{A.title}</DialogTitle>
+                  <DialogDescription asChild>
+                    <div className="space-y-3 mt-1">
+                      {A.earned ? (
+                        <div className="flex items-center justify-center gap-2 text-sm font-medium text-flag-green">
+                          <Check className="h-4 w-4" />
+                          Conquista desbloqueada!
+                        </div>
+                      ) : (
+                        <div className="rounded-xl border border-border/50 bg-background/30 px-4 py-3 text-left">
+                          <p className="text-[10px] uppercase tracking-[0.2em] text-secondary/70 mb-1">Como conquistar</p>
+                          <p className="text-sm text-foreground">{A.description}</p>
+                        </div>
+                      )}
+                      {A.earned && A.criterion && (
+                        <p className="text-xs text-muted-foreground">{A.description}</p>
+                      )}
+                    </div>
+                  </DialogDescription>
+                </DialogHeader>
+              </>
+            );
+          })()}
         </DialogContent>
       </Dialog>
     </div>
