@@ -15,7 +15,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
 import { Megaphone, Send, Clock, Users, Flag, Trash2, X, Settings2, FileText } from "lucide-react";
-import { AnnouncementManager } from "@/components/admin/AnnouncementManager";
 import { SlotDurationManager } from "@/components/admin/SlotDurationManager";
 import { Link } from "react-router-dom";
 import { z } from "zod";
@@ -158,15 +157,6 @@ const Admin = () => {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button
-              variant="outline"
-              className="glass border-secondary/30"
-              onClick={() =>
-                document.getElementById("mural-avisos")?.scrollIntoView({ behavior: "smooth", block: "start" })
-              }
-            >
-              <Megaphone className="mr-2 h-4 w-4" /> Avisos
-            </Button>
             <Button asChild variant="outline" className="glass border-secondary/30">
               <Link to="/admin/membros"><Users className="mr-2 h-4 w-4" /> Gerenciar admins</Link>
             </Button>
@@ -177,10 +167,6 @@ const Admin = () => {
               <Link to="/admin/documentos"><FileText className="mr-2 h-4 w-4" /> Documentos</Link>
             </Button>
           </div>
-        </div>
-
-        <div id="mural-avisos" className="mb-8 scroll-mt-24">
-          <AnnouncementManager />
         </div>
 
         <div className="grid sm:grid-cols-3 gap-4 mb-8">
