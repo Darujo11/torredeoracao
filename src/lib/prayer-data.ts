@@ -630,15 +630,44 @@ function timeAgo(iso: string) {
 export async function fetchPrayedSlotIdsToday(): Promise<Set<string>> {
   const start = new Date();
   start.setHours(0, 0, 0, 0);
+
   const { data, error } = await supabase
     .from("prayed_slots_public" as any)
-    .select("slot_id")
+    .select("slot_id, prayed_at")
     .gte("prayed_at", start.toISOString());
+
   if (error) {
     console.warn("fetchPrayedSlotIdsToday:", error.message);
     return new Set();
   }
-  return new Set((data ?? []).map((r: any) => r.slot_id).filter(Boolean));
+
+  const now = new Date();
+  // Antes do meio-dia: comportamento normal
+  if (now.getHours() < 12) {
+    return new Set((data ?? []).map((r: any) => r.slot_id).filter(Boolean));
+  }
+
+  // Após as 12:00 o slot 23:45 (índice 95) só conta se foi orado após o meio-dia.
+  // Isso evita que uma oração da meia-noite deixe o slot verde o dia inteiro.
+  const noon = new Date();
+  noon.setHours(12, 0, 0, 0);
+
+  const { data: slot95 } = await supabase
+    .from("prayer_slots")
+    .select("id")
+    .eq("slot_index", 95)
+    .maybeSingle();
+
+  const result = new Set<string>();
+  for (const row of (data ?? []) as any[]) {
+    if (!row.slot_id) continue;
+    if (slot95?.id && row.slot_id === slot95.id) {
+      if (new Date(row.prayed_at) >= noon) result.add(row.slot_id);
+    } else {
+      result.add(row.slot_id);
+    }
+  }
+  return result;
 }
 
 export interface PrayedSlotHistoryEntry {
