@@ -62,7 +62,7 @@ const Login = () => {
         : "Bem-vindo, admin."
       );
       navigate(
-        mode === "admingeral" ? "/admin/geral"
+        mode === "admingeral" ? "/admin"
         : mode === "jeovashammah" ? "/admin/documentos"
         : "/admin"
       );
