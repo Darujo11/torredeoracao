@@ -223,17 +223,12 @@ Deno.serve(async (req) => {
 
     if (dbErr) throw new Error(dbErr.message);
 
-    // Mantém sempre o link mais recente por igreja na tabela lembretes
+    // Mantém sempre o link mais recente por igreja em documentos_links
     if (churchId) {
-      await supa.from("lembretes").delete()
-        .eq("evento", "alvo_oracao")
-        .eq("church_id", churchId);
-      await supa.from("lembretes").insert({
-        evento: "alvo_oracao",
-        church_id: churchId,
-        alvo_link: driveLink,
-        lembrete_enviado: false,
-      });
+      await supa.from("documentos_links").upsert(
+        { church_id: churchId, drive_link: driveLink, title, document_id: doc.id },
+        { onConflict: "church_id" }
+      );
     }
 
     return json(doc);
