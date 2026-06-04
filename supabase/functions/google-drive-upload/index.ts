@@ -225,8 +225,19 @@ Deno.serve(async (req) => {
 
     // Mantém sempre o link mais recente por igreja em documentos_links
     if (churchId) {
+      const { data: church } = await supa
+        .from("churches")
+        .select("short_name, name")
+        .eq("id", churchId)
+        .maybeSingle();
       await supa.from("documentos_links").upsert(
-        { church_id: churchId, drive_link: driveLink, title, document_id: doc.id },
+        {
+          church_id: churchId,
+          church_name: church?.short_name ?? church?.name ?? null,
+          drive_link: driveLink,
+          title,
+          document_id: doc.id,
+        },
         { onConflict: "church_id" }
       );
     }
