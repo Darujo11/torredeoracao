@@ -222,6 +222,20 @@ Deno.serve(async (req) => {
       .single();
 
     if (dbErr) throw new Error(dbErr.message);
+
+    // Mantém sempre o link mais recente por igreja na tabela lembretes
+    if (churchId) {
+      await supa.from("lembretes").delete()
+        .eq("evento", "alvo_oracao")
+        .eq("church_id", churchId);
+      await supa.from("lembretes").insert({
+        evento: "alvo_oracao",
+        church_id: churchId,
+        alvo_link: driveLink,
+        lembrete_enviado: false,
+      });
+    }
+
     return json(doc);
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : "Erro desconhecido";
