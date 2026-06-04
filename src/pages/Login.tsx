@@ -24,10 +24,11 @@ const phoneToEmail = (phone: string) => {
 
 const ADMIN_EMAIL = "admin@torre.local";
 const ADMINGERAL_EMAIL = "admingeral@torre.local";
+const JEOVASHAMMAH_EMAIL = "jeovashammah@torre.local";
 
 const Login = () => {
   const navigate = useNavigate();
-  const [mode, setMode] = useState<"login" | "signup" | "admin" | "admingeral">("login");
+  const [mode, setMode] = useState<"login" | "signup" | "admin" | "admingeral" | "jeovashammah">("login");
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState({ name: "", phone: "", password: "", churchId: "" });
   const [adminPassword, setAdminPassword] = useState("");
@@ -46,15 +47,25 @@ const Login = () => {
     if (!adminPassword) { toast.error("Informe a senha do admin."); return; }
     setLoading(true);
     try {
-      const email = mode === "admingeral" ? ADMINGERAL_EMAIL : ADMIN_EMAIL;
+      const email = mode === "admingeral" ? ADMINGERAL_EMAIL
+        : mode === "jeovashammah" ? JEOVASHAMMAH_EMAIL
+        : ADMIN_EMAIL;
       const { error } = await supabase.auth.signInWithPassword({ email, password: adminPassword });
       if (error) throw error;
       if (mode === "admin") {
         const { error: rpcErr } = await supabase.rpc("bootstrap_fixed_admin" as any);
         if (rpcErr) console.warn("bootstrap_fixed_admin:", rpcErr);
       }
-      toast.success(mode === "admingeral" ? "Bem-vindo, Admin Geral." : "Bem-vindo, admin.");
-      navigate(mode === "admingeral" ? "/admin/geral" : "/admin");
+      toast.success(
+        mode === "admingeral" ? "Bem-vindo, Admin Geral."
+        : mode === "jeovashammah" ? "Bem-vindo, Jeová Shammah!"
+        : "Bem-vindo, admin."
+      );
+      navigate(
+        mode === "admingeral" ? "/admin/geral"
+        : mode === "jeovashammah" ? "/admin/documentos"
+        : "/admin"
+      );
     } catch {
       toast.error("Credenciais inválidas.");
     } finally {
@@ -140,11 +151,14 @@ const Login = () => {
               : "Una-se à corrente de oração"}
           </p>
 
-          {(mode === "admin" || mode === "admingeral") ? (
+          {(mode === "admin" || mode === "admingeral" || mode === "jeovashammah") ? (
             <form className="space-y-4" onSubmit={adminSubmit}>
               <div className="space-y-1.5">
                 <Label>Usuário</Label>
-                <Input value={mode === "admingeral" ? "Admingeral" : "admin"} disabled className="glass border-border/60" />
+                <Input
+                value={mode === "admingeral" ? "Admingeral" : mode === "jeovashammah" ? "Jeova" : "admin"}
+                disabled className="glass border-border/60"
+              />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="adminPassword">Senha</Label>
@@ -160,7 +174,10 @@ const Login = () => {
                 />
               </div>
               <Button type="submit" disabled={loading} className="w-full bg-gradient-gold text-secondary-foreground shadow-glow h-11">
-                {loading ? "Aguarde…" : mode === "admingeral" ? "Entrar como Admin Geral" : "Entrar como admin"}
+                {loading ? "Aguarde…"
+                : mode === "admingeral" ? "Entrar como Admin Geral"
+                : mode === "jeovashammah" ? "Entrar como Jeová Shammah"
+                : "Entrar como admin"}
               </Button>
             </form>
           ) : (
@@ -242,7 +259,7 @@ const Login = () => {
           )}
 
           <p className="text-center text-sm text-muted-foreground mt-6">
-            {(mode === "admin" || mode === "admingeral") ? (
+            {(mode === "admin" || mode === "admingeral" || mode === "jeovashammah") ? (
               <button onClick={() => setMode("login")} className="text-secondary hover:underline font-medium">
                 Voltar ao login normal
               </button>
@@ -265,6 +282,9 @@ const Login = () => {
               </button>
               <button onClick={() => setMode("admingeral")} className="hover:text-foreground underline">
                 Admin Geral
+              </button>
+              <button onClick={() => setMode("jeovashammah")} className="hover:text-foreground underline">
+                Jeová Shammah
               </button>
             </p>
           )}

@@ -181,6 +181,20 @@ Deno.serve(async (req) => {
 
   const fileBytes = new Uint8Array(await file.arrayBuffer());
 
+  // Detecta church_id: líderes têm o seu automaticamente; admin global usa o do form
+  let churchId: string | null = null;
+  const { data: leaderRole } = await supa
+    .from("user_roles")
+    .select("church_id")
+    .eq("user_id", user.id)
+    .eq("role", "leader")
+    .maybeSingle();
+  if (leaderRole?.church_id) {
+    churchId = leaderRole.church_id;
+  } else {
+    churchId = (formData.get("church_id") as string | null) || null;
+  }
+
   try {
     const token = await getAccessToken();
     const fileId = await driveUpload(token, file.name, file.type, fileBytes, folderId);
@@ -199,6 +213,7 @@ Deno.serve(async (req) => {
         mime_type: file.type,
         size_bytes: fileBytes.length,
         uploaded_by: user.id,
+        church_id: churchId,
       })
       .select()
       .single();
