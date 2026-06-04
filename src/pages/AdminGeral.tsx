@@ -401,6 +401,24 @@ const AdminGeral = () => {
           </div>
         </div>
 
+        {/* ── Membros / Admins ─────────────────────────────────────────── */}
+        <div className="glass rounded-2xl p-8 mb-6">
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-xl bg-secondary/15 border border-secondary/30 flex items-center justify-center shrink-0">
+                <User className="h-5 w-5 text-secondary" />
+              </div>
+              <div>
+                <p className="font-serif text-xl">Membros e admins</p>
+                <p className="text-sm text-muted-foreground">Gerencie papéis e permissões dos membros.</p>
+              </div>
+            </div>
+            <Button asChild variant="outline" className="glass border-secondary/30 shrink-0">
+              <Link to="/admin/membros">Abrir</Link>
+            </Button>
+          </div>
+        </div>
+
         {/* ── Pastores / Admins de Igreja ───────────────────────────────── */}
         <div className="glass rounded-2xl p-8 space-y-5">
           <div className="flex items-center gap-3 mb-2">
