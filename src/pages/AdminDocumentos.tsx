@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  ArrowLeft, Copy, ExternalLink, FileText, Loader2, Plus, Trash2, Upload,
+  ArrowLeft, Building2, Copy, ExternalLink, FileText, Loader2, Plus, Trash2, Upload,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Header } from "@/components/Header";
@@ -191,25 +191,47 @@ const AdminDocumentos = () => {
           {leaderChurchId ? (
             <div className="space-y-1.5">
               <Label>Alvo de Oração</Label>
-              <div className="flex items-center gap-2 rounded-md border border-secondary/40 bg-secondary/10 px-3 py-2">
-                <FileText className="h-4 w-4 text-secondary shrink-0" />
+              <div className="flex items-center gap-3 rounded-xl border border-secondary/40 bg-secondary/10 px-4 py-3">
+                <div className="h-8 w-8 rounded-lg bg-secondary/20 border border-secondary/30 flex items-center justify-center shrink-0">
+                  <Building2 className="h-4 w-4 text-secondary" />
+                </div>
                 <span className="text-sm font-medium">{leaderChurchName}</span>
               </div>
             </div>
           ) : (
-            <div className="space-y-1.5">
-              <Label htmlFor="church_sel">Igreja de destino</Label>
-              <select
-                id="church_sel"
-                value={selectedChurchId}
-                onChange={(e) => setSelectedChurchId(e.target.value)}
-                className="w-full rounded-md border border-border/60 bg-background/40 px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-secondary/40"
-              >
-                <option value="">Selecione a igreja…</option>
-                {churches.map((c) => (
-                  <option key={c.id} value={c.id}>{c.short_name ?? c.name}</option>
-                ))}
-              </select>
+            <div className="space-y-2">
+              <Label>Igreja de destino</Label>
+              <div className="grid gap-2">
+                {churches.map((c) => {
+                  const active = selectedChurchId === c.id;
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => setSelectedChurchId(c.id)}
+                      className={`flex items-center gap-3 rounded-xl border px-4 py-3 text-left transition-all ${
+                        active
+                          ? "border-secondary/60 bg-secondary/10 shadow-glow"
+                          : "border-border/50 bg-background/20 hover:border-secondary/30 hover:bg-secondary/5"
+                      }`}
+                    >
+                      <div className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 border transition-colors ${
+                        active
+                          ? "bg-secondary/25 border-secondary/50"
+                          : "bg-background/40 border-border/40"
+                      }`}>
+                        <Building2 className={`h-4 w-4 transition-colors ${active ? "text-secondary" : "text-muted-foreground"}`} />
+                      </div>
+                      <span className={`text-sm font-medium transition-colors ${active ? "text-foreground" : "text-muted-foreground"}`}>
+                        {c.short_name ?? c.name}
+                      </span>
+                      {active && (
+                        <div className="ml-auto h-2 w-2 rounded-full bg-secondary shadow-glow shrink-0" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           )}
 
