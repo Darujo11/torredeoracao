@@ -40,6 +40,8 @@ const Admin = () => {
   const [sending, setSending] = useState(false);
   const [loading, setLoading] = useState(true);
   const [reports, setReports] = useState<CommunityReport[]>([]);
+  const [webhookAvisoUrl, setWebhookAvisoUrl] = useState<string>("");
+  const [adminChurch, setAdminChurch] = useState<string>("");
 
   const loadReports = async () => {
     try {
@@ -59,7 +61,29 @@ const Admin = () => {
     catch (e: any) { console.error(e); }
   };
 
-  useEffect(() => { loadSlots(); loadAlerts(); loadReports(); }, []);
+  useEffect(() => {
+    loadSlots();
+    loadAlerts();
+    loadReports();
+
+    // Carrega webhook de avisos e igreja do admin
+    supabase.from("app_settings").select("value").eq("key", "webhook_aviso_url").maybeSingle()
+      .then(({ data }) => { if (data) setWebhookAvisoUrl((data as any).value ?? ""); });
+
+    if (user) {
+      supabase.from("user_roles")
+        .select("church_id, churches(short_name, name)")
+        .eq("user_id", user.id)
+        .eq("role", "leader")
+        .maybeSingle()
+        .then(({ data }) => {
+          if (data?.church_id) {
+            const c = (data as any).churches;
+            setAdminChurch(c?.short_name ?? c?.name ?? "");
+          }
+        });
+    }
+  }, [user]);
 
   useEffect(() => {
     const debounced = (() => {
@@ -113,6 +137,21 @@ const Admin = () => {
         message: finalMsg,
         emptySlotIndexes: empty.map((s) => s.index),
       });
+
+      // Dispara webhook de aviso (não bloqueia em caso de falha)
+      if (webhookAvisoUrl) {
+        fetch(webhookAvisoUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            evento: "aviso",
+            mensagem: finalMsg,
+            igreja: adminChurch || "Geral",
+            timestamp: new Date().toISOString(),
+          }),
+        }).catch(() => {});
+      }
+
       toast.success("Mobilização enviada a todos os intercessores 🔥");
       setMessage("");
       loadAlerts();
