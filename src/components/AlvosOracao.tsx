@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 interface Alvo {
   church_id: string;
   church_short: string;
+  sort_order: number;
   drive_link: string;
 }
 
@@ -14,7 +15,7 @@ export const AlvosOracao = () => {
   const load = async () => {
     const { data } = await supabase
       .from("documents")
-      .select("church_id, drive_link, created_at, churches(short_name, name)")
+      .select("church_id, drive_link, created_at, churches(short_name, name, sort_order)")
       .not("church_id", "is", null)
       .order("created_at", { ascending: false });
 
@@ -28,9 +29,11 @@ export const AlvosOracao = () => {
       result.push({
         church_id: d.church_id,
         church_short: d.churches?.short_name ?? d.churches?.name ?? "",
+        sort_order: d.churches?.sort_order ?? 99,
         drive_link: d.drive_link,
       });
     }
+    result.sort((a, b) => a.sort_order - b.sort_order);
     setAlvos(result);
   };
 
