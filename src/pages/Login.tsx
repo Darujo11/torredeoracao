@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Flame } from "lucide-react";
+import { Eye, EyeOff, Flame } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -32,6 +32,8 @@ const Login = () => {
   const [loading, setLoading] = useState(false);
   const [form, setForm] = useState({ name: "", phone: "", password: "", churchId: "" });
   const [adminPassword, setAdminPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showAdminPassword, setShowAdminPassword] = useState(false);
   const [churches, setChurches] = useState<Church[]>([]);
 
   useEffect(() => {
@@ -162,16 +164,26 @@ const Login = () => {
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="adminPassword">Senha</Label>
-                <Input
-                  id="adminPassword"
-                  type="password"
-                  autoComplete="current-password"
-                  placeholder="••••••••"
-                  value={adminPassword}
-                  onChange={(e) => setAdminPassword(e.target.value)}
-                  className="glass border-border/60"
-                  required
-                />
+                <div className="relative">
+                  <Input
+                    id="adminPassword"
+                    type={showAdminPassword ? "text" : "password"}
+                    autoComplete="current-password"
+                    placeholder="••••••••"
+                    value={adminPassword}
+                    onChange={(e) => setAdminPassword(e.target.value)}
+                    className="glass border-border/60 pr-10"
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowAdminPassword((v) => !v)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                    tabIndex={-1}
+                  >
+                    {showAdminPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
               </div>
               <Button type="submit" disabled={loading} className="w-full bg-gradient-gold text-secondary-foreground shadow-glow h-11">
                 {loading ? "Aguarde…"
@@ -239,17 +251,27 @@ const Login = () => {
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="password">Senha</Label>
-                <Input
-                  id="password"
-                  type="password"
-                  autoComplete={mode === "login" ? "current-password" : "new-password"}
-                  placeholder="••••••••"
-                  value={form.password}
-                  onChange={onChange("password")}
-                  className="glass border-border/60"
-                  required
-                  minLength={6}
-                />
+                <div className="relative">
+                  <Input
+                    id="password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete={mode === "login" ? "current-password" : "new-password"}
+                    placeholder="••••••••"
+                    value={form.password}
+                    onChange={onChange("password")}
+                    className="glass border-border/60 pr-10"
+                    required
+                    minLength={6}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                    tabIndex={-1}
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
               </div>
 
               <Button type="submit" disabled={loading} className="w-full bg-gradient-gold text-secondary-foreground shadow-glow h-11">

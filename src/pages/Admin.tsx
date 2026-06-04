@@ -140,6 +140,16 @@ const Admin = () => {
           if (data?.church_id) {
             const c = (data as any).churches;
             setAdminChurch(c?.short_name ?? c?.name ?? "");
+          } else {
+            supabase.from("profiles")
+              .select("church_id, churches(short_name, name)")
+              .eq("id", user.id).maybeSingle()
+              .then(({ data: p }) => {
+                if ((p as any)?.church_id) {
+                  const c = (p as any).churches;
+                  setAdminChurch(c?.short_name ?? c?.name ?? "");
+                }
+              });
           }
         });
     }
@@ -256,7 +266,7 @@ const Admin = () => {
     if (!webhookAvisoUrl.trim()) { toast.error("Salve uma URL primeiro"); return; }
     setTestingWebhookAviso(true);
     try {
-      const res = await fetch(webhookAvisoUrl.trim(), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ evento: "aviso", mensagem: "Mensagem de teste — Torre de Oração", igreja: "VNG", timestamp: new Date().toISOString() }) });
+      const res = await fetch(webhookAvisoUrl.trim(), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ evento: "aviso", mensagem: "Mensagem de teste — Torre de Oração", igreja: adminChurch || "Geral", timestamp: new Date().toISOString() }) });
       if (res.ok) toast.success("Webhook respondeu! Verifique o payload.");
       else toast.warning(`Webhook retornou status ${res.status}`);
     } catch { toast.error("Não foi possível alcançar o webhook"); }

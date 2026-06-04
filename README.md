@@ -251,4 +251,4 @@ A versão atual é definida em [`src/lib/app-version.ts`](src/lib/app-version.ts
 - Na página **/perfil**, logo abaixo do e-mail.
 - No **dropdown de perfil** do header, logo acima do botão "Sair".
 
-Versão atual: **1.4.1**.
+Versão atual: **1.4.2**.

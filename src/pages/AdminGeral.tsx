@@ -76,7 +76,7 @@ const AdminGeral = () => {
         body: JSON.stringify({
           evento: "aviso",
           mensagem: "Mensagem de teste — Torre de Oração",
-          igreja: "VNG",
+          igreja: "Geral",
           timestamp: new Date().toISOString(),
         }),
       });
