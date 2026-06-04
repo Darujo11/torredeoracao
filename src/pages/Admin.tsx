@@ -295,9 +295,23 @@ const Admin = () => {
             <ul className="space-y-3">
               {alerts.map((a) => (
                 <li key={a.id} className="rounded-lg border border-border/60 p-4">
-                  <div className="flex items-baseline justify-between gap-3 mb-1">
-                    <span className="text-sm text-gold">{a.authorName}</span>
-                    <span className="text-xs text-muted-foreground">{a.createdAt}</span>
+                  <div className="flex items-start justify-between gap-3 mb-1">
+                    <div className="flex items-baseline gap-3 min-w-0">
+                      <span className="text-sm text-gold shrink-0">{a.authorName}</span>
+                      <span className="text-xs text-muted-foreground">{a.createdAt}</span>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 w-7 p-0 shrink-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                      onClick={async () => {
+                        await supabase.from("mobilization_alerts").delete().eq("id", a.id);
+                        loadAlerts();
+                      }}
+                      title="Apagar aviso"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
                   </div>
                   <p className="text-sm whitespace-pre-line">{a.message}</p>
                   {a.emptySlotIndexes.length > 0 && (
