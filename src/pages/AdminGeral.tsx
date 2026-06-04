@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  ArrowLeft, Building2, Check, Globe, Loader2, Megaphone, Plus, RefreshCw, Send, Shield, Trash2, User,
+  ArrowLeft, Building2, Check, Globe, Loader2, Megaphone, Plus, RefreshCw, Send, Shield, User,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Header } from "@/components/Header";
