@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  ArrowLeft, Building2, Check, Globe, Loader2, Plus, RefreshCw, Send, Shield, Trash2, User,
+  ArrowLeft, Building2, Check, Globe, Loader2, Megaphone, Plus, RefreshCw, Send, Shield, User,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Header } from "@/components/Header";
@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
+import { SlotDurationManager } from "@/components/admin/SlotDurationManager";
 
 interface Church { id: string; name: string; slug: string; }
 interface PastorAdmin { userId: string; name: string; phone: string; churchName: string; churchId: string; }
@@ -29,15 +30,63 @@ async function callFn(fnName: string, body: unknown) {
 }
 
 const AdminGeral = () => {
-  // ── Webhook ──────────────────────────────────────────────────────────
+  // ── Webhook reservas ─────────────────────────────────────────────────
   const [webhookUrl, setWebhookUrl] = useState("");
   const [savingWebhook, setSavingWebhook] = useState(false);
   const [testingWebhook, setTestingWebhook] = useState(false);
   const [resending, setResending] = useState(false);
 
+  // ── Webhook avisos ────────────────────────────────────────────────────
+  const [webhookAvisoUrl, setWebhookAvisoUrl] = useState("");
+  const [savingWebhookAviso, setSavingWebhookAviso] = useState(false);
+  const [testingWebhookAviso, setTestingWebhookAviso] = useState(false);
+
   const loadWebhook = async () => {
     const { data } = await supabase.from("app_settings").select("value").eq("key", "webhook_url").maybeSingle();
     if (data) setWebhookUrl((data as any).value ?? "");
+  };
+
+  const loadWebhookAviso = async () => {
+    const { data } = await supabase.from("app_settings").select("value").eq("key", "webhook_aviso_url").maybeSingle();
+    if (data) setWebhookAvisoUrl((data as any).value ?? "");
+  };
+
+  const saveWebhookAviso = async () => {
+    if (!webhookAvisoUrl.trim()) { toast.error("Informe uma URL válida"); return; }
+    setSavingWebhookAviso(true);
+    try {
+      const { error } = await supabase.from("app_settings")
+        .upsert({ key: "webhook_aviso_url", value: webhookAvisoUrl.trim(), updated_at: new Date().toISOString() });
+      if (error) throw error;
+      toast.success("Webhook de avisos atualizado");
+    } catch (err: any) {
+      toast.error(err.message ?? "Erro ao salvar");
+    } finally {
+      setSavingWebhookAviso(false);
+    }
+  };
+
+  const testWebhookAviso = async () => {
+    if (!webhookAvisoUrl.trim()) { toast.error("Salve uma URL primeiro"); return; }
+    setTestingWebhookAviso(true);
+    try {
+      const res = await fetch(webhookAvisoUrl.trim(), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          evento: "aviso",
+          mensagem: "Mensagem de teste — Torre de Oração",
+          igreja: "Geral",
+          timestamp: new Date().toISOString(),
+        }),
+      });
+      if (res.ok) toast.success("Webhook respondeu! Verifique o payload.");
+      else toast.warning(`Webhook retornou status ${res.status}`);
+    } catch {
+      toast.error("Não foi possível alcançar o webhook");
+    } finally {
+      setTestingWebhookAviso(false);
+    }
   };
 
   const saveWebhook = async () => {
@@ -192,6 +241,7 @@ const AdminGeral = () => {
 
   useEffect(() => {
     loadWebhook();
+    loadWebhookAviso();
     loadChurches();
     loadPastors();
   }, []);
@@ -251,6 +301,47 @@ const AdminGeral = () => {
           </p>
         </div>
 
+        {/* ── Webhook Avisos ───────────────────────────────────────────── */}
+        <div className="glass rounded-2xl p-8 mb-6 space-y-4">
+          <div className="flex items-center gap-3 mb-2">
+            <div className="h-10 w-10 rounded-xl bg-secondary/15 border border-secondary/30 flex items-center justify-center shrink-0">
+              <Megaphone className="h-5 w-5 text-secondary" />
+            </div>
+            <div>
+              <p className="font-serif text-xl">Webhook de avisos</p>
+              <p className="text-sm text-muted-foreground">URL acionada ao enviar um aviso de mobilização. Recebe mensagem e nome da igreja.</p>
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="webhook_aviso_url">URL do Webhook</Label>
+            <Input
+              id="webhook_aviso_url"
+              value={webhookAvisoUrl}
+              onChange={(e) => setWebhookAvisoUrl(e.target.value)}
+              placeholder="https://n8n.exemplo.com/webhook/aviso"
+              className="glass border-border/60 font-mono text-sm"
+            />
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={saveWebhookAviso} disabled={savingWebhookAviso} className="bg-gradient-gold text-secondary-foreground shadow-glow">
+              {savingWebhookAviso ? <><Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />Salvando…</> : <><Check className="mr-2 h-3.5 w-3.5" />Salvar</>}
+            </Button>
+            <Button onClick={testWebhookAviso} disabled={testingWebhookAviso} variant="outline">
+              {testingWebhookAviso ? <><Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />Testando…</> : <><Send className="mr-2 h-3.5 w-3.5" />Testar</>}
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Payload enviado: <span className="font-mono">evento, mensagem, igreja, timestamp</span>
+          </p>
+        </div>
+
+        {/* ── Duração dos turnos ───────────────────────────────────────── */}
+        <div className="mb-6">
+          <SlotDurationManager />
+        </div>
+
         {/* ── Igrejas ───────────────────────────────────────────────────── */}
         <div className="glass rounded-2xl p-8 mb-6 space-y-5">
           <div className="flex items-center gap-3 mb-2">
@@ -306,6 +397,24 @@ const AdminGeral = () => {
             </div>
             <Button onClick={addChurch} disabled={savingChurch} variant="outline">
               {savingChurch ? <><Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />Adicionando…</> : <><Plus className="mr-2 h-3.5 w-3.5" />Adicionar igreja</>}
+            </Button>
+          </div>
+        </div>
+
+        {/* ── Membros / Admins ─────────────────────────────────────────── */}
+        <div className="glass rounded-2xl p-8 mb-6">
+          <div className="flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-xl bg-secondary/15 border border-secondary/30 flex items-center justify-center shrink-0">
+                <User className="h-5 w-5 text-secondary" />
+              </div>
+              <div>
+                <p className="font-serif text-xl">Membros e admins</p>
+                <p className="text-sm text-muted-foreground">Gerencie papéis e permissões dos membros.</p>
+              </div>
+            </div>
+            <Button asChild variant="outline" className="glass border-secondary/30 shrink-0">
+              <Link to="/admin/membros">Abrir</Link>
             </Button>
           </div>
         </div>
