@@ -18,7 +18,6 @@ import { useSlotDuration } from "@/lib/prayer-settings";
 
 import Admin from "./pages/Admin.tsx";
 import AdminMembros from "./pages/AdminMembros.tsx";
-import AdminWhatsApp from "./pages/AdminWhatsApp.tsx";
 import NotFound from "./pages/NotFound.tsx";
 import Torre from "./pages/Torre.tsx";
 import Dashboard from "./pages/Dashboard.tsx";
@@ -63,7 +62,6 @@ const App = () => (
             <Route path="/perfil" element={<ProtectedRoute><Perfil /></ProtectedRoute>} />
             <Route path="/admin" element={<AdminRoute><Admin /></AdminRoute>} />
             <Route path="/admin/membros" element={<AdminRoute><AdminMembros /></AdminRoute>} />
-            <Route path="/admin/whatsapp" element={<AdminRoute><AdminWhatsApp /></AdminRoute>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
           <Footer />

@@ -17,10 +17,17 @@ import { useInstallPrompt } from "@/hooks/useInstallPrompt";
 import { InstallInstructionsDialog } from "@/components/InstallInstructionsDialog";
 import { APP_VERSION } from "@/lib/app-version";
 
+interface Church {
+  id: string;
+  name: string;
+  slug: string;
+}
+
 interface ProfileRow {
   full_name: string | null;
   avatar_url: string | null;
   phone: string | null;
+  church_id: string | null;
 }
 
 const Perfil = () => {
@@ -29,7 +36,8 @@ const Perfil = () => {
   const navigate = useNavigate();
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const [profile, setProfile] = useState<ProfileRow>({ full_name: "", avatar_url: "", phone: "" });
+  const [profile, setProfile] = useState<ProfileRow>({ full_name: "", avatar_url: "", phone: "", church_id: null });
+  const [churches, setChurches] = useState<Church[]>([]);
   const [email, setEmail] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
   const [savingEmail, setSavingEmail] = useState(false);
@@ -57,6 +65,12 @@ const Perfil = () => {
   const [savingPwd, setSavingPwd] = useState(false);
 
   useEffect(() => {
+    supabase.from("churches").select("id, name, slug").order("name").then(({ data }) => {
+      if (data) setChurches(data as Church[]);
+    });
+  }, []);
+
+  useEffect(() => {
     if (!authLoading && !user) {
       navigate("/login");
       return;
@@ -65,7 +79,7 @@ const Perfil = () => {
     setEmail(user.email ?? "");
     supabase
       .from("profiles")
-      .select("full_name, avatar_url, phone")
+      .select("full_name, avatar_url, phone, church_id")
       .eq("id", user.id)
       .maybeSingle()
       .then(({ data }) => {
@@ -92,7 +106,7 @@ const Perfil = () => {
       const phone = profile.phone?.replace(/\D/g, "") || null;
       const { error } = await supabase
         .from("profiles")
-        .update({ full_name: profile.full_name?.trim() || null, phone })
+        .update({ full_name: profile.full_name?.trim() || null, phone, church_id: profile.church_id || null })
         .eq("id", user.id);
       if (error) throw error;
       toast.success("Perfil atualizado");
@@ -306,6 +320,20 @@ const Perfil = () => {
             <p className="text-xs text-muted-foreground">
               Inclua código do país + DDD. Ex: 5511999999999
             </p>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="church_id">Minha Igreja</Label>
+            <select
+              id="church_id"
+              value={profile.church_id ?? ""}
+              onChange={(e) => setProfile({ ...profile, church_id: e.target.value || null })}
+              className="w-full rounded-md border border-border/60 bg-background/40 px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-secondary/40"
+            >
+              <option value="">Selecione sua igreja…</option>
+              {churches.map((c) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </select>
           </div>
           <Button
             onClick={saveProfile}
