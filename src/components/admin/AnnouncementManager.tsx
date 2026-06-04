@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
-import { Megaphone, Pencil, Trash2, Save, X } from "lucide-react";
+import { Megaphone, Pencil, Trash2, Save, X, Eraser } from "lucide-react";
 
 interface Announcement {
   id: string;
@@ -106,11 +106,25 @@ export const AnnouncementManager = () => {
     toast.success("Aviso apagado.");
   };
 
+  const removeAll = async () => {
+    if (!confirm("Apagar TODOS os avisos do mural? Esta ação não pode ser desfeita.")) return;
+    const { error } = await supabase.from("admin_announcements" as any).delete().neq("id", "00000000-0000-0000-0000-000000000000");
+    if (error) { toast.error(error.message); return; }
+    toast.success("Mural limpo. Nenhum aviso visível para os usuários.");
+  };
+
   return (
     <div className="glass rounded-2xl p-6">
-      <h2 className="font-serif text-2xl mb-4 flex items-center gap-2">
-        <Megaphone className="h-5 w-5 text-secondary" /> Mural de avisos (global)
-      </h2>
+      <div className="flex items-center justify-between gap-3 mb-4">
+        <h2 className="font-serif text-2xl flex items-center gap-2">
+          <Megaphone className="h-5 w-5 text-secondary" /> Mural de avisos (global)
+        </h2>
+        {items.length > 0 && (
+          <Button size="sm" variant="destructive" onClick={removeAll} className="shrink-0">
+            <Eraser className="mr-1.5 h-3.5 w-3.5" /> Limpar mural
+          </Button>
+        )}
+      </div>
       <p className="text-xs text-muted-foreground mb-3">
         Publicações ficam visíveis no topo de todas as páginas para qualquer visitante.
       </p>
