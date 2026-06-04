@@ -18,6 +18,7 @@ import { PrayingNowMural } from "@/components/PrayingNowMural";
 import { VerseRotator } from "@/components/VerseRotator";
 import { AdminAnnouncementBanner } from "@/components/AdminAnnouncementBanner";
 import { MobilizationAlertCard } from "@/components/MobilizationAlertCard";
+import { AlvosOracao } from "@/components/AlvosOracao";
 
 // Faixas do dia (minutos desde 00:00)
 const PERIODS = [
@@ -472,6 +473,7 @@ const Torre = () => {
     <div className="min-h-screen">
       <Header />
       <TorreHero gender={gender} />
+      <AlvosOracao />
       <div className="container px-3 sm:px-6 pt-3">
         <AdminAnnouncementBanner />
       </div>
