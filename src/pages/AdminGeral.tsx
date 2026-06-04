@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  ArrowLeft, Building2, Check, Globe, Loader2, Plus, Send, Shield, Trash2, User,
+  ArrowLeft, Building2, Check, Globe, Loader2, Plus, RefreshCw, Send, Shield, Trash2, User,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Header } from "@/components/Header";
@@ -33,6 +33,7 @@ const AdminGeral = () => {
   const [webhookUrl, setWebhookUrl] = useState("");
   const [savingWebhook, setSavingWebhook] = useState(false);
   const [testingWebhook, setTestingWebhook] = useState(false);
+  const [resending, setResending] = useState(false);
 
   const loadWebhook = async () => {
     const { data } = await supabase.from("app_settings").select("value").eq("key", "webhook_url").maybeSingle();
@@ -58,17 +59,45 @@ const AdminGeral = () => {
     if (!webhookUrl.trim()) { toast.error("Salve uma URL primeiro"); return; }
     setTestingWebhook(true);
     try {
+      // Busca um registro real para o payload de teste
+      const { data } = await supabase.rpc("get_sample_reservation_for_webhook" as any);
+      const sample = (data as any) ?? {
+        evento: "teste",
+        nome: "Intercessor Exemplo",
+        horario: "08:00",
+        whatsapp: "5521999999999",
+        comunidade: "Comunidade Vida Nova",
+        reserva_id: "00000000-0000-0000-0000-000000000000",
+        slot_id: "00000000-0000-0000-0000-000000000000",
+        timestamp: new Date().toISOString(),
+      };
+      sample.evento = "teste";
+      sample.timestamp = new Date().toISOString();
+
       const res = await fetch(webhookUrl.trim(), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ evento: "teste", origem: "Torre de Oração Admin Geral", timestamp: new Date().toISOString() }),
+        body: JSON.stringify(sample),
       });
-      if (res.ok) toast.success("Webhook respondeu com sucesso!");
+      if (res.ok) toast.success("Webhook respondeu! Verifique o payload no n8n.");
       else toast.warning(`Webhook retornou status ${res.status}`);
     } catch {
       toast.error("Não foi possível alcançar o webhook");
     } finally {
       setTestingWebhook(false);
+    }
+  };
+
+  const resendAll = async () => {
+    setResending(true);
+    try {
+      const { data, error } = await supabase.rpc("send_all_reservations_to_webhook" as any);
+      if (error) throw error;
+      toast.success(`${data} reservas reenviadas ao webhook`);
+    } catch (err: any) {
+      toast.error(err.message ?? "Erro ao reenviar");
+    } finally {
+      setResending(false);
     }
   };
 
@@ -206,14 +235,20 @@ const AdminGeral = () => {
             />
           </div>
 
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button onClick={saveWebhook} disabled={savingWebhook} className="bg-gradient-gold text-secondary-foreground shadow-glow">
               {savingWebhook ? <><Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />Salvando…</> : <><Check className="mr-2 h-3.5 w-3.5" />Salvar</>}
             </Button>
             <Button onClick={testWebhook} disabled={testingWebhook} variant="outline">
-              {testingWebhook ? <><Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />Testando…</> : <><Send className="mr-2 h-3.5 w-3.5" />Testar</>}
+              {testingWebhook ? <><Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />Testando…</> : <><Send className="mr-2 h-3.5 w-3.5" />Testar com dado real</>}
+            </Button>
+            <Button onClick={resendAll} disabled={resending} variant="outline">
+              {resending ? <><Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />Enviando…</> : <><RefreshCw className="mr-2 h-3.5 w-3.5" />Reenviar todas as reservas</>}
             </Button>
           </div>
+          <p className="text-xs text-muted-foreground">
+            "Testar" envia um registro real para verificar o formato. "Reenviar todas" dispara os {"{30}"} slots cobertos.
+          </p>
         </div>
 
         {/* ── Igrejas ───────────────────────────────────────────────────── */}
