@@ -65,6 +65,8 @@ export const PrayingNowMural = ({ className }: { className?: string }) => {
 
   const [likes, setLikes] = useState<MuralLike[]>([]);
   const [comments, setComments] = useState<MuralComment[]>([]);
+  // messageId → userIds que curtiram
+  const [messageLikes, setMessageLikes] = useState<Map<string, string[]>>(new Map());
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
@@ -161,22 +163,28 @@ export const PrayingNowMural = ({ className }: { className?: string }) => {
           .limit(500),
       ]);
       if (cancelled) return;
-      setComments(
-        (msgs ?? []).map((r: any) => ({
-          id: r.id,
-          userId: r.user_id,
-          name: r.name,
-          avatar_url: r.avatar_url,
-          text: r.text,
-          ts: new Date(r.created_at).getTime(),
-        })),
-      );
-      setLikes(
-        (lks ?? []).map((r: any) => ({
-          userId: r.user_id,
-          ts: new Date(r.created_at).getTime(),
-        })),
-      );
+      const loadedMsgs = (msgs ?? []).map((r: any) => ({
+        id: r.id, userId: r.user_id, name: r.name,
+        avatar_url: r.avatar_url, text: r.text,
+        ts: new Date(r.created_at).getTime(),
+      }));
+      setComments(loadedMsgs);
+      setLikes((lks ?? []).map((r: any) => ({ userId: r.user_id, ts: new Date(r.created_at).getTime() })));
+
+      // Carrega curtidas por mensagem
+      const msgIds = loadedMsgs.map((m) => m.id);
+      if (msgIds.length > 0) {
+        const { data: mlks } = await supabase
+          .from("mural_message_likes" as any)
+          .select("message_id, user_id")
+          .in("message_id", msgIds);
+        const map = new Map<string, string[]>();
+        for (const r of (mlks ?? []) as any[]) {
+          if (!map.has(r.message_id)) map.set(r.message_id, []);
+          map.get(r.message_id)!.push(r.user_id);
+        }
+        if (!cancelled) setMessageLikes(map);
+      }
     })();
 
     const channel = supabase
@@ -207,6 +215,30 @@ export const PrayingNowMural = ({ className }: { className?: string }) => {
           const ts = row.created_at ? new Date(row.created_at).getTime() : Date.now();
           if (!within24h(ts)) return;
           setLikes((prev) => [...prev, { userId: row.user_id, ts }]);
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "mural_message_likes" },
+        ({ new: row }: any) => {
+          setMessageLikes((prev) => {
+            const next = new Map(prev);
+            const users = next.get(row.message_id) ?? [];
+            if (users.includes(row.user_id)) return prev;
+            next.set(row.message_id, [...users, row.user_id]);
+            return next;
+          });
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "DELETE", schema: "public", table: "mural_message_likes" },
+        ({ old: row }: any) => {
+          setMessageLikes((prev) => {
+            const next = new Map(prev);
+            next.set(row.message_id, (next.get(row.message_id) ?? []).filter((u) => u !== row.user_id));
+            return next;
+          });
         },
       )
       .subscribe();
@@ -276,6 +308,22 @@ export const PrayingNowMural = ({ className }: { className?: string }) => {
       toast.error("Falha ao enviar, tente novamente.");
       lastSentRef.current = 0;
       setDraft(prevDraft);
+    }
+  };
+
+  const toggleMessageLike = async (messageId: string) => {
+    if (!user) { toast.info("Faça login para curtir."); return; }
+    const users = messageLikes.get(messageId) ?? [];
+    const liked = users.includes(user.id);
+    if (liked) {
+      await supabase.from("mural_message_likes" as any).delete()
+        .eq("message_id", messageId).eq("user_id", user.id);
+    } else {
+      const { error } = await supabase.from("mural_message_likes" as any)
+        .insert({ message_id: messageId, user_id: user.id } as any);
+      if (error && !`${error.message}`.toLowerCase().includes("unique")) {
+        toast.error("Falha ao curtir.");
+      }
     }
   };
 
@@ -393,35 +441,51 @@ export const PrayingNowMural = ({ className }: { className?: string }) => {
         const sorted = [...comments].sort((a, b) => b.ts - a.ts);
         const preview = sorted.slice(0, 3);
         const hasMore = sorted.length > 3;
-        const renderItem = (c: MuralComment) => (
-          <div key={c.id} className="flex items-start gap-2 group">
-            <Avatar className="h-7 w-7 shrink-0 border border-flag-green/20">
-              <AvatarImage src={c.avatar_url ?? undefined} />
-              <AvatarFallback className="bg-gradient-gold text-secondary-foreground text-[10px]">
-                {initials(c.name)}
-              </AvatarFallback>
-            </Avatar>
-            <div className="rounded-lg bg-background/60 border border-border/40 px-3 py-1.5 flex-1 min-w-0">
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="text-xs font-medium truncate">
-                  {c.name}{c.userId === user?.id ? " (você)" : ""}
-                </span>
-                <span className="text-[10px] text-muted-foreground shrink-0">{relTime(c.ts)}</span>
+        const renderItem = (c: MuralComment) => {
+          const msgLikeUsers = messageLikes.get(c.id) ?? [];
+          const msgLikedByMe = !!user && msgLikeUsers.includes(user.id);
+          const msgLikeCount = msgLikeUsers.length;
+          return (
+            <div key={c.id} className="flex items-start gap-2 group">
+              <Avatar className="h-7 w-7 shrink-0 border border-flag-green/20">
+                <AvatarImage src={c.avatar_url ?? undefined} />
+                <AvatarFallback className="bg-gradient-gold text-secondary-foreground text-[10px]">
+                  {initials(c.name)}
+                </AvatarFallback>
+              </Avatar>
+              <div className="rounded-lg bg-background/60 border border-border/40 px-3 py-1.5 flex-1 min-w-0">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-xs font-medium truncate">
+                    {c.name}{c.userId === user?.id ? " (você)" : ""}
+                  </span>
+                  <span className="text-[10px] text-muted-foreground shrink-0">{relTime(c.ts)}</span>
+                </div>
+                <p className="text-sm break-words whitespace-pre-wrap">{c.text}</p>
+                <button
+                  onClick={() => toggleMessageLike(c.id)}
+                  className={cn(
+                    "mt-1 flex items-center gap-1 text-[11px] transition-colors",
+                    msgLikedByMe ? "text-flag-green" : "text-muted-foreground hover:text-flag-green",
+                  )}
+                  title={msgLikedByMe ? "Remover amém" : "Amém!"}
+                >
+                  <Heart className={cn("h-3 w-3", msgLikedByMe && "fill-current")} />
+                  {msgLikeCount > 0 && <span className="tabular-nums">{msgLikeCount}</span>}
+                </button>
               </div>
-              <p className="text-sm break-words whitespace-pre-wrap">{c.text}</p>
+              {isAdmin && (
+                <button
+                  onClick={() => adminDeleteComment(c.id)}
+                  className="opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-destructive p-1"
+                  aria-label="Apagar mensagem (admin)"
+                  title="Apagar mensagem (admin)"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              )}
             </div>
-            {isAdmin && (
-              <button
-                onClick={() => adminDeleteComment(c.id)}
-                className="opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-destructive p-1"
-                aria-label="Apagar mensagem (admin)"
-                title="Apagar mensagem (admin)"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
-            )}
-          </div>
-        );
+          );
+        };
 
         return (
           <div className="mt-3 space-y-2">
