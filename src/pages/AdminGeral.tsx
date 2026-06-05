@@ -8,13 +8,12 @@ import { Header } from "@/components/Header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { supabase } from "@/integrations/supabase/client";
+import { supabase, SUPABASE_URL } from "@/integrations/supabase/client";
 import { SlotDurationManager } from "@/components/admin/SlotDurationManager";
 
 interface Church { id: string; name: string; slug: string; }
 interface PastorAdmin { userId: string; name: string; phone: string; churchName: string; churchId: string; }
 
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL ?? "https://jsecszctqyneehonquia.supabase.co";
 
 async function callFn(fnName: string, body: unknown) {
   const { data: { session } } = await supabase.auth.getSession();

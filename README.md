@@ -51,7 +51,6 @@ A Torre de Oração organiza o dia em **turnos de intercessão** (duração conf
 | `/perfil` | `Perfil` | autenticado | dados do usuário, conquistas, versão |
 | `/admin` | `Admin` | admin | mobilização, turnos vagos, duração |
 | `/admin/membros` | `AdminMembros` | admin | gestão de membros e papéis |
-| `/admin/whatsapp` | `AdminWhatsApp` | admin | integração WhatsApp via Evolution API |
 | `/admin/documentos` | `AdminDocumentos` | admin/leader | upload de Alvos de Oração para Google Drive |
 | `/admin/geral` | `AdminGeral` | admingeral | webhooks, igrejas, pastores admins, duração de turnos, anúncios |
 
@@ -122,12 +121,6 @@ Rotas protegidas usam `ProtectedRoute`; rotas de admin usam `AdminRoute` (via `u
 - `MobilizationAlertCard` — alerta de mobilização urgente.
 - `BatonBanner` — campanhas tipo "passar o bastão".
 
-### Integração WhatsApp (Evolution API)
-- Página `/admin/whatsapp` → `src/pages/AdminWhatsApp.tsx`.
-- Edge Function `whatsapp-manager` gerencia envio e filas de mensagens.
-- **Lembretes automáticos** via cron Supabase a cada 5 min, enviados 30 min antes do turno.
-- Placeholders disponíveis: `{{nome}}`, `{{horario}}`, `{{saudacao}}`, `{{telefone}}`, `{{email}}`.
-
 ### Autenticação e papéis
 - **Supabase Auth** via `useAuth` / `AuthProvider`.
 - **Papéis** (`admin`, `leader`, `intercessor`) em tabela `user_roles` com função `has_role` (security definer).
@@ -181,7 +174,7 @@ Consolida todas as ferramentas de administração global:
 **Backend (Supabase)**
 - `@supabase/supabase-js` — Auth, Postgres, Realtime, Storage
 - RLS em todas as tabelas; papéis via tabela `user_roles` + função `has_role` security definer
-- **Edge Functions:** `google-drive-upload`, `whatsapp-manager`, `create-pastor-admin`
+- **Edge Functions:** `google-drive-upload`, `evolution-manager`, `create-pastor-admin`
 - **Integrações externas:** Google Drive (OAuth2 refresh token), Evolution API (WhatsApp)
 
 **Qualidade**
@@ -198,8 +191,7 @@ src/
 │   ├── Torre.tsx         # grade + hero + AlvosOracao
 │   ├── Admin.tsx         # mobilização, turnos vagos
 │   ├── AdminGeral.tsx    # painel Admin Geral (webhooks, igrejas, pastores)
-│   ├── AdminDocumentos.tsx# upload de Alvos de Oração
-│   └── AdminWhatsApp.tsx # integração WhatsApp
+│   └── AdminDocumentos.tsx# upload de Alvos de Oração
 ├── components/
 │   ├── ui/               # primitivos shadcn
 │   ├── admin/            # AnnouncementManager, SlotDurationManager
@@ -222,7 +214,7 @@ src/
 supabase/
 └── functions/
     ├── google-drive-upload/index.ts   # upload para Google Drive
-    ├── whatsapp-manager/index.ts      # envio WhatsApp via Evolution API
+    ├── evolution-manager/index.ts     # gerenciamento de instância WhatsApp (Evolution API)
     └── create-pastor-admin/           # criação de pastor admin
 public/                   # manifest, ícones, vídeos do hero
 scripts/build-verse-pool.ts

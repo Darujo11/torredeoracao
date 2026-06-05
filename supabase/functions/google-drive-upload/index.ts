@@ -1,7 +1,9 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
+const ALLOWED_ORIGIN = Deno.env.get("APP_ORIGIN") ?? "https://torredeoracao.lovable.app";
+
 const CORS = {
-  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, DELETE, OPTIONS",
 };
@@ -77,7 +79,7 @@ async function driveUpload(
 }
 
 async function driveShare(token: string, fileId: string): Promise<void> {
-  await fetch(
+  const res = await fetch(
     `https://www.googleapis.com/drive/v3/files/${fileId}/permissions`,
     {
       method: "POST",
@@ -85,6 +87,9 @@ async function driveShare(token: string, fileId: string): Promise<void> {
       body: JSON.stringify({ role: "reader", type: "anyone" }),
     },
   );
+  if (!res.ok) {
+    throw new Error(`Falha ao tornar arquivo público (${res.status}): ${await res.text()}`);
+  }
 }
 
 async function driveDelete(token: string, fileId: string): Promise<void> {
@@ -182,6 +187,11 @@ Deno.serve(async (req) => {
     return json({ error: "Tipo de arquivo não suportado. Use PDF, DOC ou DOCX." }, 400);
   }
 
+  const MAX_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
+  if (file.size > MAX_FILE_BYTES) {
+    return json({ error: "Arquivo muito grande. O limite é 10 MB." }, 400);
+  }
+
   const fileBytes = new Uint8Array(await file.arrayBuffer());
 
   // Detecta church_id: líderes têm o seu automaticamente; admin global usa o do form
@@ -221,7 +231,10 @@ Deno.serve(async (req) => {
       .select()
       .single();
 
-    if (dbErr) throw new Error(dbErr.message);
+    if (dbErr) {
+      try { await driveDelete(token, fileId); } catch (_) {}
+      throw new Error(dbErr.message);
+    }
 
     // Mantém sempre o link mais recente por igreja em documentos_links
     if (churchId) {

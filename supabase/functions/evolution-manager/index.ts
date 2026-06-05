@@ -1,7 +1,14 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+type ChurchInfo = { slug: string | null; short_name: string | null; name: string | null };
+type RoleRow    = { church_id: string | null; churches: ChurchInfo | null };
+type ProfileRow = { church_id: string | null; churches: ChurchInfo | null };
+type UserRoleRow = { role: string };
+
+const ALLOWED_ORIGIN = Deno.env.get("APP_ORIGIN") ?? "https://torredeoracao.lovable.app";
 
 const CORS = {
-  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, GET, DELETE, OPTIONS",
 };
@@ -27,29 +34,33 @@ function slugify(s: string): string {
     .replace(/^-|-$/g, "");
 }
 
-async function getInstanceName(supa: any, userId: string): Promise<string | null> {
+async function getInstanceName(supa: SupabaseClient, userId: string): Promise<string | null> {
   // Try leader role first
-  const { data: role } = await supa
+  const { data: role, error: roleErr } = await supa
     .from("user_roles")
     .select("church_id, churches(slug, short_name, name)")
     .eq("user_id", userId)
     .eq("role", "leader")
-    .maybeSingle();
+    .maybeSingle() as { data: RoleRow | null; error: { message: string } | null };
 
-  const rc = (role as any)?.churches;
+  if (roleErr) throw new Error(`Erro ao buscar role do usuário: ${roleErr.message}`);
+
+  const rc = role?.churches;
   if (rc) {
     const id = rc.slug ?? slugify(rc.short_name ?? rc.name ?? "");
     if (id) return id;
   }
 
   // Fallback: profile church
-  const { data: profile } = await supa
+  const { data: profile, error: profileErr } = await supa
     .from("profiles")
     .select("church_id, churches(slug, short_name, name)")
     .eq("id", userId)
-    .maybeSingle();
+    .maybeSingle() as { data: ProfileRow | null; error: { message: string } | null };
 
-  const pc = (profile as any)?.churches;
+  if (profileErr) throw new Error(`Erro ao buscar perfil do usuário: ${profileErr.message}`);
+
+  const pc = profile?.churches;
   if (pc) {
     const id = pc.slug ?? slugify(pc.short_name ?? pc.name ?? "");
     if (id) return id;
@@ -79,12 +90,18 @@ Deno.serve(async (req) => {
     .from("user_roles")
     .select("role")
     .eq("user_id", user.id);
-  const roleNames = ((roles ?? []) as any[]).map((r) => r.role);
+  const roleNames = ((roles ?? []) as UserRoleRow[]).map((r) => r.role);
   if (!roleNames.includes("admin") && !roleNames.includes("leader")) {
     return json({ error: "Permissão insuficiente" }, 403);
   }
 
-  const instanceName = await getInstanceName(supa, user.id);
+  let instanceName: string | null;
+  try {
+    instanceName = await getInstanceName(supa, user.id);
+  } catch (e: unknown) {
+    const msg = e instanceof Error ? e.message : "Erro ao buscar configuração da igreja";
+    return json({ error: msg }, 500);
+  }
   if (!instanceName) return json({ error: "Nenhuma igreja vinculada a este admin" }, 400);
 
   const url = new URL(req.url);

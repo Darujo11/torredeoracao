@@ -110,6 +110,10 @@ export async function fetchPrayerDaysSet(userId: string, sinceDays = 60): Promis
 export function jointStreak(myDays: Set<string>, theirDays: Set<string>): number {
   let streak = 0;
   const cursor = new Date();
+  // Se algum dos dois ainda não orou hoje, recua para ontem para não zerar streak ativo
+  if (!myDays.has(cursor.toDateString()) || !theirDays.has(cursor.toDateString())) {
+    cursor.setDate(cursor.getDate() - 1);
+  }
   while (myDays.has(cursor.toDateString()) && theirDays.has(cursor.toDateString())) {
     streak++;
     cursor.setDate(cursor.getDate() - 1);
