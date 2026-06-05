@@ -455,18 +455,18 @@ const Dashboard = () => {
                   <DialogDescription asChild>
                     <div className="space-y-3 mt-1">
                       {A.earned ? (
-                        <div className="flex items-center justify-center gap-2 text-sm font-medium text-flag-green">
-                          <Check className="h-4 w-4" />
-                          Conquista desbloqueada!
+                        <div>
+                          <div className="flex items-center justify-center gap-2 text-sm font-medium text-flag-green">
+                            <Check className="h-4 w-4" />
+                            Conquista desbloqueada!
+                          </div>
+                          <p className="text-xs text-muted-foreground mt-2 text-center">{A.description}</p>
                         </div>
                       ) : (
                         <div className="rounded-xl border border-border/50 bg-background/30 px-4 py-3 text-left">
                           <p className="text-[10px] uppercase tracking-[0.2em] text-secondary/70 mb-1">Como conquistar</p>
                           <p className="text-sm text-foreground">{A.description}</p>
                         </div>
-                      )}
-                      {A.earned && A.criterion && (
-                        <p className="text-xs text-muted-foreground">{A.description}</p>
                       )}
                     </div>
                   </DialogDescription>
@@ -491,18 +491,6 @@ const StatCard = ({ icon: Icon, label, value, fullLabel, fullValue }: any) => (
       <span className="sm:hidden">{label}</span>
       <span className="hidden sm:inline">{fullLabel ?? label}</span>
     </p>
-  </div>
-);
-
-const Badge = ({ title, desc, earned }: { title: string; desc: string; earned?: boolean }) => (
-  <div className={`flex items-center gap-3 p-3 rounded-lg ${earned ? "bg-secondary/10 border border-secondary/30" : "opacity-50"}`}>
-    <div className={`h-10 w-10 rounded-full flex items-center justify-center ${earned ? "bg-gradient-gold" : "bg-muted"}`}>
-      <Trophy className={`h-5 w-5 ${earned ? "text-secondary-foreground" : "text-muted-foreground"}`} />
-    </div>
-    <div className="flex-1">
-      <p className="font-medium">{title}</p>
-      <p className="text-xs text-muted-foreground">{desc}</p>
-    </div>
   </div>
 );
 
