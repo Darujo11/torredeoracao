@@ -71,6 +71,10 @@ export const PrayingNowMural = ({ className }: { className?: string }) => {
   const [sending, setSending] = useState(false);
   const [, forceTick] = useState(0);
   const lastSentRef = useRef(0);
+
+  const userId = user?.id ?? null;
+  const profileName = profile?.name ?? null;
+  const profileAvatarUrl = profile?.avatar_url ?? null;
   const chatScrollRef = useRef<HTMLDivElement | null>(null);
 
   const scrollToBottom = useCallback((smooth = false) => {
@@ -96,11 +100,11 @@ export const PrayingNowMural = ({ className }: { className?: string }) => {
 
   // Carrega perfil (uma vez por usuário)
   useEffect(() => {
-    if (!user) return;
+    if (!userId) return;
     supabase
       .from("profiles")
       .select("full_name, avatar_url, phone")
-      .eq("id", user.id)
+      .eq("id", userId)
       .maybeSingle()
       .then(({ data }) => {
         const d = data as { full_name: string | null; avatar_url: string | null; phone: string | null } | null;
@@ -112,12 +116,12 @@ export const PrayingNowMural = ({ className }: { className?: string }) => {
           avatar_url: d.avatar_url ?? null,
         });
       });
-  }, [user?.id]);
+  }, [userId]);
 
   // Presença em tempo real
   useEffect(() => {
     const channel = supabase.channel(`presence:slot:${slotIdx}`, {
-      config: { presence: { key: user?.id ?? `anon-${Math.random().toString(36).slice(2, 10)}` } },
+      config: { presence: { key: userId ?? `anon-${Math.random().toString(36).slice(2, 10)}` } },
     });
 
     channel.on("presence", { event: "sync" }, () => {
@@ -131,11 +135,11 @@ export const PrayingNowMural = ({ className }: { className?: string }) => {
     let trackTimer: ReturnType<typeof setTimeout> | null = null;
     channel.subscribe(async (status) => {
       if (status !== "SUBSCRIBED") return;
-      if (iAmIn && user && profile) {
+      if (iAmIn && userId && profileName) {
         await channel.track({
-          user_id: user.id,
-          name: profile.name,
-          avatar_url: profile.avatar_url,
+          user_id: userId,
+          name: profileName,
+          avatar_url: profileAvatarUrl,
           joined_at: Date.now(),
         } as Presence);
         trackTimer = setTimeout(() => {
@@ -149,7 +153,7 @@ export const PrayingNowMural = ({ className }: { className?: string }) => {
       if (trackTimer) clearTimeout(trackTimer);
       supabase.removeChannel(channel);
     };
-  }, [slotIdx, iAmIn, user?.id, profile?.name]);
+  }, [slotIdx, iAmIn, userId, profileName, profileAvatarUrl]);
 
   // Mensagens + curtidas das últimas 24h + subscriptions em tempo real
   useEffect(() => {
@@ -355,9 +359,9 @@ export const PrayingNowMural = ({ className }: { className?: string }) => {
   // Auto opt-in se já consentiu antes
   useEffect(() => {
     try {
-      if (localStorage.getItem(OPT_IN_KEY) === "1" && user && profile) setIAmIn(true);
+      if (localStorage.getItem(OPT_IN_KEY) === "1" && userId && profileName) setIAmIn(true);
     } catch { /* ignore */ }
-  }, [user?.id, profile?.name]);
+  }, [userId, profileName]);
 
   const time = formatSlotTime(slotIdx * getSlotDuration());
 
