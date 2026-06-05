@@ -19,25 +19,43 @@ function evoHeaders(apiKey: string) {
   return { "apikey": apiKey, "Content-Type": "application/json" };
 }
 
+function slugify(s: string): string {
+  return s
+    .toLowerCase()
+    .normalize("NFD").replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
 async function getInstanceName(supa: any, userId: string): Promise<string | null> {
   // Try leader role first
   const { data: role } = await supa
     .from("user_roles")
-    .select("church_id, churches(slug)")
+    .select("church_id, churches(slug, short_name, name)")
     .eq("user_id", userId)
     .eq("role", "leader")
     .maybeSingle();
 
-  if ((role as any)?.churches?.slug) return (role as any).churches.slug;
+  const rc = (role as any)?.churches;
+  if (rc) {
+    const id = rc.slug ?? slugify(rc.short_name ?? rc.name ?? "");
+    if (id) return id;
+  }
 
   // Fallback: profile church
   const { data: profile } = await supa
     .from("profiles")
-    .select("church_id, churches(slug)")
+    .select("church_id, churches(slug, short_name, name)")
     .eq("id", userId)
     .maybeSingle();
 
-  return (profile as any)?.churches?.slug ?? null;
+  const pc = (profile as any)?.churches;
+  if (pc) {
+    const id = pc.slug ?? slugify(pc.short_name ?? pc.name ?? "");
+    if (id) return id;
+  }
+
+  return null;
 }
 
 Deno.serve(async (req) => {
@@ -51,14 +69,12 @@ Deno.serve(async (req) => {
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
   );
 
-  // Autenticar usuário
   const authHeader = req.headers.get("authorization") ?? "";
   const { data: { user }, error: authErr } = await supa.auth.getUser(
     authHeader.replace("Bearer ", ""),
   );
   if (authErr || !user) return json({ error: "Não autorizado" }, 401);
 
-  // Verificar papel admin ou leader
   const { data: roles } = await supa
     .from("user_roles")
     .select("role")
@@ -68,7 +84,6 @@ Deno.serve(async (req) => {
     return json({ error: "Permissão insuficiente" }, 403);
   }
 
-  // Obter nome da instância (slug da igreja)
   const instanceName = await getInstanceName(supa, user.id);
   if (!instanceName) return json({ error: "Nenhuma igreja vinculada a este admin" }, 400);
 
@@ -82,6 +97,10 @@ Deno.serve(async (req) => {
         `${EVOLUTION_URL}/instance/connectionState/${instanceName}`,
         { headers: evoHeaders(apiKey) },
       );
+      // Resposta não-OK (ex: 404 = instância não existe) → estado not-found, sem erro
+      if (!res.ok) {
+        return json({ instanceName, instance: { state: "not-found" } });
+      }
       const data = await res.json();
       return json({ instanceName, ...data });
     } catch {
@@ -101,7 +120,8 @@ Deno.serve(async (req) => {
       }),
     });
     const data = await res.json();
-    return json({ instanceName, ...data }, res.ok ? 200 : res.status);
+    if (!res.ok) return json({ error: data?.message ?? "Falha ao criar instância" });
+    return json({ instanceName, ...data });
   }
 
   // ── QRCODE ─────────────────────────────────────────────────────────────
@@ -111,7 +131,8 @@ Deno.serve(async (req) => {
       { headers: evoHeaders(apiKey) },
     );
     const data = await res.json();
-    return json({ instanceName, ...data }, res.ok ? 200 : res.status);
+    if (!res.ok) return json({ error: data?.message ?? "QR code indisponível" });
+    return json({ instanceName, ...data });
   }
 
   // ── PAIRING CODE ───────────────────────────────────────────────────────
@@ -128,7 +149,8 @@ Deno.serve(async (req) => {
       },
     );
     const data = await res.json();
-    return json({ instanceName, ...data }, res.ok ? 200 : res.status);
+    if (!res.ok) return json({ error: data?.message ?? "Falha ao gerar código" });
+    return json({ instanceName, ...data });
   }
 
   // ── DISCONNECT / DELETE ────────────────────────────────────────────────
@@ -138,7 +160,7 @@ Deno.serve(async (req) => {
       { method: "DELETE", headers: evoHeaders(apiKey) },
     );
     const data = await res.json().catch(() => ({}));
-    return json({ instanceName, ...data }, res.ok ? 200 : res.status);
+    return json({ instanceName, ...data });
   }
 
   return json({ error: "Ação desconhecida" }, 400);
