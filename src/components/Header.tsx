@@ -20,6 +20,10 @@ import { InstallAppMenuItem } from "@/components/InstallAppMenuItem";
 import { RefreshAppMenuItem } from "@/components/RefreshAppMenuItem";
 import { APP_VERSION } from "@/lib/app-version";
 
+// Cache de módulo: persiste enquanto a aba estiver aberta, sobrevive a remontagens do Header
+type ProfileCache = { full_name: string | null; avatar_url: string | null };
+const profileCache = new Map<string, ProfileCache>();
+
 const baseLinks = [
   { to: "/torre", label: "Torre 24h" },
   { to: "/pedidos", label: "Pedidos" },
@@ -34,20 +38,31 @@ export const Header = () => {
   const { isAdmin } = useUserRole();
   const navigate = useNavigate();
   const links = isAdmin ? [...baseLinks, { to: "/admin", label: "Admin" }] : baseLinks;
-  const [profile, setProfile] = useState<{ full_name: string | null; avatar_url: string | null } | null>(null);
+  const [profile, setProfile] = useState<ProfileCache | null>(
+    () => (user ? (profileCache.get(user.id) ?? null) : null)
+  );
 
   useEffect(() => {
     if (!user) {
       setProfile(null);
       return;
     }
+    // Aplica cache imediatamente para evitar flash de "I" antes da query retornar
+    const cached = profileCache.get(user.id);
+    if (cached) setProfile(cached);
+
     supabase
       .from("profiles")
       .select("full_name, avatar_url")
       .eq("id", user.id)
       .maybeSingle()
-      .then(({ data }) => setProfile(data as any));
-  }, [user]);
+      .then(({ data }) => {
+        if (data) {
+          profileCache.set(user.id, data);
+          setProfile(data);
+        }
+      });
+  }, [user?.id]);
 
   const phoneDigits = (user?.email ?? "").split("@")[0].replace(/\D/g, "");
   const rawName = profile?.full_name ?? "";

@@ -8,16 +8,28 @@ import { fetchUserStreak } from "@/lib/prayer-data";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { progressToNext } from "@/lib/streak-milestones";
 
+type StreakCache = { streak: number; prayedToday: boolean };
+const streakCache = new Map<string, StreakCache>();
+
 export const StreakFlame = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [prayedToday, setPrayedToday] = useState(false);
-  const [streak, setStreak] = useState(0);
+  const [prayedToday, setPrayedToday] = useState<boolean>(
+    () => (user ? (streakCache.get(user.id)?.prayedToday ?? false) : false)
+  );
+  const [streak, setStreak] = useState<number>(
+    () => (user ? (streakCache.get(user.id)?.streak ?? 0) : 0)
+  );
   const [igniting, setIgniting] = useState(false);
   const prevPrayed = useRef(false);
 
   const load = useCallback(async () => {
     if (!user) { setPrayedToday(false); setStreak(0); return; }
+    const cached = streakCache.get(user.id);
+    if (cached) {
+      setPrayedToday(cached.prayedToday);
+      setStreak(cached.streak);
+    }
     const startOfDay = new Date();
     startOfDay.setHours(0, 0, 0, 0);
     const [{ count }, s] = await Promise.all([
@@ -34,9 +46,10 @@ export const StreakFlame = () => {
       setTimeout(() => setIgniting(false), 900);
     }
     prevPrayed.current = next;
+    streakCache.set(user.id, { streak: s, prayedToday: next });
     setPrayedToday(next);
     setStreak(s);
-  }, [user]);
+  }, [user?.id]);
 
   useEffect(() => { load(); }, [load]);
 
