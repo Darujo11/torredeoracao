@@ -229,7 +229,10 @@ Deno.serve(async (req) => {
       .select()
       .single();
 
-    if (dbErr) throw new Error(dbErr.message);
+    if (dbErr) {
+      try { await driveDelete(token, fileId); } catch (_) {}
+      throw new Error(dbErr.message);
+    }
 
     // Mantém sempre o link mais recente por igreja em documentos_links
     if (churchId) {
