@@ -1,4 +1,9 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+type ChurchInfo = { slug: string | null; short_name: string | null; name: string | null };
+type RoleRow    = { church_id: string | null; churches: ChurchInfo | null };
+type ProfileRow = { church_id: string | null; churches: ChurchInfo | null };
+type UserRoleRow = { role: string };
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -27,18 +32,18 @@ function slugify(s: string): string {
     .replace(/^-|-$/g, "");
 }
 
-async function getInstanceName(supa: any, userId: string): Promise<string | null> {
+async function getInstanceName(supa: SupabaseClient, userId: string): Promise<string | null> {
   // Try leader role first
   const { data: role, error: roleErr } = await supa
     .from("user_roles")
     .select("church_id, churches(slug, short_name, name)")
     .eq("user_id", userId)
     .eq("role", "leader")
-    .maybeSingle();
+    .maybeSingle() as { data: RoleRow | null; error: { message: string } | null };
 
   if (roleErr) throw new Error(`Erro ao buscar role do usuário: ${roleErr.message}`);
 
-  const rc = (role as any)?.churches;
+  const rc = role?.churches;
   if (rc) {
     const id = rc.slug ?? slugify(rc.short_name ?? rc.name ?? "");
     if (id) return id;
@@ -49,11 +54,11 @@ async function getInstanceName(supa: any, userId: string): Promise<string | null
     .from("profiles")
     .select("church_id, churches(slug, short_name, name)")
     .eq("id", userId)
-    .maybeSingle();
+    .maybeSingle() as { data: ProfileRow | null; error: { message: string } | null };
 
   if (profileErr) throw new Error(`Erro ao buscar perfil do usuário: ${profileErr.message}`);
 
-  const pc = (profile as any)?.churches;
+  const pc = profile?.churches;
   if (pc) {
     const id = pc.slug ?? slugify(pc.short_name ?? pc.name ?? "");
     if (id) return id;
@@ -83,7 +88,7 @@ Deno.serve(async (req) => {
     .from("user_roles")
     .select("role")
     .eq("user_id", user.id);
-  const roleNames = ((roles ?? []) as any[]).map((r) => r.role);
+  const roleNames = ((roles ?? []) as UserRoleRow[]).map((r) => r.role);
   if (!roleNames.includes("admin") && !roleNames.includes("leader")) {
     return json({ error: "Permissão insuficiente" }, 403);
   }
