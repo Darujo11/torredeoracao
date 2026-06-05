@@ -32,7 +32,14 @@ import Checkin from "./pages/Checkin.tsx";
 import Biblia from "./pages/Biblia.tsx";
 import Avisos from "./pages/Avisos.tsx";
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 60_000,
+      refetchOnWindowFocus: false,
+    },
+  },
+});
 
 const SettingsBootstrap = () => {
   useSlotDuration();

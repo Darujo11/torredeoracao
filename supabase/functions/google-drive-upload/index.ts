@@ -182,6 +182,11 @@ Deno.serve(async (req) => {
     return json({ error: "Tipo de arquivo não suportado. Use PDF, DOC ou DOCX." }, 400);
   }
 
+  const MAX_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
+  if (file.size > MAX_FILE_BYTES) {
+    return json({ error: "Arquivo muito grande. O limite é 10 MB." }, 400);
+  }
+
   const fileBytes = new Uint8Array(await file.arrayBuffer());
 
   // Detecta church_id: líderes têm o seu automaticamente; admin global usa o do form
