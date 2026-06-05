@@ -29,12 +29,14 @@ function slugify(s: string): string {
 
 async function getInstanceName(supa: any, userId: string): Promise<string | null> {
   // Try leader role first
-  const { data: role } = await supa
+  const { data: role, error: roleErr } = await supa
     .from("user_roles")
     .select("church_id, churches(slug, short_name, name)")
     .eq("user_id", userId)
     .eq("role", "leader")
     .maybeSingle();
+
+  if (roleErr) throw new Error(`Erro ao buscar role do usuário: ${roleErr.message}`);
 
   const rc = (role as any)?.churches;
   if (rc) {
@@ -43,11 +45,13 @@ async function getInstanceName(supa: any, userId: string): Promise<string | null
   }
 
   // Fallback: profile church
-  const { data: profile } = await supa
+  const { data: profile, error: profileErr } = await supa
     .from("profiles")
     .select("church_id, churches(slug, short_name, name)")
     .eq("id", userId)
     .maybeSingle();
+
+  if (profileErr) throw new Error(`Erro ao buscar perfil do usuário: ${profileErr.message}`);
 
   const pc = (profile as any)?.churches;
   if (pc) {
@@ -84,7 +88,13 @@ Deno.serve(async (req) => {
     return json({ error: "Permissão insuficiente" }, 403);
   }
 
-  const instanceName = await getInstanceName(supa, user.id);
+  let instanceName: string | null;
+  try {
+    instanceName = await getInstanceName(supa, user.id);
+  } catch (e: unknown) {
+    const msg = e instanceof Error ? e.message : "Erro ao buscar configuração da igreja";
+    return json({ error: msg }, 500);
+  }
   if (!instanceName) return json({ error: "Nenhuma igreja vinculada a este admin" }, 400);
 
   const url = new URL(req.url);

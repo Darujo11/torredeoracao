@@ -77,7 +77,7 @@ async function driveUpload(
 }
 
 async function driveShare(token: string, fileId: string): Promise<void> {
-  await fetch(
+  const res = await fetch(
     `https://www.googleapis.com/drive/v3/files/${fileId}/permissions`,
     {
       method: "POST",
@@ -85,6 +85,9 @@ async function driveShare(token: string, fileId: string): Promise<void> {
       body: JSON.stringify({ role: "reader", type: "anyone" }),
     },
   );
+  if (!res.ok) {
+    throw new Error(`Falha ao tornar arquivo público (${res.status}): ${await res.text()}`);
+  }
 }
 
 async function driveDelete(token: string, fileId: string): Promise<void> {
