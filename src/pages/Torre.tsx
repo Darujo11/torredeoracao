@@ -2,7 +2,7 @@ import { Header } from "@/components/Header";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { currentSlotIndex, fetchPrayedSlotIdsToday, fetchPrayedSlotIdsHistory, fetchSlotsWithReservations, formatSlotTime, reserveSlot, cancelReservation, type PrayedSlotHistoryEntry, type PrayerSlot } from "@/lib/prayer-data";
+import { currentSlotIndex, fetchPrayedSlotIdsToday, fetchPrayedSlotIdsHistory, fetchSlotsWithReservations, formatSlotTime, reserveSlot, cancelReservation, CHURCH_JEOVA_ID, type PrayedSlotHistoryEntry, type PrayerSlot } from "@/lib/prayer-data";
 import { useSlotDuration } from "@/lib/prayer-settings";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
@@ -734,6 +734,12 @@ const SlotButton = memo(function SlotButton({
   const historyTitle = wasPrayedBefore
     ? `Você já orou neste turno ${history!.count} vez${history!.count === 1 ? "" : "es"} — última em ${new Date(history!.lastAt).toLocaleDateString("pt-BR")}`
     : undefined;
+
+  // Determina comunidade dominante para coloração
+  const allJeova = covered && s.intercessors.every((i) => i.churchId === CHURCH_JEOVA_ID);
+  const someJeova = covered && s.intercessors.some((i) => i.churchId === CHURCH_JEOVA_ID);
+  const isJeova = allJeova || (someJeova && !s.intercessors.some((i) => i.churchId && i.churchId !== CHURCH_JEOVA_ID));
+
   return (
     <button
       ref={currentRef}
@@ -746,9 +752,11 @@ const SlotButton = memo(function SlotButton({
           ? "border-flag-green bg-flag-green ring-2 ring-flag-green text-flag-green-foreground shadow-[0_0_28px_hsl(var(--flag-green)/0.7)] animate-pulse-glow"
           : isNow
             ? "border-secondary bg-gradient-gold/20 ring-2 ring-secondary shadow-glow animate-pulse-glow"
-            : covered
-              ? "border-success/30 bg-success/10 hover:border-success/60"
-              : "border-destructive/30 bg-destructive/5 hover:border-destructive/60",
+            : covered && isJeova
+              ? "border-sky-500/40 bg-sky-500/10 hover:border-sky-500/60"
+              : covered
+                ? "border-success/30 bg-success/10 hover:border-success/60"
+                : "border-destructive/30 bg-destructive/5 hover:border-destructive/60",
         isPrayed && covered && !isFlash && !isNow && "border-flag-green bg-flag-green/15 ring-2 ring-flag-green/70 shadow-[0_0_18px_hsl(var(--flag-green)/0.45)]",
       )}
     >
@@ -777,12 +785,15 @@ const SlotButton = memo(function SlotButton({
       )}
       <p className={cn(
         "font-serif text-xs sm:text-sm leading-tight",
-        isFlash ? "text-flag-green-foreground" : isNow ? "text-secondary" : covered && isPrayed ? "text-flag-green" : covered ? "text-foreground" : "text-muted-foreground",
+        isFlash ? "text-flag-green-foreground" : isNow ? "text-secondary" : covered && isPrayed ? "text-flag-green" : covered && isJeova ? "text-sky-400" : covered ? "text-foreground" : "text-muted-foreground",
       )}>
         {formatSlotTime(s.startMinutes)}
       </p>
       {covered ? (
-        <p className="text-[10px] sm:text-[11px] font-medium mt-1 truncate" title={s.intercessors.map((i) => i.name).join(", ")}>
+        <p className={cn(
+          "text-[10px] sm:text-[11px] font-medium mt-1 truncate",
+          !isFlash && !isNow && !isPrayed && isJeova && "text-sky-400",
+        )} title={s.intercessors.map((i) => i.name).join(", ")}>
           {isNow ? `Agora · ${firstName}` : firstName}
           {extra > 0 && <span className="opacity-60"> +{extra}</span>}
         </p>

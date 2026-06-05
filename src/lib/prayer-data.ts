@@ -3,9 +3,12 @@ import { supabase } from "@/integrations/supabase/client";
 
 export type SlotStatus = "covered" | "empty" | "active";
 
+export const CHURCH_JEOVA_ID = "96fff236-efaa-4c9e-88a7-12113cc36db3";
+
 export interface Intercessor {
   id: string;
   name: string;
+  churchId?: string;
 }
 
 export interface PrayerSlot {
@@ -121,23 +124,30 @@ export async function fetchSlotsWithReservations(): Promise<PrayerSlot[]> {
     else missingUserIds.push(uid);
   });
 
+  const churchById = new Map<string, string>();
+
   if (missingUserIds.length > 0) {
     const { data: profiles, error: e3 } = await supabase
       .from("profiles")
-      .select("id, full_name")
+      .select("id, full_name, church_id")
       .in("id", missingUserIds);
     if (e3) console.warn("profiles:", e3);
     (profiles ?? []).forEach((p: any) => {
       const name = p.full_name ?? "Intercessor";
       nameById.set(p.id, name);
       setCachedProfileName(p.id, name);
+      if (p.church_id) churchById.set(p.id, p.church_id);
     });
   }
 
   const byId = new Map<string, Intercessor[]>();
   reservList.forEach((r: any) => {
     const arr = byId.get(r.slot_id) ?? [];
-    arr.push({ id: r.id, name: nameById.get(r.user_id) ?? "Intercessor" });
+    arr.push({
+      id: r.id,
+      name: nameById.get(r.user_id) ?? "Intercessor",
+      churchId: churchById.get(r.user_id),
+    });
     byId.set(r.slot_id, arr);
   });
 
