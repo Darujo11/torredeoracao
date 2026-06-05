@@ -53,18 +53,22 @@ const AdminLembretes = () => {
   // ── Carregar status ─────────────────────────────────────────────────────
   const checkStatus = async (quiet = false) => {
     if (!quiet) setLoadingState(true);
-    const data = await callEvolution("status");
-    if (data.error) {
-      if (!quiet) toast.error(data.error);
+    try {
+      const data = await callEvolution("status");
+      if (data.error) {
+        if (!quiet) toast.error(data.error);
+        setState("not-found");
+        return;
+      }
+      setInstanceName(data.instanceName ?? "");
+      const s: ConnState = data.instance?.state ?? "not-found";
+      setState(s);
+      return s;
+    } catch {
       setState("not-found");
-      setLoadingState(false);
-      return;
+    } finally {
+      if (!quiet) setLoadingState(false);
     }
-    setInstanceName(data.instanceName ?? "");
-    const s: ConnState = data.instance?.state ?? "not-found";
-    setState(s);
-    setLoadingState(false);
-    return s;
   };
 
   // ── Carregar nome da igreja ──────────────────────────────────────────────
