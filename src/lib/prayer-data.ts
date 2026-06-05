@@ -501,8 +501,30 @@ export async function fetchPrayerEcho(userId: string): Promise<PrayerEcho | null
 }
 
 // ---------- Streak (cálculo local com base nos logs) ----------
-// Retorna o número de dias consecutivos com pelo menos 1 oração registrada,
-// considerando o fuso horário local do navegador.
+
+/**
+ * Calcula a sequência de dias consecutivos a partir de um array de timestamps ISO.
+ * Exportado separado para ser testável sem Supabase.
+ *
+ * Regra: se ainda não houve oração hoje, o streak continua vivo desde ontem
+ * (o usuário não perdeu a sequência apenas por não ter orado ainda hoje).
+ */
+export function computeStreak(timestamps: string[]): number {
+  if (!timestamps.length) return 0;
+  const days = new Set(timestamps.map((t) => new Date(t).toDateString()));
+  let streak = 0;
+  const cursor = new Date();
+  // Sem oração hoje → começa a contar a partir de ontem
+  if (!days.has(cursor.toDateString())) {
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  while (days.has(cursor.toDateString())) {
+    streak++;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return streak;
+}
+
 export async function fetchUserStreak(userId: string): Promise<number> {
   const { data, error } = await supabase
     .from("prayer_logs")
@@ -512,19 +534,7 @@ export async function fetchUserStreak(userId: string): Promise<number> {
     .limit(365);
   if (error) throw error;
   if (!data || data.length === 0) return 0;
-
-  const days = new Set(data.map((r: any) => new Date(r.prayed_at).toDateString()));
-  let streak = 0;
-  const cursor = new Date();
-  // Se o usuário ainda não orou hoje, recua para ontem para não zerar streak ativo
-  if (!days.has(cursor.toDateString())) {
-    cursor.setDate(cursor.getDate() - 1);
-  }
-  while (days.has(cursor.toDateString())) {
-    streak++;
-    cursor.setDate(cursor.getDate() - 1);
-  }
-  return streak;
+  return computeStreak(data.map((r: any) => r.prayed_at as string));
 }
 
 // ---------- Mobilization alerts ----------
