@@ -111,7 +111,8 @@ export async function fetchCommunityPosts(myUserId: string | null): Promise<Comm
       .from("community_comments")
       .select("post_id")
       .is("deleted_at", null)
-      .in("post_id", ids),
+      .in("post_id", ids)
+      .limit(2000),
   ]);
 
   const commentCount = new Map<string, number>();

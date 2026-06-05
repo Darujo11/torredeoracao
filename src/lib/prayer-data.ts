@@ -102,7 +102,7 @@ export const verseOfDay = () => VERSES[new Date().getDate() % VERSES.length];
 export async function fetchSlotsWithReservations(): Promise<PrayerSlot[]> {
   const [{ data: slots, error: e1 }, { data: reservs, error: e2 }] = await Promise.all([
     supabase.from("prayer_slots").select("id, slot_index, start_minutes").order("slot_index"),
-    supabase.from("slot_reservations").select("id, slot_id, user_id"),
+    supabase.from("slot_reservations").select("id, slot_id, user_id").limit(5000),
   ]);
   if (e1) console.error("prayer_slots:", e1);
   if (e2) console.warn("slot_reservations:", e2);
@@ -187,7 +187,8 @@ export async function fetchPrayerRequests(currentUserId?: string): Promise<Praye
     .from("prayer_requests")
     .select("id, title, description, category, is_anonymous, is_pinned, created_at, author_id")
     .order("is_pinned", { ascending: false })
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false })
+    .limit(100);
   if (error) throw error;
   const list = rows ?? [];
   if (list.length === 0) return [];
@@ -197,7 +198,8 @@ export async function fetchPrayerRequests(currentUserId?: string): Promise<Praye
     .from("request_supporters")
     .select("request_id, user_id, created_at")
     .in("request_id", ids)
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false })
+    .limit(2000);
 
   const authorIds = list
     .filter((r: any) => !r.is_anonymous && r.author_id)
@@ -233,7 +235,8 @@ export async function fetchPrayerRequests(currentUserId?: string): Promise<Praye
     .from("prayer_request_comments" as any)
     .select("id, request_id, user_id, content, created_at")
     .in("request_id", ids)
-    .order("created_at", { ascending: false });
+    .order("created_at", { ascending: false })
+    .limit(2000);
 
   const commentUserIds = Array.from(
     new Set((commentRows ?? []).map((c: any) => c.user_id as string)),
@@ -273,7 +276,8 @@ export async function fetchPrayerRequests(currentUserId?: string): Promise<Praye
   const { data: likeRows } = await supabase
     .from("prayer_request_likes" as any)
     .select("request_id, user_id")
-    .in("request_id", ids);
+    .in("request_id", ids)
+    .limit(2000);
   const likesByRequest = new Map<string, number>();
   const likedByMe = new Set<string>();
   (likeRows ?? []).forEach((l: any) => {

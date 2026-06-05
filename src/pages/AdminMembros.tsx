@@ -24,7 +24,7 @@ const AdminMembros = () => {
   const load = async () => {
     setLoading(true);
     const [{ data: profiles, error: e1 }, { data: roles, error: e2 }] = await Promise.all([
-      supabase.from("profiles").select("id, full_name").order("full_name"),
+      supabase.from("profiles").select("id, full_name").order("full_name").limit(1000),
       supabase.from("user_roles").select("user_id, role").eq("role", "admin"),
     ]);
     if (e1) toast.error(e1.message);
