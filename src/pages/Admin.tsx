@@ -14,7 +14,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
-import { Clock, FileText, Flag, Megaphone, Send, Trash2, X } from "lucide-react";
+import { Bell, Clock, FileText, Flag, Megaphone, Send, Trash2, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { z } from "zod";
 import {
@@ -156,9 +156,14 @@ const Admin = () => {
             <h1 className="font-serif text-4xl md:text-5xl">Painel do Admin</h1>
             <p className="text-muted-foreground mt-2">Acompanhe em tempo real os turnos vagos e convoque os intercessores.</p>
           </div>
-          <Button asChild variant="outline" className="glass border-secondary/30">
-            <Link to="/admin/documentos"><FileText className="mr-2 h-4 w-4" /> Documentos</Link>
-          </Button>
+          <div className="flex gap-2 flex-wrap">
+            <Button asChild variant="outline" className="glass border-secondary/30">
+              <Link to="/admin/documentos"><FileText className="mr-2 h-4 w-4" /> Documentos</Link>
+            </Button>
+            <Button asChild variant="outline" className="glass border-secondary/30">
+              <Link to="/admin/lembretes"><Bell className="mr-2 h-4 w-4" /> Lembretes</Link>
+            </Button>
+          </div>
         </div>
 
         {/* ── Stats ──────────────────────────────────────────────────────── */}
