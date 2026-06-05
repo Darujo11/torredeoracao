@@ -516,6 +516,10 @@ export async function fetchUserStreak(userId: string): Promise<number> {
   const days = new Set(data.map((r: any) => new Date(r.prayed_at).toDateString()));
   let streak = 0;
   const cursor = new Date();
+  // Se o usuário ainda não orou hoje, recua para ontem para não zerar streak ativo
+  if (!days.has(cursor.toDateString())) {
+    cursor.setDate(cursor.getDate() - 1);
+  }
   while (days.has(cursor.toDateString())) {
     streak++;
     cursor.setDate(cursor.getDate() - 1);
