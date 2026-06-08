@@ -28,3 +28,6 @@ dist-ssr
 
 # Dev-time screenshots
 ss_*.png
+
+# Brainstorm / visual companion
+.superpowers/

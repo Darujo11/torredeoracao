@@ -11,6 +11,7 @@ import { NotesSection } from "@/components/bible/NotesSection";
 import { EngagementPanel } from "@/components/EngagementPanel";
 import { Calendar, Check, Clock, Flame, Heart, Megaphone, Trophy, Undo2 } from "lucide-react";
 import { AchievementBadge } from "@/components/AchievementBadge";
+import { AchievementCelebrationModal } from "@/components/AchievementCelebrationModal";
 import { getAchievements, type Achievement } from "@/lib/achievements";
 import { progressToNext } from "@/lib/streak-milestones";
 import { Link, useNavigate } from "react-router-dom";
@@ -45,8 +46,22 @@ const Dashboard = () => {
   const [baton, setBaton] = useState<BatonInfo | null>(null);
   const [echo, setEcho] = useState<PrayerEcho | null>(null);
   const [selectedAchievement, setSelectedAchievement] = useState<Achievement | null>(null);
+  const [celebratingAchievement, setCelebratingAchievement] = useState<Achievement | null>(null);
 
-  const loadAll = useCallback(async () => {
+  const getCelebratedIds = () =>
+    new Set<string>(JSON.parse(localStorage.getItem("torre:celebrated") ?? "[]"));
+  const markCelebrated = (id: string) => {
+    const ids = getCelebratedIds();
+    ids.add(id);
+    localStorage.setItem("torre:celebrated", JSON.stringify([...ids]));
+  };
+
+  const loadAll = useCallback(async (): Promise<{
+    streak: number;
+    mySlots: { id: string; startMinutes: number }[];
+    supportedCount: number;
+    totalPrayers: number;
+  } | undefined> => {
     if (!user) return;
     try {
       const startOfDay = new Date();
@@ -97,6 +112,13 @@ const Dashboard = () => {
 
       try { setEcho(await fetchPrayerEcho(user.id)); }
       catch (e) { console.warn("echo:", e); }
+
+      return {
+        streak: streakVal,
+        mySlots: slots,
+        supportedCount: supRes.count ?? 0,
+        totalPrayers: totalRes.count ?? 0,
+      };
     } catch (err: any) {
       console.error("Erro ao carregar painel:", err);
     }
@@ -139,6 +161,13 @@ const Dashboard = () => {
     }
     setMarking(true);
     try {
+      // snapshot conquistas antes do insert
+      const earnedBefore = new Set(
+        getAchievements({ streak, mySlots, supportedCount })
+          .filter((a) => a.earned)
+          .map((a) => a.id)
+      );
+
       const slotId = next?.id ?? null;
       const { data, error } = await supabase.from("prayer_logs").insert({
         user_id: user.id,
@@ -159,7 +188,18 @@ const Dashboard = () => {
       if (data?.id) {
         setLastLog({ id: data.id, slotId, expiresAt: Date.now() + 8000 });
       }
-      await loadAll();
+
+      const fresh = await loadAll();
+      if (fresh) {
+        const celebrated = getCelebratedIds();
+        const newlyEarned = getAchievements(fresh).filter(
+          (a) => a.earned && !earnedBefore.has(a.id) && !celebrated.has(a.id)
+        );
+        if (newlyEarned.length > 0) {
+          markCelebrated(newlyEarned[0].id);
+          setCelebratingAchievement(newlyEarned[0]);
+        }
+      }
     } catch (err: any) {
       toast.error(err.message ?? "Não foi possível registrar a oração");
     } finally {
@@ -476,6 +516,21 @@ const Dashboard = () => {
           })()}
         </DialogContent>
       </Dialog>
+
+      {/* Modal de celebração de conquista */}
+      {celebratingAchievement && (() => {
+        const achievements = getAchievements({ streak, mySlots, supportedCount });
+        const earnedCount = achievements.filter((a) => a.earned).length;
+        return (
+          <AchievementCelebrationModal
+            achievement={celebratingAchievement}
+            streak={streak}
+            totalPrayers={totalPrayers}
+            earnedCount={earnedCount}
+            onClose={() => setCelebratingAchievement(null)}
+          />
+        );
+      })()}
     </div>
   );
 };
