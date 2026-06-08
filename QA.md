@@ -484,4 +484,4 @@ data?.map((p) => p.full_name)  // string | null — inferido automaticamente
 
 ---
 
-*Gerado em 2026-06-05 · Torre de Oração v1.4.4+*
+*Gerado em 2026-06-05 · Torre de Oração v1.4.7+*
