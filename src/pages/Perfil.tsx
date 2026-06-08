@@ -8,7 +8,17 @@ import { supabase } from "@/integrations/supabase/client";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { Camera, RefreshCw, Download, LayoutDashboard } from "lucide-react";
+import { Camera, RefreshCw, Download, LayoutDashboard, Trash2, TriangleAlert } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { useUserRole } from "@/hooks/useUserRole";
 import { FavoritesSection } from "@/components/bible/FavoritesSection";
 import { PartnerInviteSection } from "@/components/PartnerInviteSection";
@@ -16,6 +26,7 @@ import { forceAppRefresh } from "@/lib/refresh-app";
 import { useInstallPrompt } from "@/hooks/useInstallPrompt";
 import { InstallInstructionsDialog } from "@/components/InstallInstructionsDialog";
 import { APP_VERSION } from "@/lib/app-version";
+import { SUPABASE_URL } from "@/integrations/supabase/client";
 
 interface Church {
   id: string;
@@ -63,6 +74,9 @@ const Perfil = () => {
 
   const [pwd, setPwd] = useState({ next: "", confirm: "" });
   const [savingPwd, setSavingPwd] = useState(false);
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState("");
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     supabase.from("churches").select("id, name, slug").order("name").then(({ data }) => {
@@ -159,6 +173,36 @@ const Perfil = () => {
       toast.error(err.message ?? "Erro ao trocar senha");
     } finally {
       setSavingPwd(false);
+    }
+  };
+
+  const deleteAccount = async () => {
+    if (!user) return;
+    setDeleting(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const res = await fetch(
+        `${SUPABASE_URL}/functions/v1/delete-account`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${session?.access_token}`,
+            "Content-Type": "application/json",
+          },
+        }
+      );
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.error ?? "Erro ao excluir conta");
+      }
+      await supabase.auth.signOut();
+      navigate("/login");
+      toast.success("Conta excluída. Até logo.");
+    } catch (err: any) {
+      toast.error(err.message ?? "Não foi possível excluir a conta");
+    } finally {
+      setDeleting(false);
+      setShowDeleteDialog(false);
     }
   };
 
@@ -415,9 +459,75 @@ const Perfil = () => {
             <RefreshCw className={`mr-2 h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
             {refreshing ? "Atualizando…" : "Atualizar versão do app"}
           </Button>
-          
+
+        </div>
+
+        {/* Zona de Perigo */}
+        <div className="rounded-2xl p-8 mt-6 space-y-4 border border-destructive/30 bg-destructive/5">
+          <div className="flex items-center gap-2">
+            <TriangleAlert className="h-4 w-4 text-destructive" />
+            <p className="text-xs uppercase tracking-wider text-destructive">Zona de perigo</p>
+          </div>
+          <p className="text-sm text-muted-foreground">
+            Excluir sua conta remove permanentemente todos os seus dados — turnos, orações, pedidos e histórico. Essa ação não pode ser desfeita.
+          </p>
+          <Button
+            variant="outline"
+            onClick={() => { setDeleteConfirm(""); setShowDeleteDialog(true); }}
+            className="border-destructive/50 text-destructive hover:bg-destructive/10 hover:text-destructive"
+          >
+            <Trash2 className="mr-2 h-4 w-4" />
+            Excluir minha conta
+          </Button>
         </div>
       </div>
+
+      {/* Dialog de confirmação */}
+      <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+        <AlertDialogContent className="glass border-destructive/30 max-w-sm">
+          <AlertDialogHeader>
+            <div className="h-12 w-12 rounded-full bg-destructive/15 flex items-center justify-center mb-2">
+              <Trash2 className="h-5 w-5 text-destructive" />
+            </div>
+            <AlertDialogTitle className="font-serif text-2xl">Excluir conta</AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-4 mt-1">
+                <p className="text-sm text-muted-foreground">
+                  Todos os seus dados serão apagados permanentemente. Você perderá sua sequência, histórico de orações, pedidos e conquistas.
+                </p>
+                <div className="space-y-1.5">
+                  <Label htmlFor="delete-confirm" className="text-xs text-muted-foreground">
+                    Digite <span className="font-semibold text-destructive">EXCLUIR</span> para confirmar
+                  </Label>
+                  <Input
+                    id="delete-confirm"
+                    value={deleteConfirm}
+                    onChange={(e) => setDeleteConfirm(e.target.value)}
+                    placeholder="EXCLUIR"
+                    className="glass border-destructive/30 focus-visible:ring-destructive/50"
+                    autoComplete="off"
+                  />
+                </div>
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="flex gap-2 mt-2">
+            <AlertDialogCancel
+              onClick={() => setShowDeleteDialog(false)}
+              className="flex-1"
+            >
+              Cancelar
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={deleteAccount}
+              disabled={deleteConfirm !== "EXCLUIR" || deleting}
+              className="flex-1 bg-destructive text-destructive-foreground hover:bg-destructive/90 disabled:opacity-40"
+            >
+              {deleting ? "Excluindo…" : "Excluir definitivamente"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };
