@@ -1,7 +1,14 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Eye, EyeOff, Flame } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
+import { Eye, EyeOff, Flame, MessageCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -35,6 +42,9 @@ const Login = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [showAdminPassword, setShowAdminPassword] = useState(false);
   const [churches, setChurches] = useState<Church[]>([]);
+  const [forgotOpen, setForgotOpen] = useState(false);
+  const [forgotPhone, setForgotPhone] = useState("");
+  const [forgotLoading, setForgotLoading] = useState(false);
 
   useEffect(() => {
     supabase.from("churches").select("id, name, slug").order("name").then(({ data }) => {
@@ -131,6 +141,29 @@ const Login = () => {
       toast.error(err.message ?? "Erro inesperado");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const forgotSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const digits = forgotPhone.replace(/\D/g, "");
+    if (digits.length < 10) {
+      toast.error("Informe um número de WhatsApp válido com DDD.");
+      return;
+    }
+    setForgotLoading(true);
+    try {
+      const { error } = await supabase.functions.invoke("recover-password", {
+        body: { phone: digits },
+      });
+      if (error) throw error;
+      toast.success("Se esse número estiver cadastrado, você receberá uma nova senha no WhatsApp em instantes.");
+      setForgotOpen(false);
+      setForgotPhone("");
+    } catch {
+      toast.error("Erro ao processar sua solicitação. Tente novamente.");
+    } finally {
+      setForgotLoading(false);
     }
   };
 
@@ -250,7 +283,18 @@ const Login = () => {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="password">Senha</Label>
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="password">Senha</Label>
+                  {mode === "login" && (
+                    <button
+                      type="button"
+                      onClick={() => setForgotOpen(true)}
+                      className="text-xs text-muted-foreground hover:text-secondary transition-colors"
+                    >
+                      Esqueceu a senha?
+                    </button>
+                  )}
+                </div>
                 <div className="relative">
                   <Input
                     id="password"
@@ -315,6 +359,46 @@ const Login = () => {
           "Vigiai e orai." — Mateus 26:41
         </p>
       </div>
+
+      <Dialog open={forgotOpen} onOpenChange={(open) => { setForgotOpen(open); if (!open) setForgotPhone(""); }}>
+        <DialogContent className="glass border-border/60 max-w-sm">
+          <DialogHeader>
+            <div className="flex items-center gap-2 mb-1">
+              <MessageCircle className="h-5 w-5 text-secondary" />
+              <DialogTitle className="font-serif text-xl">Recuperar Senha</DialogTitle>
+            </div>
+            <DialogDescription className="text-sm text-muted-foreground leading-relaxed">
+              Digite seu número de WhatsApp cadastrado. Uma nova senha será enviada para o seu WhatsApp.
+            </DialogDescription>
+          </DialogHeader>
+          <form onSubmit={forgotSubmit} className="space-y-4 mt-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="forgotPhone">Número do WhatsApp</Label>
+              <Input
+                id="forgotPhone"
+                inputMode="tel"
+                autoComplete="tel"
+                placeholder="Ex: 22999491428"
+                value={forgotPhone}
+                onChange={(e) => setForgotPhone(e.target.value.replace(/\D/g, ""))}
+                className="glass border-border/60"
+                maxLength={15}
+                required
+              />
+              <p className="text-xs text-muted-foreground">
+                Use apenas números, sem espaços ou caracteres especiais.
+              </p>
+            </div>
+            <Button
+              type="submit"
+              disabled={forgotLoading}
+              className="w-full bg-gradient-gold text-secondary-foreground shadow-glow h-11"
+            >
+              {forgotLoading ? "Enviando…" : "Enviar nova senha"}
+            </Button>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
