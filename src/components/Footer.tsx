@@ -80,8 +80,19 @@ export const Footer = () => {
       </div>
 
       <div className="border-t border-border/30">
-        <div className="container px-4 py-4 text-center text-xs text-muted-foreground">
-          © {year} Vida Nova Guarus — Torre de Oração 24h · v{APP_VERSION}
+        <div className="container px-4 py-4 flex flex-col items-center gap-1 text-center text-xs text-muted-foreground">
+          <span>© {year} Vida Nova Guarus — Torre de Oração 24h · v{APP_VERSION}</span>
+          <span>
+            Feito com ❤️ por{" "}
+            <a
+              href={`https://wa.me/5522999491428?text=${encodeURIComponent("[T.O] - Olá, gostaria de saber mais.")}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-secondary/80 hover:text-secondary transition-colors underline-offset-2 hover:underline"
+            >
+              Fabio Ventura
+            </a>
+          </span>
         </div>
       </div>
     </footer>
