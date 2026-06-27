@@ -12,7 +12,8 @@ import {
   type PrayerWeekDay,
 } from "@/lib/prayer-data";
 import { getSlotDuration, useSlotDuration } from "@/lib/prayer-settings";
-import { progressToNext } from "@/lib/streak-milestones";
+import { progressToNext, STREAK_MILESTONES } from "@/lib/streak-milestones";
+import { getStreakAchievementByDays, type UnlockedAchievementView } from "@/lib/achievements";
 import { Button } from "@/components/ui/button";
 import { PrayerStreakCelebration } from "@/components/PrayerStreakCelebration";
 import { cn } from "@/lib/utils";
@@ -51,6 +52,7 @@ const Checkin = () => {
   const [celebrationOpen, setCelebrationOpen] = useState(false);
   const [week, setWeek] = useState<PrayerWeekDay[]>([]);
   const [displayName, setDisplayName] = useState("irmão(ã)");
+  const [unlockedAchievement, setUnlockedAchievement] = useState<UnlockedAchievementView | null>(null);
 
   const isStandalone =
     typeof window !== "undefined" &&
@@ -148,14 +150,17 @@ const Checkin = () => {
       setJustMarked(true);
       window.dispatchEvent(new CustomEvent("prayer:logged"));
       toast.success("Sua chama está acesa hoje 🔥");
+      const streakBefore = streak;
       const [streakNow, weekNow, nameNow] = await Promise.all([
         fetchUserStreak(user.id).catch(() => streak),
         fetchUserPrayerWeek(user.id).catch(() => buildWeekFallback()),
         resolveDisplayName(),
       ]);
+      const newlyUnlockedMilestone = STREAK_MILESTONES.find((m) => m.days === streakNow && streakNow > streakBefore);
       setStreak(streakNow);
       setWeek(weekNow);
       setDisplayName(nameNow);
+      setUnlockedAchievement(newlyUnlockedMilestone ? getStreakAchievementByDays(newlyUnlockedMilestone.days) : null);
       setCelebrationOpen(true);
       load();
     } catch (e: any) {
@@ -186,6 +191,7 @@ const Checkin = () => {
         userName={displayName}
         streak={streak}
         week={week}
+        unlockedAchievement={unlockedAchievement}
       />
       <main className="min-h-screen flex flex-col items-center justify-center bg-gradient-to-b from-background via-background to-[hsl(222_60%_8%)] px-6 py-12 text-center">
         <Link to="/torre" className="absolute top-6 left-6 text-xs text-muted-foreground hover:text-foreground">

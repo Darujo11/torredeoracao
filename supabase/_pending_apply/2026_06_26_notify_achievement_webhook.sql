@@ -38,6 +38,7 @@ declare
   p_phone text;
   phone_fmt text;
   current_streak int := 0;
+  v_achievement_id text;
   v_milestone_days int;
   v_milestone_title text;
   v_milestone_desc text;
@@ -101,24 +102,29 @@ begin
   ) loop
     current_streak := current_streak + 1;
     cursor_day := (cursor_day - interval '1 day')::date;
-    exit when current_streak >= 365;
+    exit when current_streak >= 730;
   end loop;
 
   -- Marcos de conquista (mesmo catálogo do app)
-  select m.days, m.title, m.descricao
-    into v_milestone_days, v_milestone_title, v_milestone_desc
+  select m.achievement_id, m.days, m.title, m.descricao
+    into v_achievement_id, v_milestone_days, v_milestone_title, v_milestone_desc
   from (
     values
-      (3,   'Primeira fagulha',       '3 dias seguidos'),
-      (7,   'Semana de fogo',         '1 semana inteira'),
-      (14,  'Quinzena fiel',          '14 dias seguidos'),
-      (21,  'Hábito formado',         '21 dias seguidos'),
-      (30,  'Atalaia Fiel',           '30 dias consecutivos'),
-      (60,  'Vigília firme',          '2 meses sem apagar'),
-      (100, 'Centena de fogo',        '100 dias seguidos'),
-      (180, 'Meio ano em chamas',     '180 dias seguidos'),
-      (365, 'Ano da Torre',           '365 dias consecutivos')
-  ) as m(days, title, descricao)
+      ('streak-3',   3,   'Primeira fagulha',       '3 dias seguidos'),
+      ('streak-7',   7,   'Semana de fogo',         '1 semana inteira'),
+      ('streak-14',  14,  'Quinzena fiel',          '14 dias seguidos'),
+      ('streak-21',  21,  'Hábito formado',         '21 dias seguidos'),
+      ('streak-30',  30,  'Atalaia Fiel',           '1 mês de oração'),
+      ('streak-60',  60,  'Vigília firme',          '2 meses de oração'),
+      ('streak-90',  90,  'Trimestre de fogo',      '3 meses de oração'),
+      ('streak-100', 100, 'Centena de fogo',        '3 meses e 10 dias de oração'),
+      ('streak-120', 120, 'Estação ardente',        '4 meses de oração'),
+      ('streak-210', 210, 'Tocha da perseverança',  '7 meses de oração'),
+      ('streak-240', 240, 'Guarda valente',         '8 meses de oração'),
+      ('streak-300', 300, 'Chama incessante',       '10 meses de oração'),
+      ('streak-330', 330, 'Resistência de fogo',    '11 meses de oração'),
+      ('streak-365', 365, '1 ano em chamas',        '12 meses e 5 dias de oração')
+  ) as m(achievement_id, days, title, descricao)
   where m.days = current_streak
   limit 1;
 
@@ -142,8 +148,10 @@ begin
       'evento', 'conquista_alcancada',
       'nome', coalesce(nullif(trim(p_name), ''), 'Intercessor(a)'),
       'whatsapp', phone_fmt,
+      'conquista_id', v_achievement_id,
       'conquista', v_milestone_title,
       'descricao_conquista', v_milestone_desc,
+      'marco_dias', v_milestone_days,
       'dias_seguidos', current_streak,
       'user_id', new.user_id,
       'timestamp', now()

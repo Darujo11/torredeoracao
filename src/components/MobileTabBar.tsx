@@ -12,6 +12,8 @@ import {
   type PrayerWeekDay,
 } from "@/lib/prayer-data";
 import { getSlotDuration } from "@/lib/prayer-settings";
+import { STREAK_MILESTONES } from "@/lib/streak-milestones";
+import { getStreakAchievementByDays, type UnlockedAchievementView } from "@/lib/achievements";
 import { toast } from "sonner";
 import { PrayerStreakCelebration } from "@/components/PrayerStreakCelebration";
 
@@ -61,6 +63,7 @@ export const MobileTabBar = () => {
   const [celebrationWeek, setCelebrationWeek] = useState<PrayerWeekDay[]>([]);
   const [celebrationStreak, setCelebrationStreak] = useState(0);
   const [displayName, setDisplayName] = useState("irmão(ã)");
+  const [unlockedAchievement, setUnlockedAchievement] = useState<UnlockedAchievementView | null>(null);
 
   const resolveDisplayName = useCallback(async () => {
     const metaName =
@@ -154,14 +157,17 @@ export const MobileTabBar = () => {
       setPulse(true);
       setTimeout(() => setPulse(false), 1400);
       window.dispatchEvent(new CustomEvent("prayer:logged"));
+      const streakBefore = celebrationStreak;
       const [streakNow, weekNow, nameNow] = await Promise.all([
         fetchUserStreak(user.id).catch(() => 0),
         fetchUserPrayerWeek(user.id).catch(() => buildWeekFallback()),
         resolveDisplayName(),
       ]);
+      const newlyUnlockedMilestone = STREAK_MILESTONES.find((m) => m.days === streakNow && streakNow > streakBefore);
       setCelebrationStreak(streakNow);
       setCelebrationWeek(weekNow);
       setDisplayName(nameNow);
+      setUnlockedAchievement(newlyUnlockedMilestone ? getStreakAchievementByDays(newlyUnlockedMilestone.days) : null);
       setCelebrationOpen(true);
       toast.success("Oração registrada — Deus ouviu sua vigília 🔥", {
         action: data?.id ? {
@@ -211,6 +217,7 @@ export const MobileTabBar = () => {
         userName={displayName}
         streak={celebrationStreak}
         week={celebrationWeek}
+        unlockedAchievement={unlockedAchievement}
       />
       <nav
         aria-label="Navegação principal"

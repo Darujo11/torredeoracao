@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, Flame, Loader2 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { PrayerWeekDay } from "@/lib/prayer-data";
 import { supabase } from "@/integrations/supabase/client";
-import { STREAK_MILESTONES } from "@/lib/streak-milestones";
+import type { UnlockedAchievementView } from "@/lib/achievements";
 
 interface PrayerStreakCelebrationProps {
   open: boolean;
@@ -13,6 +14,7 @@ interface PrayerStreakCelebrationProps {
   userName: string;
   streak: number;
   week: PrayerWeekDay[];
+  unlockedAchievement?: UnlockedAchievementView | null;
 }
 
 interface RankingItem {
@@ -27,24 +29,14 @@ export function PrayerStreakCelebration({
   userName,
   streak,
   week,
+  unlockedAchievement = null,
 }: PrayerStreakCelebrationProps) {
-  const [view, setView] = useState<"celebration" | "ranking" | "achievement">("celebration");
+  const navigate = useNavigate();
+  const [view, setView] = useState<"celebration" | "achievement" | "ranking">("celebration");
   const [ranking, setRanking] = useState<RankingItem[]>([]);
   const [loadingRanking, setLoadingRanking] = useState(false);
   const [rankingError, setRankingError] = useState<string | null>(null);
   const dayLabel = streak === 1 ? "dia" : "dias";
-  const currentAchievement = useMemo(
-    () =>
-      [...STREAK_MILESTONES]
-        .reverse()
-        .find((milestone) => streak >= milestone.days) ?? null,
-    [streak]
-  );
-  const nextAchievement = useMemo(
-    () => STREAK_MILESTONES.find((milestone) => milestone.days > streak) ?? null,
-    [streak]
-  );
-  const remainingToNext = nextAchievement ? Math.max(0, nextAchievement.days - streak) : 0;
   const sortedRanking = useMemo(
     () => [...ranking].sort((a, b) => b.streak - a.streak || a.full_name.localeCompare(b.full_name)),
     [ranking]
@@ -90,7 +82,11 @@ export function PrayerStreakCelebration({
           />
 
           <DialogTitle className="sr-only">
-            {view === "celebration" ? "Celebração de dias de oração" : "Ranking de dias seguidos"}
+            {view === "celebration"
+              ? "Celebração de dias de oração"
+              : view === "achievement"
+                ? "Conquista desbloqueada"
+                : "Ranking de dias seguidos"}
           </DialogTitle>
 
           {view === "celebration" ? (
@@ -135,15 +131,53 @@ export function PrayerStreakCelebration({
               </p>
 
               <Button
+                onClick={() => {
+                  if (unlockedAchievement) {
+                    setView("achievement");
+                    return;
+                  }
+                  loadRanking();
+                }}
+                disabled={loadingRanking}
+                className="relative mt-6 h-11 w-full rounded-xl bg-sky-500 font-semibold text-white hover:bg-sky-500/90"
+              >
+                {loadingRanking ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                {unlockedAchievement ? "Ver minha conquista" : "Glória a Deus!"}
+              </Button>
+            </>
+          ) : view === "achievement" && unlockedAchievement ? (
+            <>
+              <h3 className="relative text-2xl font-semibold text-orange-500 mb-4">Conquista desbloqueada!</h3>
+              <div className="relative mx-auto w-full max-w-[220px] rounded-2xl border border-border/60 bg-muted/20 p-2">
+                <div className="relative aspect-[3/4] rounded-xl overflow-hidden bg-muted/40">
+                  {unlockedAchievement.imageUrl ? (
+                    <img src={unlockedAchievement.imageUrl} alt={unlockedAchievement.title} className="h-full w-full object-contain bg-black/10" />
+                  ) : (
+                    <div className="h-full w-full flex items-center justify-center">
+                      <Flame className="h-12 w-12 text-secondary" />
+                    </div>
+                  )}
+                </div>
+              </div>
+              <p className="relative mt-4 text-lg font-semibold text-foreground">{unlockedAchievement.title}</p>
+              <p className="relative mt-2 text-sm text-muted-foreground">{unlockedAchievement.description}</p>
+              {unlockedAchievement.criterion ? (
+                <p className="relative mt-1 text-xs text-secondary">{unlockedAchievement.criterion}</p>
+              ) : null}
+              <p className="relative mt-4 text-sm text-muted-foreground">
+                Parabéns, <span className="font-semibold text-foreground">{userName}</span>! Você alcançou a conquista{" "}
+                <span className="font-semibold text-orange-500">{unlockedAchievement.title}</span>.
+              </p>
+              <Button
                 onClick={loadRanking}
                 disabled={loadingRanking}
                 className="relative mt-6 h-11 w-full rounded-xl bg-sky-500 font-semibold text-white hover:bg-sky-500/90"
               >
                 {loadingRanking ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                Glória a Deus!
+                Continuar
               </Button>
             </>
-          ) : view === "ranking" ? (
+          ) : (
             <>
               <h3 className="relative text-2xl font-semibold text-orange-500 mb-5">
                 Dias seguidos de oração dos Irmãos
@@ -176,55 +210,12 @@ export function PrayerStreakCelebration({
 
               <Button
                 onClick={() => {
-                  if (currentAchievement) setView("achievement");
-                  else onClose();
+                  onClose();
+                  navigate("/conquistas");
                 }}
                 className="relative mt-6 h-11 w-full rounded-xl bg-sky-500 font-semibold text-white hover:bg-sky-500/90"
               >
-                {currentAchievement ? "Ver minha conquista" : "Continuar"}
-              </Button>
-            </>
-          ) : (
-            <>
-              <h3 className="relative text-2xl font-semibold text-orange-500 mb-4">
-                Que bênção, {userName}!
-              </h3>
-
-              <div className="relative rounded-2xl border border-orange-300/40 bg-gradient-to-b from-orange-500/10 to-transparent p-4 text-left">
-                <p className="text-xs uppercase tracking-wide text-muted-foreground mb-1">Conquista alcançada</p>
-                <p className="text-lg font-semibold text-foreground">
-                  {currentAchievement ? currentAchievement.title : "Continue firme na oração"}
-                </p>
-                <p className="text-sm text-muted-foreground mt-1">
-                  {currentAchievement
-                    ? `Parabéns! Você alcançou "${currentAchievement.title}" com ${streak} ${dayLabel} seguidos de oração.`
-                    : "Você está no caminho. Permaneça constante para desbloquear sua primeira conquista."}
-                </p>
-              </div>
-
-              <div className="relative mt-4 rounded-2xl border border-border/50 bg-muted/20 p-4 text-left">
-                <p className="text-xs uppercase tracking-wide text-muted-foreground mb-1">Próxima conquista</p>
-                {nextAchievement ? (
-                  <>
-                    <p className="text-base font-semibold text-foreground">{nextAchievement.title}</p>
-                    <p className="text-sm text-muted-foreground mt-1">
-                      Para alcançar, ore por mais{" "}
-                      <span className="font-semibold text-orange-500">{remainingToNext}</span>{" "}
-                      {remainingToNext === 1 ? "dia seguido" : "dias seguidos"}.
-                    </p>
-                  </>
-                ) : (
-                  <p className="text-sm text-foreground">
-                    Você já alcançou todas as conquistas de sequência. Glória a Deus!
-                  </p>
-                )}
-              </div>
-
-              <Button
-                onClick={onClose}
-                className="relative mt-6 h-11 w-full rounded-xl bg-sky-500 font-semibold text-white hover:bg-sky-500/90"
-              >
-                Continuar
+                Ver minhas conquistas
               </Button>
             </>
           )}

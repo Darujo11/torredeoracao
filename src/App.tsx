@@ -31,6 +31,7 @@ import Comunidade from "./pages/Comunidade.tsx";
 import Checkin from "./pages/Checkin.tsx";
 import Biblia from "./pages/Biblia.tsx";
 import Avisos from "./pages/Avisos.tsx";
+import Conquistas from "./pages/Conquistas.tsx";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -68,6 +69,7 @@ const App = () => (
             <Route path="/biblia" element={<Biblia />} />
             <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
             <Route path="/checkin" element={<ProtectedRoute><Checkin /></ProtectedRoute>} />
+            <Route path="/conquistas" element={<ProtectedRoute><Conquistas /></ProtectedRoute>} />
             <Route path="/avisos" element={<ProtectedRoute><Avisos /></ProtectedRoute>} />
             <Route path="/perfil" element={<ProtectedRoute><Perfil /></ProtectedRoute>} />
             <Route path="/admin" element={<AdminRoute><Admin /></AdminRoute>} />

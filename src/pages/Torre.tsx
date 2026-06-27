@@ -34,6 +34,8 @@ import { AdminAnnouncementBanner } from "@/components/AdminAnnouncementBanner";
 import { MobilizationAlertCard } from "@/components/MobilizationAlertCard";
 import { AlvosOracao } from "@/components/AlvosOracao";
 import { PrayerStreakCelebration } from "@/components/PrayerStreakCelebration";
+import { STREAK_MILESTONES } from "@/lib/streak-milestones";
+import { getStreakAchievementByDays, type UnlockedAchievementView } from "@/lib/achievements";
 
 // Faixas do dia (minutos desde 00:00)
 const PERIODS = [
@@ -116,6 +118,7 @@ const Torre = () => {
   const [celebrationWeek, setCelebrationWeek] = useState<PrayerWeekDay[]>([]);
   const [celebrationStreak, setCelebrationStreak] = useState(0);
   const [displayName, setDisplayName] = useState("irmão(ã)");
+  const [unlockedAchievement, setUnlockedAchievement] = useState<UnlockedAchievementView | null>(null);
   const flashTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   // Cache de nomes em memória para evitar consulta a profiles em cada evento realtime
   const nameCache = useRef<Map<string, string>>(new Map());
@@ -486,14 +489,17 @@ const Torre = () => {
       }
       setPrayedSlotIds((prev) => new Set(prev).add(chosenSlotId));
       window.dispatchEvent(new CustomEvent("prayer:logged"));
+      const streakBefore = celebrationStreak;
       const [streakNow, weekNow, nameNow] = await Promise.all([
         fetchUserStreak(user.id).catch(() => 0),
         fetchUserPrayerWeek(user.id).catch(() => buildWeekFallback()),
         resolveDisplayName(),
       ]);
+      const newlyUnlockedMilestone = STREAK_MILESTONES.find((m) => m.days === streakNow && streakNow > streakBefore);
       setCelebrationStreak(streakNow);
       setCelebrationWeek(weekNow);
       setDisplayName(nameNow);
+      setUnlockedAchievement(newlyUnlockedMilestone ? getStreakAchievementByDays(newlyUnlockedMilestone.days) : null);
       setSelected(null);
       setCelebrationOpen(true);
       toast.success("Glória a Deus! Oração registrada.", {
@@ -541,6 +547,7 @@ const Torre = () => {
         userName={displayName}
         streak={celebrationStreak}
         week={celebrationWeek}
+        unlockedAchievement={unlockedAchievement}
       />
       <Header />
       <TorreHero gender={gender} />

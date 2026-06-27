@@ -23,9 +23,8 @@ import { NotesSection } from "@/components/bible/NotesSection";
 import { EngagementPanel } from "@/components/EngagementPanel";
 import { Calendar, Check, Clock, Flame, Heart, Megaphone, Trophy, Undo2 } from "lucide-react";
 import { AchievementBadge } from "@/components/AchievementBadge";
-import { AchievementCelebrationModal } from "@/components/AchievementCelebrationModal";
 import { PrayerStreakCelebration } from "@/components/PrayerStreakCelebration";
-import { getAchievements, type Achievement } from "@/lib/achievements";
+import { getAchievements, sortAchievementsByTime, type Achievement } from "@/lib/achievements";
 import { progressToNext } from "@/lib/streak-milestones";
 import { Link, useNavigate } from "react-router-dom";
 import { useEffect, useState, useCallback } from "react";
@@ -81,7 +80,13 @@ const Dashboard = () => {
   const [baton, setBaton] = useState<BatonInfo | null>(null);
   const [echo, setEcho] = useState<PrayerEcho | null>(null);
   const [selectedAchievement, setSelectedAchievement] = useState<Achievement | null>(null);
-  const [celebratingAchievement, setCelebratingAchievement] = useState<Achievement | null>(null);
+  const [unlockedAchievement, setUnlockedAchievement] = useState<{
+    id: string;
+    title: string;
+    description: string;
+    criterion?: string;
+    imageUrl?: string;
+  } | null>(null);
   const [celebrationOpen, setCelebrationOpen] = useState(false);
   const [celebrationWeek, setCelebrationWeek] = useState<PrayerWeekDay[]>([]);
   const [displayName, setDisplayName] = useState("irmão(ã)");
@@ -215,7 +220,7 @@ const Dashboard = () => {
     try {
       // snapshot conquistas antes do insert
       const earnedBefore = new Set(
-        getAchievements({ streak, mySlots, supportedCount })
+        sortAchievementsByTime(getAchievements({ streak, mySlots, supportedCount }))
           .filter((a) => a.earned)
           .map((a) => a.id)
       );
@@ -253,12 +258,20 @@ const Dashboard = () => {
       const fresh = await loadAll();
       if (fresh) {
         const celebrated = getCelebratedIds();
-        const newlyEarned = getAchievements(fresh).filter(
+        const newlyEarned = sortAchievementsByTime(getAchievements(fresh)).filter(
           (a) => a.earned && !earnedBefore.has(a.id) && !celebrated.has(a.id)
         );
         if (newlyEarned.length > 0) {
           markCelebrated(newlyEarned[0].id);
-          setCelebratingAchievement(newlyEarned[0]);
+          setUnlockedAchievement({
+            id: newlyEarned[0].id,
+            title: newlyEarned[0].title,
+            description: newlyEarned[0].description,
+            criterion: newlyEarned[0].criterion,
+            imageUrl: newlyEarned[0].imageUrl,
+          });
+        } else {
+          setUnlockedAchievement(null);
         }
       }
     } catch (err: any) {
@@ -308,6 +321,7 @@ const Dashboard = () => {
         userName={displayName}
         streak={streak}
         week={celebrationWeek}
+        unlockedAchievement={unlockedAchievement}
       />
       <Header />
       <div className="container py-6 md:py-12 px-3 sm:px-6 max-w-6xl">
@@ -412,7 +426,7 @@ const Dashboard = () => {
 
           {/* Conquistas */}
           {(() => {
-            const achievements = getAchievements({ streak, mySlots, supportedCount });
+            const achievements = sortAchievementsByTime(getAchievements({ streak, mySlots, supportedCount }));
             const earnedCount = achievements.filter((a) => a.earned).length;
             const { next, pct, remaining } = progressToNext(streak);
             return (
@@ -431,6 +445,7 @@ const Dashboard = () => {
                       title={a.title}
                       description={a.description}
                       criterion={a.criterion}
+                      imageUrl={a.imageUrl}
                       earned={a.earned}
                       index={i}
                       onClick={() => setSelectedAchievement(a)}
@@ -585,20 +600,6 @@ const Dashboard = () => {
         </DialogContent>
       </Dialog>
 
-      {/* Modal de celebração de conquista */}
-      {celebratingAchievement && (() => {
-        const achievements = getAchievements({ streak, mySlots, supportedCount });
-        const earnedCount = achievements.filter((a) => a.earned).length;
-        return (
-          <AchievementCelebrationModal
-            achievement={celebratingAchievement}
-            streak={streak}
-            totalPrayers={totalPrayers}
-            earnedCount={earnedCount}
-            onClose={() => setCelebratingAchievement(null)}
-          />
-        );
-      })()}
     </div>
   );
 };

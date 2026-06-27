@@ -10,11 +10,16 @@ export const STREAK_MILESTONES: StreakMilestone[] = [
   { days: 7, title: "Semana de fogo", desc: "1 semana inteira" },
   { days: 14, title: "Quinzena fiel", desc: "14 dias seguidos" },
   { days: 21, title: "Hábito formado", desc: "21 dias seguidos" },
-  { days: 30, title: "Atalaia Fiel", desc: "30 dias consecutivos" },
-  { days: 60, title: "Vigília firme", desc: "2 meses sem apagar" },
-  { days: 100, title: "Centena de fogo", desc: "100 dias seguidos" },
-  { days: 180, title: "Meio ano em chamas", desc: "180 dias seguidos" },
-  { days: 365, title: "Ano da Torre", desc: "365 dias consecutivos" },
+  { days: 30, title: "Atalaia Fiel", desc: "1 mês de oração" },
+  { days: 60, title: "Vigília firme", desc: "2 meses de oração" },
+  { days: 90, title: "Trimestre de fogo", desc: "3 meses de oração" },
+  { days: 100, title: "Centena de fogo", desc: "3 meses e 10 dias de oração" },
+  { days: 120, title: "Estação ardente", desc: "4 meses de oração" },
+  { days: 210, title: "Tocha da perseverança", desc: "7 meses de oração" },
+  { days: 240, title: "Guarda valente", desc: "8 meses de oração" },
+  { days: 300, title: "Chama incessante", desc: "10 meses de oração" },
+  { days: 330, title: "Resistência de fogo", desc: "11 meses de oração" },
+  { days: 365, title: "1 ano em chamas", desc: "12 meses e 5 dias de oração" },
 ];
 
 export function nextMilestone(streak: number): StreakMilestone | null {
