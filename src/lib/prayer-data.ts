@@ -317,6 +317,8 @@ export async function createPrayerRequest(input: {
   category: PrayerRequest["category"];
   isAnonymous: boolean;
 }) {
+  // O envio ao webhook do n8n é feito server-side por um trigger
+  // (notify_prayer_request) em prayer_requests — sem CORS e sem expor a URL.
   const { error } = await supabase.from("prayer_requests").insert({
     author_id: input.isAnonymous ? null : input.userId,
     is_anonymous: input.isAnonymous,
