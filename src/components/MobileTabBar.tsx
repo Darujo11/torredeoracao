@@ -5,14 +5,42 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
 import { useUserRole } from "@/hooks/useUserRole";
 import { supabase } from "@/integrations/supabase/client";
-import { userHasAnyReservation } from "@/lib/prayer-data";
+import {
+  fetchUserStreak,
+  fetchUserPrayerWeek,
+  userHasAnyReservation,
+  type PrayerWeekDay,
+} from "@/lib/prayer-data";
 import { getSlotDuration } from "@/lib/prayer-settings";
 import { toast } from "sonner";
+import { PrayerStreakCelebration } from "@/components/PrayerStreakCelebration";
 
 const leftTabs = [
   { to: "/torre", label: "Torre", icon: Flame },
   { to: "/pedidos", label: "Pedidos", icon: Heart },
 ];
+
+const WEEKDAY_SHORT_PT = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sab"] as const;
+
+const buildWeekFallback = (): PrayerWeekDay[] => {
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  start.setDate(start.getDate() - 6);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return Array.from({ length: 7 }, (_, index) => {
+    const d = new Date(start);
+    d.setDate(start.getDate() + index);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+    return {
+      dateKey: key,
+      label: WEEKDAY_SHORT_PT[d.getDay()],
+      prayed: false,
+      isToday: key === todayKey,
+    };
+  });
+};
 
 export const MobileTabBar = () => {
   const { pathname } = useLocation();
@@ -29,6 +57,24 @@ export const MobileTabBar = () => {
   const [hasReservation, setHasReservation] = useState<boolean | null>(null);
   const [marking, setMarking] = useState(false);
   const [pulse, setPulse] = useState(false);
+  const [celebrationOpen, setCelebrationOpen] = useState(false);
+  const [celebrationWeek, setCelebrationWeek] = useState<PrayerWeekDay[]>([]);
+  const [celebrationStreak, setCelebrationStreak] = useState(0);
+  const [displayName, setDisplayName] = useState("irmão(ã)");
+
+  const resolveDisplayName = useCallback(async () => {
+    const metaName =
+      ((user?.user_metadata as any)?.full_name as string | undefined) ??
+      ((user?.user_metadata as any)?.name as string | undefined);
+    const fallback = metaName?.trim() ? metaName : "irmão(ã)";
+    if (!user) return fallback;
+    const { data } = await supabase
+      .from("profiles")
+      .select("full_name")
+      .eq("id", user.id)
+      .maybeSingle();
+    return data?.full_name?.trim() || fallback;
+  }, [user]);
 
   const checkToday = useCallback(async () => {
     if (!user) { setPrayedToday(false); setHasReservation(null); return; }
@@ -108,6 +154,15 @@ export const MobileTabBar = () => {
       setPulse(true);
       setTimeout(() => setPulse(false), 1400);
       window.dispatchEvent(new CustomEvent("prayer:logged"));
+      const [streakNow, weekNow, nameNow] = await Promise.all([
+        fetchUserStreak(user.id).catch(() => 0),
+        fetchUserPrayerWeek(user.id).catch(() => buildWeekFallback()),
+        resolveDisplayName(),
+      ]);
+      setCelebrationStreak(streakNow);
+      setCelebrationWeek(weekNow);
+      setDisplayName(nameNow);
+      setCelebrationOpen(true);
       toast.success("Oração registrada — Deus ouviu sua vigília 🔥", {
         action: data?.id ? {
           label: "Desfazer",
@@ -149,45 +204,54 @@ export const MobileTabBar = () => {
   };
 
   return (
-    <nav
-      aria-label="Navegação principal"
-      className="md:hidden fixed bottom-0 inset-x-0 z-50 glass border-t border-border/40 safe-bottom"
-    >
-      <ul className="grid grid-cols-5 relative">
-        {leftTabs.map(renderTab)}
+    <>
+      <PrayerStreakCelebration
+        open={celebrationOpen}
+        onClose={() => setCelebrationOpen(false)}
+        userName={displayName}
+        streak={celebrationStreak}
+        week={celebrationWeek}
+      />
+      <nav
+        aria-label="Navegação principal"
+        className="md:hidden fixed bottom-0 inset-x-0 z-50 glass border-t border-border/40 safe-bottom"
+      >
+        <ul className="grid grid-cols-5 relative">
+          {leftTabs.map(renderTab)}
 
-        {/* FAB central */}
-        <li className="relative">
-          <button
-            type="button"
-            onClick={handleQuickPray}
-            disabled={marking}
-            aria-label={prayedToday ? "Você já orou hoje" : "Marcar como orado agora"}
-            className={cn(
-              "absolute left-1/2 -translate-x-1/2 -top-6 h-14 w-14 rounded-full flex items-center justify-center",
-              "ring-4 ring-background transition-all focus-visible:outline-none focus-visible:ring-secondary",
-              prayedToday
-                ? "bg-flag-green/20 border border-flag-green text-flag-green shadow-[0_0_24px_hsl(var(--flag-green)/0.5)]"
-                : "bg-gradient-gold text-secondary-foreground shadow-glow",
-              pulse && "animate-scale-in",
-              marking && "opacity-80"
-            )}
-          >
-            {marking ? (
-              <Loader2 className="h-6 w-6 animate-spin" />
-            ) : prayedToday ? (
-              <Check className={cn("h-6 w-6", pulse && "animate-pulse")} />
-            ) : (
-              <Flame className="h-6 w-6" />
-            )}
-          </button>
-          <span className="block pt-9 text-center text-[10px] uppercase tracking-wider text-muted-foreground">
-            {prayedToday ? "Orado" : "Orar"}
-          </span>
-        </li>
+          {/* FAB central */}
+          <li className="relative">
+            <button
+              type="button"
+              onClick={handleQuickPray}
+              disabled={marking}
+              aria-label={prayedToday ? "Você já orou hoje" : "Marcar como orado agora"}
+              className={cn(
+                "absolute left-1/2 -translate-x-1/2 -top-6 h-14 w-14 rounded-full flex items-center justify-center",
+                "ring-4 ring-background transition-all focus-visible:outline-none focus-visible:ring-secondary",
+                prayedToday
+                  ? "bg-flag-green/20 border border-flag-green text-flag-green shadow-[0_0_24px_hsl(var(--flag-green)/0.5)]"
+                  : "bg-gradient-gold text-secondary-foreground shadow-glow",
+                pulse && "animate-scale-in",
+                marking && "opacity-80"
+              )}
+            >
+              {marking ? (
+                <Loader2 className="h-6 w-6 animate-spin" />
+              ) : prayedToday ? (
+                <Check className={cn("h-6 w-6", pulse && "animate-pulse")} />
+              ) : (
+                <Flame className="h-6 w-6" />
+              )}
+            </button>
+            <span className="block pt-9 text-center text-[10px] uppercase tracking-wider text-muted-foreground">
+              {prayedToday ? "Orado" : "Orar"}
+            </span>
+          </li>
 
-        {rightTabs.map(renderTab)}
-      </ul>
-    </nav>
+          {rightTabs.map(renderTab)}
+        </ul>
+      </nav>
+    </>
   );
 };
