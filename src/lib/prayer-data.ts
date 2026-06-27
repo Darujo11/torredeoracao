@@ -539,6 +539,55 @@ export async function fetchUserStreak(userId: string): Promise<number> {
   return computeStreak(data.map((r: any) => r.prayed_at as string));
 }
 
+export interface PrayerWeekDay {
+  dateKey: string;
+  label: string;
+  prayed: boolean;
+  isToday: boolean;
+}
+
+const WEEKDAY_SHORT_PT = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sab"] as const;
+
+function toLocalDayKey(value: string | Date) {
+  const d = typeof value === "string" ? new Date(value) : value;
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+export async function fetchUserPrayerWeek(userId: string): Promise<PrayerWeekDay[]> {
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  start.setDate(start.getDate() - 6);
+
+  const { data, error } = await supabase
+    .from("prayer_logs")
+    .select("prayed_at")
+    .eq("user_id", userId)
+    .gte("prayed_at", start.toISOString())
+    .order("prayed_at", { ascending: true });
+
+  if (error) throw error;
+
+  const prayedKeys = new Set((data ?? []).map((row: any) => toLocalDayKey(row.prayed_at as string)));
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const todayKey = toLocalDayKey(today);
+
+  return Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(start);
+    date.setDate(start.getDate() + index);
+    const dateKey = toLocalDayKey(date);
+    return {
+      dateKey,
+      label: WEEKDAY_SHORT_PT[date.getDay()],
+      prayed: prayedKeys.has(dateKey),
+      isToday: dateKey === todayKey,
+    };
+  });
+}
+
 // ---------- Mobilization alerts ----------
 export interface MobilizationAlert {
   id: string;
