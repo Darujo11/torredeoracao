@@ -2,7 +2,19 @@ import { Header } from "@/components/Header";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PrayerClock } from "@/components/PrayerClock";
-import { verseOfDay, formatSlotTime, fetchUserStreak, fetchSlotsWithReservations, fetchBatonForUser, fetchPrayerEcho, type PrayerSlot, type BatonInfo, type PrayerEcho } from "@/lib/prayer-data";
+import {
+  verseOfDay,
+  formatSlotTime,
+  fetchUserStreak,
+  fetchUserPrayerWeek,
+  fetchSlotsWithReservations,
+  fetchBatonForUser,
+  fetchPrayerEcho,
+  type PrayerSlot,
+  type BatonInfo,
+  type PrayerEcho,
+  type PrayerWeekDay,
+} from "@/lib/prayer-data";
 import { BatonBanner } from "@/components/BatonBanner";
 import { PrayerEchoCard } from "@/components/PrayerEchoCard";
 import { PartnerCard } from "@/components/PartnerCard";
@@ -12,6 +24,7 @@ import { EngagementPanel } from "@/components/EngagementPanel";
 import { Calendar, Check, Clock, Flame, Heart, Megaphone, Trophy, Undo2 } from "lucide-react";
 import { AchievementBadge } from "@/components/AchievementBadge";
 import { AchievementCelebrationModal } from "@/components/AchievementCelebrationModal";
+import { PrayerStreakCelebration } from "@/components/PrayerStreakCelebration";
 import { getAchievements, type Achievement } from "@/lib/achievements";
 import { progressToNext } from "@/lib/streak-milestones";
 import { Link, useNavigate } from "react-router-dom";
@@ -19,6 +32,28 @@ import { useEffect, useState, useCallback } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+
+const WEEKDAY_SHORT_PT = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sab"] as const;
+
+const buildWeekFallback = (): PrayerWeekDay[] => {
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  start.setDate(start.getDate() - 6);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return Array.from({ length: 7 }, (_, index) => {
+    const d = new Date(start);
+    d.setDate(start.getDate() + index);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+    return {
+      dateKey: key,
+      label: WEEKDAY_SHORT_PT[d.getDay()],
+      prayed: false,
+      isToday: key === todayKey,
+    };
+  });
+};
 
 interface NextSlot {
   id: string;
@@ -47,6 +82,9 @@ const Dashboard = () => {
   const [echo, setEcho] = useState<PrayerEcho | null>(null);
   const [selectedAchievement, setSelectedAchievement] = useState<Achievement | null>(null);
   const [celebratingAchievement, setCelebratingAchievement] = useState<Achievement | null>(null);
+  const [celebrationOpen, setCelebrationOpen] = useState(false);
+  const [celebrationWeek, setCelebrationWeek] = useState<PrayerWeekDay[]>([]);
+  const [displayName, setDisplayName] = useState("irmão(ã)");
 
   const getCelebratedIds = () =>
     new Set<string>(JSON.parse(localStorage.getItem("torre:celebrated") ?? "[]"));
@@ -55,6 +93,20 @@ const Dashboard = () => {
     ids.add(id);
     localStorage.setItem("torre:celebrated", JSON.stringify([...ids]));
   };
+
+  const resolveDisplayName = useCallback(async () => {
+    const metaName =
+      ((user?.user_metadata as any)?.full_name as string | undefined) ??
+      ((user?.user_metadata as any)?.name as string | undefined);
+    const fallback = metaName?.trim() ? metaName : "irmão(ã)";
+    if (!user) return fallback;
+    const { data } = await supabase
+      .from("profiles")
+      .select("full_name")
+      .eq("id", user.id)
+      .maybeSingle();
+    return data?.full_name?.trim() || fallback;
+  }, [user]);
 
   const loadAll = useCallback(async (): Promise<{
     streak: number;
@@ -181,6 +233,15 @@ const Dashboard = () => {
       toast.success("Oração registrada — Deus ouviu sua vigília 🔥");
       setJustMarked(true);
       setTimeout(() => setJustMarked(false), 1400);
+      const [streakNow, weekNow, nameNow] = await Promise.all([
+        fetchUserStreak(user.id).catch(() => streak),
+        fetchUserPrayerWeek(user.id).catch(() => buildWeekFallback()),
+        resolveDisplayName(),
+      ]);
+      setStreak(streakNow);
+      setCelebrationWeek(weekNow);
+      setDisplayName(nameNow);
+      setCelebrationOpen(true);
       if (slotId) {
         window.dispatchEvent(new CustomEvent("prayer:flash-slot", { detail: { slotId } }));
       }
@@ -241,6 +302,13 @@ const Dashboard = () => {
 
   return (
     <div className="min-h-screen">
+      <PrayerStreakCelebration
+        open={celebrationOpen}
+        onClose={() => setCelebrationOpen(false)}
+        userName={displayName}
+        streak={streak}
+        week={celebrationWeek}
+      />
       <Header />
       <div className="container py-6 md:py-12 px-3 sm:px-6 max-w-6xl">
         <div className="mb-6 md:mb-10 flex items-start justify-between gap-3 flex-wrap">

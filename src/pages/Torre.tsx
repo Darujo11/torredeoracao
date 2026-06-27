@@ -2,7 +2,21 @@ import { Header } from "@/components/Header";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { currentSlotIndex, fetchPrayedSlotIdsToday, fetchPrayedSlotIdsHistory, fetchSlotsWithReservations, formatSlotTime, reserveSlot, cancelReservation, CHURCH_JEOVA_ID, type PrayedSlotHistoryEntry, type PrayerSlot } from "@/lib/prayer-data";
+import {
+  currentSlotIndex,
+  fetchPrayedSlotIdsToday,
+  fetchPrayedSlotIdsHistory,
+  fetchSlotsWithReservations,
+  fetchUserPrayerWeek,
+  fetchUserStreak,
+  formatSlotTime,
+  reserveSlot,
+  cancelReservation,
+  CHURCH_JEOVA_ID,
+  type PrayedSlotHistoryEntry,
+  type PrayerSlot,
+  type PrayerWeekDay,
+} from "@/lib/prayer-data";
 import { useSlotDuration } from "@/lib/prayer-settings";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
@@ -19,6 +33,7 @@ import { VerseRotator } from "@/components/VerseRotator";
 import { AdminAnnouncementBanner } from "@/components/AdminAnnouncementBanner";
 import { MobilizationAlertCard } from "@/components/MobilizationAlertCard";
 import { AlvosOracao } from "@/components/AlvosOracao";
+import { PrayerStreakCelebration } from "@/components/PrayerStreakCelebration";
 
 // Faixas do dia (minutos desde 00:00)
 const PERIODS = [
@@ -31,6 +46,7 @@ const PERIODS = [
 const SLOTS_CACHE_KEY = "torre:slots-cache:v1";
 const CACHE_TTL_MS = 60_000;
 const REALTIME_RELOAD_COOLDOWN_MS = 1200;
+const WEEKDAY_SHORT_PT = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sab"] as const;
 
 type CachedShape = {
   ts: number;
@@ -55,6 +71,26 @@ const writeCache = (data: Omit<CachedShape, "ts">) => {
   } catch { /* ignore */ }
 };
 
+const buildWeekFallback = (): PrayerWeekDay[] => {
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  start.setDate(start.getDate() - 6);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return Array.from({ length: 7 }, (_, index) => {
+    const d = new Date(start);
+    d.setDate(start.getDate() + index);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+    return {
+      dateKey: key,
+      label: WEEKDAY_SHORT_PT[d.getDay()],
+      prayed: false,
+      isToday: key === todayKey,
+    };
+  });
+};
+
 const Torre = () => {
   const duration = useSlotDuration();
   const { user, loading: authLoading } = useAuth();
@@ -76,6 +112,10 @@ const Torre = () => {
   const [flashSlotIds, setFlashSlotIds] = useState<Set<string>>(new Set());
   const [prayedSlotIds, setPrayedSlotIds] = useState<Set<string>>(new Set(initialCache?.prayedSlotIds ?? []));
   const [prayedHistory, setPrayedHistory] = useState<Map<string, PrayedSlotHistoryEntry>>(new Map());
+  const [celebrationOpen, setCelebrationOpen] = useState(false);
+  const [celebrationWeek, setCelebrationWeek] = useState<PrayerWeekDay[]>([]);
+  const [celebrationStreak, setCelebrationStreak] = useState(0);
+  const [displayName, setDisplayName] = useState("irmão(ã)");
   const flashTimers = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   // Cache de nomes em memória para evitar consulta a profiles em cada evento realtime
   const nameCache = useRef<Map<string, string>>(new Map());
@@ -410,6 +450,20 @@ const Torre = () => {
     return mineSlots[idx].id;
   };
 
+  const resolveDisplayName = useCallback(async () => {
+    const metaName =
+      ((user?.user_metadata as any)?.full_name as string | undefined) ??
+      ((user?.user_metadata as any)?.name as string | undefined);
+    const fallback = metaName?.trim() ? metaName : "irmão(ã)";
+    if (!user) return fallback;
+    const { data } = await supabase
+      .from("profiles")
+      .select("full_name")
+      .eq("id", user.id)
+      .maybeSingle();
+    return data?.full_name?.trim() || fallback;
+  }, [user]);
+
   const markPrayed = async () => {
     if (!selected || !user || marking) return;
     const chosenSlotId = askPrayedSlotId();
@@ -432,6 +486,16 @@ const Torre = () => {
       }
       setPrayedSlotIds((prev) => new Set(prev).add(chosenSlotId));
       window.dispatchEvent(new CustomEvent("prayer:logged"));
+      const [streakNow, weekNow, nameNow] = await Promise.all([
+        fetchUserStreak(user.id).catch(() => 0),
+        fetchUserPrayerWeek(user.id).catch(() => buildWeekFallback()),
+        resolveDisplayName(),
+      ]);
+      setCelebrationStreak(streakNow);
+      setCelebrationWeek(weekNow);
+      setDisplayName(nameNow);
+      setSelected(null);
+      setCelebrationOpen(true);
       toast.success("Glória a Deus! Oração registrada.", {
         description: `Turno ${formatSlotTime(chosenSlot.startMinutes)} confirmado.`,
         icon: <Flame className="h-4 w-4 text-secondary" />,
@@ -471,6 +535,13 @@ const Torre = () => {
 
   return (
     <div className="min-h-screen">
+      <PrayerStreakCelebration
+        open={celebrationOpen}
+        onClose={() => setCelebrationOpen(false)}
+        userName={displayName}
+        streak={celebrationStreak}
+        week={celebrationWeek}
+      />
       <Header />
       <TorreHero gender={gender} />
       <AlvosOracao />
