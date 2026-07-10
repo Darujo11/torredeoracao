@@ -9,13 +9,20 @@ interface Alvo {
   drive_link: string;
 }
 
+const isVngChurch = (church: any) => {
+  const slug = String(church?.slug ?? "").toLowerCase();
+  const shortName = String(church?.short_name ?? "").toLowerCase();
+  const name = String(church?.name ?? "").toLowerCase();
+  return slug.includes("vng") || shortName.includes("vng") || name.includes("vng");
+};
+
 export const AlvosOracao = () => {
   const [alvos, setAlvos] = useState<Alvo[]>([]);
 
   const load = async () => {
     const { data } = await supabase
       .from("documents")
-      .select("church_id, drive_link, created_at, churches(short_name, name, sort_order)")
+      .select("church_id, drive_link, created_at, churches(short_name, name, slug, sort_order)")
       .not("church_id", "is", null)
       .order("created_at", { ascending: false });
 
@@ -25,6 +32,7 @@ export const AlvosOracao = () => {
     const result: Alvo[] = [];
     for (const d of data as any[]) {
       if (!d.church_id || seen.has(d.church_id)) continue;
+      if (!isVngChurch(d.churches)) continue;
       seen.add(d.church_id);
       result.push({
         church_id: d.church_id,

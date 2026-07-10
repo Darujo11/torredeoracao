@@ -9,16 +9,10 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { Eye, EyeOff, Flame, MessageCircle } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-
-interface Church {
-  id: string;
-  name: string;
-  slug: string;
-}
 
 // Supabase Auth exige e-mail. Geramos um pseudo-e-mail a partir do
 // WhatsApp (apenas dígitos) para que o usuário só precise informar
@@ -31,26 +25,18 @@ const phoneToEmail = (phone: string) => {
 
 const ADMIN_EMAIL = "admin@torre.local";
 const ADMINGERAL_EMAIL = "admingeral@torre.local";
-const JEOVASHAMMAH_EMAIL = "jeovashammah@torre.local";
 
 const Login = () => {
   const navigate = useNavigate();
-  const [mode, setMode] = useState<"login" | "signup" | "admin" | "admingeral" | "jeovashammah">("login");
+  const [mode, setMode] = useState<"login" | "signup" | "admin" | "admingeral">("login");
   const [loading, setLoading] = useState(false);
-  const [form, setForm] = useState({ name: "", phone: "", password: "", churchId: "" });
+  const [form, setForm] = useState({ name: "", phone: "", password: "" });
   const [adminPassword, setAdminPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showAdminPassword, setShowAdminPassword] = useState(false);
-  const [churches, setChurches] = useState<Church[]>([]);
   const [forgotOpen, setForgotOpen] = useState(false);
   const [forgotPhone, setForgotPhone] = useState("");
   const [forgotLoading, setForgotLoading] = useState(false);
-
-  useEffect(() => {
-    supabase.from("churches").select("id, name, slug").order("name").then(({ data }) => {
-      if (data) setChurches(data as Church[]);
-    });
-  }, []);
 
   const onChange = (k: string) => (e: any) => setForm({ ...form, [k]: e.target.value });
 
@@ -59,9 +45,7 @@ const Login = () => {
     if (!adminPassword) { toast.error("Informe a senha do admin."); return; }
     setLoading(true);
     try {
-      const email = mode === "admingeral" ? ADMINGERAL_EMAIL
-        : mode === "jeovashammah" ? JEOVASHAMMAH_EMAIL
-        : ADMIN_EMAIL;
+      const email = mode === "admingeral" ? ADMINGERAL_EMAIL : ADMIN_EMAIL;
       const { error } = await supabase.auth.signInWithPassword({ email, password: adminPassword });
       if (error) throw error;
       if (mode === "admin") {
@@ -70,14 +54,9 @@ const Login = () => {
       }
       toast.success(
         mode === "admingeral" ? "Bem-vindo, Admin Geral."
-        : mode === "jeovashammah" ? "Bem-vindo, Jeová Shammah!"
         : "Bem-vindo, admin."
       );
-      navigate(
-        mode === "admingeral" ? "/admin"
-        : mode === "jeovashammah" ? "/admin/documentos"
-        : "/admin"
-      );
+      navigate("/admin");
     } catch {
       toast.error("Credenciais inválidas.");
     } finally {
@@ -101,10 +80,6 @@ const Login = () => {
       toast.error("Informe seu nome completo.");
       return;
     }
-    if (mode === "signup" && !form.churchId) {
-      toast.error("Selecione a sua comunidade.");
-      return;
-    }
     const email = phoneToEmail(form.phone);
     setLoading(true);
     try {
@@ -119,15 +94,11 @@ const Login = () => {
         });
         if (error) throw error;
         // Tenta logar imediatamente (caso "Confirm email" esteja desligado no Supabase).
-        const { data: signInData, error: signInErr } = await supabase.auth.signInWithPassword({ email, password: form.password });
+        const { error: signInErr } = await supabase.auth.signInWithPassword({ email, password: form.password });
         if (signInErr) {
           toast.success("Cadastro realizado! Faça login para continuar.");
           setMode("login");
         } else {
-          // Salva church_id no profile recém-criado
-          if (signInData.user && form.churchId) {
-            await supabase.from("profiles").update({ church_id: form.churchId }).eq("id", signInData.user.id);
-          }
           toast.success("Bem-vindo à Torre!");
           navigate("/torre");
         }
@@ -186,12 +157,12 @@ const Login = () => {
               : "Una-se à corrente de oração"}
           </p>
 
-          {(mode === "admin" || mode === "admingeral" || mode === "jeovashammah") ? (
+          {(mode === "admin" || mode === "admingeral") ? (
             <form className="space-y-4" onSubmit={adminSubmit}>
               <div className="space-y-1.5">
                 <Label>Usuário</Label>
                 <Input
-                value={mode === "admingeral" ? "Admingeral" : mode === "jeovashammah" ? "Jeova" : "admin"}
+                value={mode === "admingeral" ? "Admingeral" : "admin"}
                 disabled className="glass border-border/60"
               />
               </div>
@@ -221,7 +192,6 @@ const Login = () => {
               <Button type="submit" disabled={loading} className="w-full bg-gradient-gold text-secondary-foreground shadow-glow h-11">
                 {loading ? "Aguarde…"
                 : mode === "admingeral" ? "Entrar como Admin Geral"
-                : mode === "jeovashammah" ? "Entrar como Jeová Shammah"
                 : "Entrar como admin"}
               </Button>
             </form>
@@ -241,31 +211,6 @@ const Login = () => {
                       maxLength={120}
                       required
                     />
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Minha comunidade</Label>
-                    <div className="grid gap-2">
-                      {churches.map((c) => (
-                        <label
-                          key={c.id}
-                          className={`flex items-center gap-3 rounded-xl border px-4 py-3 cursor-pointer transition-colors ${
-                            form.churchId === c.id
-                              ? "border-secondary/60 bg-secondary/10 text-foreground"
-                              : "border-border/50 bg-background/20 text-muted-foreground hover:border-border"
-                          }`}
-                        >
-                          <input
-                            type="radio"
-                            name="church"
-                            value={c.id}
-                            checked={form.churchId === c.id}
-                            onChange={() => setForm({ ...form, churchId: c.id })}
-                            className="accent-secondary h-4 w-4 shrink-0"
-                          />
-                          <span className="text-sm font-medium">{c.name}</span>
-                        </label>
-                      ))}
-                    </div>
                   </div>
                 </>
               )}
@@ -325,7 +270,7 @@ const Login = () => {
           )}
 
           <p className="text-center text-sm text-muted-foreground mt-6">
-            {(mode === "admin" || mode === "admingeral" || mode === "jeovashammah") ? (
+            {(mode === "admin" || mode === "admingeral") ? (
               <button onClick={() => setMode("login")} className="text-secondary hover:underline font-medium">
                 Voltar ao login normal
               </button>
@@ -348,9 +293,6 @@ const Login = () => {
               </button>
               <button onClick={() => setMode("admingeral")} className="hover:text-foreground underline">
                 Admin Geral
-              </button>
-              <button onClick={() => setMode("jeovashammah")} className="hover:text-foreground underline">
-                Jeová Shammah
               </button>
             </p>
           )}
