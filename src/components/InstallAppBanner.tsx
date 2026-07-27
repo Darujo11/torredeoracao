@@ -71,7 +71,8 @@ export const InstallAppBanner = () => {
       <div
         className={cn(
           "fixed inset-x-3 z-40 md:left-auto md:right-4 md:bottom-4 md:max-w-sm",
-          "bottom-[calc(env(safe-area-inset-bottom,0px)+5rem)] md:bottom-4",
+          // No mobile o banner empilha acima da tab bar e do dock do rádio.
+          "bottom-[calc(env(safe-area-inset-bottom,0px)+5rem+var(--radio-dock-h,0px))] md:bottom-4",
         )}
       >
         <div className="glass border border-secondary/30 rounded-2xl p-4 shadow-glow flex items-start gap-3 animate-in fade-in slide-in-from-bottom-4">

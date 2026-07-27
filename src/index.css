@@ -143,7 +143,22 @@ html { -webkit-tap-highlight-color: transparent; }
   .pb-safe-tabbar { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 5rem); }
 }
 @media (max-width: 767px) {
-  body { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 5.5rem); }
+  /* Tab bar + dock do rádio (--radio-dock-h é definido pelo RadioPlayer). */
+  body { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 5.5rem + var(--radio-dock-h, 0px)); }
+}
+
+/* Equalizador do player de rádio */
+@keyframes eq {
+  0%, 100% { transform: scaleY(0.25); }
+  50% { transform: scaleY(1); }
+}
+.animate-eq {
+  animation-name: eq;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-eq { animation: none; transform: scaleY(0.55); }
 }
 
 /* ============= Tema de leitura da Bíblia ============= */

@@ -14,6 +14,8 @@ import { ScrollToTop } from "@/components/ScrollToTop";
 import { InstallAppBanner } from "@/components/InstallAppBanner";
 import { Footer } from "@/components/Footer";
 import { AuroraBackground } from "@/components/AuroraBackground";
+import { RadioPlayer } from "@/components/RadioPlayer";
+import { RadioProvider } from "@/lib/radio/use-radio";
 import { useSlotDuration } from "@/lib/prayer-settings";
 
 import Admin from "./pages/Admin.tsx";
@@ -56,32 +58,35 @@ const App = () => (
       <BrowserRouter>
         <ScrollToTop />
         <AuthProvider>
-          <SettingsBootstrap />
-          <MobilizationListener />
-          <PrayerSupportListener />
-          <PartnerNudgeListener />
-          <Routes>
-            <Route path="/" element={<Navigate to="/torre" replace />} />
-            <Route path="/login" element={<Login />} />
-            <Route path="/torre" element={<Torre />} />
-            <Route path="/pedidos" element={<Pedidos />} />
-            <Route path="/comunidade" element={<Comunidade />} />
-            <Route path="/biblia" element={<Biblia />} />
-            <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
-            <Route path="/checkin" element={<ProtectedRoute><Checkin /></ProtectedRoute>} />
-            <Route path="/conquistas" element={<ProtectedRoute><Conquistas /></ProtectedRoute>} />
-            <Route path="/avisos" element={<ProtectedRoute><Avisos /></ProtectedRoute>} />
-            <Route path="/perfil" element={<ProtectedRoute><Perfil /></ProtectedRoute>} />
-            <Route path="/admin" element={<AdminRoute><Admin /></AdminRoute>} />
-            <Route path="/admin/membros" element={<AdminRoute><AdminMembros /></AdminRoute>} />
-            <Route path="/admin/geral" element={<AdminRoute><AdminGeral /></AdminRoute>} />
-            <Route path="/admin/documentos" element={<AdminRoute><AdminDocumentos /></AdminRoute>} />
-            <Route path="/admin/lembretes" element={<AdminRoute><AdminLembretes /></AdminRoute>} />
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-          <Footer />
-          <MobileTabBar />
-          <InstallAppBanner />
+          <RadioProvider>
+            <SettingsBootstrap />
+            <MobilizationListener />
+            <PrayerSupportListener />
+            <PartnerNudgeListener />
+            <Routes>
+              <Route path="/" element={<Navigate to="/torre" replace />} />
+              <Route path="/login" element={<Login />} />
+              <Route path="/torre" element={<Torre />} />
+              <Route path="/pedidos" element={<Pedidos />} />
+              <Route path="/comunidade" element={<Comunidade />} />
+              <Route path="/biblia" element={<Biblia />} />
+              <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+              <Route path="/checkin" element={<ProtectedRoute><Checkin /></ProtectedRoute>} />
+              <Route path="/conquistas" element={<ProtectedRoute><Conquistas /></ProtectedRoute>} />
+              <Route path="/avisos" element={<ProtectedRoute><Avisos /></ProtectedRoute>} />
+              <Route path="/perfil" element={<ProtectedRoute><Perfil /></ProtectedRoute>} />
+              <Route path="/admin" element={<AdminRoute><Admin /></AdminRoute>} />
+              <Route path="/admin/membros" element={<AdminRoute><AdminMembros /></AdminRoute>} />
+              <Route path="/admin/geral" element={<AdminRoute><AdminGeral /></AdminRoute>} />
+              <Route path="/admin/documentos" element={<AdminRoute><AdminDocumentos /></AdminRoute>} />
+              <Route path="/admin/lembretes" element={<AdminRoute><AdminLembretes /></AdminRoute>} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+            <Footer />
+            <MobileTabBar />
+            <InstallAppBanner />
+            <RadioPlayer />
+          </RadioProvider>
         </AuthProvider>
       </BrowserRouter>
     </TooltipProvider>
