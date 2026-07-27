@@ -1,2 +1,2 @@
 // Atualize esta constante a cada release para refletir a versão visível do app.
-export const APP_VERSION = "1.5.2";
+export const APP_VERSION = "1.6.0";
