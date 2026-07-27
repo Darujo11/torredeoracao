@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { computeStreak } from "../lib/prayer-data";
-import { nextMilestone, previousMilestoneDays, progressToNext } from "../lib/streak-milestones";
+import { STREAK_MILESTONES, nextMilestone, previousMilestoneDays, progressToNext } from "../lib/streak-milestones";
 import { getAchievements } from "../lib/achievements";
 import { jointStreak } from "../lib/partnerships";
 
@@ -271,8 +271,22 @@ describe("getAchievements", () => {
     });
   });
 
-  it("total de badges = STREAK_MILESTONES (9) + 3 temáticos = 12", () => {
+  // Derivado de STREAK_MILESTONES de propósito: adicionar um marco novo não deve
+  // quebrar este teste — ele existe para garantir que nenhum badge se perca ou
+  // apareça duplicado, não para congelar a quantidade.
+  it("total de badges = um por marco de ofensiva + os 3 temáticos", () => {
     const r = getAchievements({ streak: 0, mySlots: noSlots, supportedCount: 0 });
-    expect(r.length).toBe(12);
+    expect(r.length).toBe(STREAK_MILESTONES.length + 3);
+  });
+
+  it("cada marco de ofensiva vira exatamente um badge, sem ids repetidos", () => {
+    const r = getAchievements({ streak: 0, mySlots: noSlots, supportedCount: 0 });
+    expect(r.map((a) => a.id)).toEqual([
+      ...STREAK_MILESTONES.map((m) => `streak-${m.days}`),
+      "sentinela-madrugada",
+      "coracao-disponivel",
+      "guardiao-turnos",
+    ]);
+    expect(new Set(r.map((a) => a.id)).size).toBe(r.length);
   });
 });
