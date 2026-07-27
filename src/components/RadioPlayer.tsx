@@ -51,10 +51,12 @@ const Artwork = ({ src, playing }: { src: string | null; playing: boolean }) => 
 
 export const RadioPlayer = () => {
   const { pathname } = useLocation();
-  const { status, isPlaying, enabled, volume, muted, play, pause, toggle, setVolume, toggleMute, turnOff } = useRadio();
+  const { status, isPlaying, enabled, volume, muted, play, pause, toggle, setVolume, toggleMute, turnOff, turnOn } =
+    useRadio();
   const [expanded, setExpanded] = useState(false);
 
-  const visible = enabled && !pathname.startsWith("/login");
+  const onLogin = pathname.startsWith("/login");
+  const visible = enabled && !onLogin;
   const { data } = useNowPlaying(visible);
   const track = data?.current ?? null;
 
@@ -105,6 +107,28 @@ export const RadioPlayer = () => {
       navigator.mediaSession.playbackState = isPlaying ? "playing" : "paused";
     }
   }, [isPlaying]);
+
+  // Rádio desligado: em vez de sumir sem volta, deixa uma porta de entrada discreta.
+  if (!enabled) {
+    if (onLogin) return null;
+    return (
+      <button
+        type="button"
+        onClick={turnOn}
+        aria-label="Ligar rádio"
+        className={cn(
+          "fixed left-2 z-40 bottom-[calc(env(safe-area-inset-bottom,0px)+5.5rem)]",
+          "md:left-4 md:bottom-4",
+          "glass inline-flex items-center gap-2 rounded-full border border-secondary/25 py-2 pl-3 pr-4",
+          "text-xs text-muted-foreground shadow-elegant transition-colors hover:text-foreground",
+          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        )}
+      >
+        <Radio className="h-4 w-4 text-gold" />
+        Ouvir rádio
+      </button>
+    );
+  }
 
   if (!visible) return null;
 

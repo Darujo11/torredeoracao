@@ -244,7 +244,9 @@ export const RadioProvider = ({ children }: { children: ReactNode }) => {
     getEngine().start();
   }, [getEngine]);
 
-  const pause = useCallback(() => getEngine().stop(), [getEngine]);
+  // Pausar não é desligar: o player continua na tela e volta a tocar na próxima
+  // visita. Só `turnOff` persiste a escolha de não ouvir mais.
+  const pause = useCallback(() => getEngine().stop({ remember: false }), [getEngine]);
 
   const toggle = useCallback(() => {
     // "blocked" significa autoplay barrado pelo navegador — o clique é justamente
