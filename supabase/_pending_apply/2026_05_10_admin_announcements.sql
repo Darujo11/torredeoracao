@@ -71,7 +71,7 @@ create policy "mural_messages admin delete"
   on public.mural_messages for delete to authenticated
   using (public.has_role(auth.uid(), 'admin'));
 
--- 3. Bootstrap do admin fixo (admin@torre.local / Vidanova)
+-- 3. Bootstrap do admin fixo (admin@torre.local)
 --    Após signUp/signIn no app, o usuário com esse email pode chamar
 --    public.bootstrap_fixed_admin() para receber a role 'admin'.
 create or replace function public.bootstrap_fixed_admin()
